@@ -29,6 +29,11 @@ public final class ItemMeta {
         }
     }
 
+    public boolean hasDisplayName() {
+        String n = getDisplayName();
+        return n != null && !n.isBlank();
+    }
+
     public String getDisplayName() {
         return item == null ? null : item.getCustomName();
     }

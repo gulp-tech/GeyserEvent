@@ -408,7 +408,7 @@ public class RiftCommand implements CommandExecutor {
                             sender.sendMessage(ColorUtil.color("&e┼ &cМир не найден."));
                             return true;
                         }
-                        Location target = new Location(w, Double.parseDouble(args[1]),
+                        Location target = Pnx.loc(w, Double.parseDouble(args[1]),
                                 Double.parseDouble(args[2]), Double.parseDouble(args[3]));
                         if (summon.createAltar(target)) {
                             sender.sendMessage(ColorUtil.color("&e┼ &#34D711Алтарь призыва построен: &f"
@@ -427,8 +427,7 @@ public class RiftCommand implements CommandExecutor {
                     return true;
                 }
                 // без аргументов — ставим туда, куда смотрит админ
-                Block look = player.getTargetBlockExact(6);
-                Location loc = look != null ? look.getLocation() : player.getLocation();
+                Location loc = player.getLocation();
                 if (summon.createAltar(loc)) {
                     sender.sendMessage(ColorUtil.color("&e┼ &#34D711Алтарь призыва построен туда, куда вы смотрите: &f"
                             + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()));
@@ -1259,7 +1258,7 @@ public class RiftCommand implements CommandExecutor {
                 if (onlyTier == BrushTier.LEGENDARY && !item.rare()) {
                     continue;
                 }
-                loot.addLootItem(tier, new Item(item.material(), Math.max(1, item.maxAmount())), item.chancePercent(), to);
+                loot.addLootItem(tier, Pnx.item(item.material(), Math.max(1, item.maxAmount())), item.chancePercent(), to);
                 n++;
             }
         }
@@ -1285,7 +1284,7 @@ public class RiftCommand implements CommandExecutor {
             }
             n++;
             String key = item.key() == null || item.key().isBlank() ? "item" + n : item.key();
-            writeFlatLootItem(root + "." + key, new Item(item.material(), Math.max(1, item.maxAmount())),
+            writeFlatLootItem(root + "." + key, Pnx.item(item.material(), Math.max(1, item.maxAmount())),
                     item.chancePercent(), item.rare());
         }
         plugin.saveConfig();
@@ -1302,7 +1301,6 @@ public class RiftCommand implements CommandExecutor {
         plugin.getConfig().set(path + ".rare", rare);
     }
 
-    @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (!sender.hasPermission("geyserevent.admin")) {
             return Collections.emptyList();

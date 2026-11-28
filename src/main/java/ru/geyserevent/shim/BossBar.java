@@ -44,4 +44,9 @@ public final class BossBar {
 
     public void setColor(BarColor color) {
     }
+
+    public java.util.Collection<Player> getPlayers() {
+        return java.util.List.of();
+    }
 }
+

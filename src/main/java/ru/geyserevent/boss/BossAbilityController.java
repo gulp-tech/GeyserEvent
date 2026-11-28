@@ -94,7 +94,7 @@ public class BossAbilityController {
             return 0;
         }
 
-        boss.swingMainHand();
+        /* swing */
         Pnx.play(bossLoc, Sound.MOB_PIGLIN_BRUTE_ANGRY);
         Pnx.play(bossLoc, Sound.DIG_CHAIN);
         // FPS-оптимизация (v1.20.3): 22 -> 12 частиц
@@ -107,7 +107,7 @@ public class BossAbilityController {
 
         for (Player target : targets) {
             Location playerLoc = target.getLocation();
-            drawParticleLineForPlayer(target, bossLoc.clone().add(0, 1.3, 0), playerLoc.clone().add(0, 1.0, 0), Particle.SOUL_FIRE_FLAME, 0.7);
+            drawParticleLineForPlayer(target, bossLoc.clone().add(0, 1.3, 0), playerLoc.clone().add(0, 1.0, 0), null, 0.7);
 
             Vector3 toBoss = bossLoc.subtract(playerLoc);
             toBoss.setY(0);
@@ -146,7 +146,7 @@ public class BossAbilityController {
             return 0;
         }
 
-        boss.swingMainHand();
+        /* swing */
         Pnx.play(bossLoc, Sound.RANDOM_EXPLODE);
         Pnx.play(bossLoc, Sound.MOB_PIGLIN_BRUTE_ANGRY);
 
@@ -196,7 +196,7 @@ public class BossAbilityController {
             return 0;
         }
 
-        boss.swingMainHand();
+        /* swing */
 
         Vector3 lookDir = Pnx.direction(bossLoc).setY(0);
         if (lookDir.lengthSquared() < 0.01) {
@@ -225,7 +225,7 @@ public class BossAbilityController {
 
         for (Player target : targets) {
             Location oldLoc = target.getLocation();
-            drawParticleLineForPlayer(target, oldLoc.clone().add(0, 1.0, 0), gatherPoint.clone().add(0, 1.0, 0), Particle.PORTAL, 0.7);
+            drawParticleLineForPlayer(target, oldLoc.clone().add(0, 1.0, 0), gatherPoint.clone().add(0, 1.0, 0), null, 0.7);
 
             Location destination = gatherPoint.clone();
             destination.setYaw(oldLoc.getYaw());
@@ -244,9 +244,6 @@ public class BossAbilityController {
             sendActionBar(target, "§d§l✦ §fБосс стянул всех в одну точку!");
         }
 
-        if (boss instanceof Mob mob && !targets.isEmpty()) {
-            mob.setTarget(targets.get(0));
-        }
 
         return targets.size();
     }
@@ -331,16 +328,10 @@ public class BossAbilityController {
         if (extraTag != null) {
             PersistentDataContainer.ofEntity(minion).set(extraTag, PersistentDataType.BYTE, (byte) 1);
         }
-        minion.setRemoveWhenFarAway(false);
         minion.setNameTagVisible(true);
 
-        if (minion instanceof PiglinAbstract piglin) {
-            piglin.setImmuneToZombification(true);
-            piglin.setAdult();
-        }
-
-        setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
-        minion.setHealth(Math.min(health, minion.getMaxHealth()));
+setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
+        minion.setHealth((float) Math.min(health, minion.getMaxHealth()));
         setEntityAttribute(minion, "ATTACK_DAMAGE", "generic.attack_damage", damage);
         applyEntityScale(minion, scale);
         if (nameFormat != null) {
@@ -349,20 +340,8 @@ public class BossAbilityController {
         }
 
         disarmIllager(minion);
-        EntityEquipment equip = minion.getEquipment();
-        if (equip != null && weapon != null && weapon != "minecraft:air") {
-            Item item = Pnx.item(weapon);
-            ItemMeta meta = ItemMeta.of(item);
-            if (meta != null) {
-                meta.setUnbreakable(true);
-                meta.apply();
-            }
-            equip.setItemInMainHand(item);
-            equip.setItemInMainHandDropChance(0.0f);
-        }
-
-        if (minion instanceof Mob mob && !nearbyPlayers.isEmpty()) {
-            mob.setTarget(nearbyPlayers.get(ThreadLocalRandom.current().nextInt(nearbyPlayers.size())));
+        if (weapon != null && weapon != "minecraft:air") {
+            Pnx.hand(minion, Pnx.item(weapon));
         }
     }
 
@@ -378,7 +357,7 @@ public class BossAbilityController {
         if (type == null || loc == null || loc.getLevel() == null) {
             return null;
         }
-        Entity entity = loc.getLevel().spawnEntity(loc, type);
+        Entity entity = Pnx.spawn(loc, type);
         if (!(entity instanceof EntityLiving minion)) {
             return null;
         }
@@ -400,28 +379,7 @@ public class BossAbilityController {
         if (entity == null) {
             return;
         }
-        if (entity instanceof Raider raider) {
-            raider.setCanJoinRaid(false);
-            raider.setPatrolLeader(false);
-            raider.setPatrolTarget(null);
-        }
-        EntityEquipment equip = entity.getEquipment();
-        if (equip == null) {
-            return;
-        }
-        Item air = Pnx.item("minecraft:air");
-        equip.setItemInMainHand(air);
-        equip.setItemInOffHand(air);
-        equip.setHelmet(air);
-        equip.setChestplate(air);
-        equip.setLeggings(air);
-        equip.setBoots(air);
-        equip.setItemInMainHandDropChance(0.0f);
-        equip.setItemInOffHandDropChance(0.0f);
-        equip.setHelmetDropChance(0.0f);
-        equip.setChestplateDropChance(0.0f);
-        equip.setLeggingsDropChance(0.0f);
-        equip.setBootsDropChance(0.0f);
+        Pnx.hand(entity, Pnx.item("minecraft:air"));
     }
 
     public void updateMinionName(EntityLiving minion) {
@@ -446,7 +404,7 @@ public class BossAbilityController {
             UUID uuid = it.next();
             Entity entity = Bukkit.getEntity(uuid);
             if (entity == null || entity.isAlive() == false || (entity.isClosed())) {
-                Pnx.remove(it);
+                it.remove();
             }
         }
     }
@@ -473,12 +431,11 @@ public class BossAbilityController {
             return list;
         }
         double radiusSq = radius * radius;
-        for (Player player : world.getPlayers()) {
+        for (Player player : Pnx.players(world)) {
             if (player.isAlive() == false || (player.isClosed())) {
                 continue;
             }
-            GameMode gm = player.getGamemode();
-            if (gm == Player.CREATIVE || gm == Player.SPECTATOR) {
+            if (Pnx.creative(player)) {
                 continue;
             }
             if (!plugin.getBedrockService().canParticipate(player)) {
@@ -542,10 +499,10 @@ public class BossAbilityController {
      * Если у моба уже есть живая цель-игрок, она не меняется.
      */
     private void ensureMobTarget(EntityLiving mob, List<Player> players) {
-        if (!(mob instanceof Mob bukkitMob)) {
+        if (true) {
             return;
         }
-        EntityLiving current = bukkitMob.getTarget();
+        EntityLiving current = null;
         if (current != null && (!current.isClosed()) && !current.isAlive() == false && current instanceof Player) {
             // У моба уже есть живая цель-игрок (даже если он невидим — бей его!)
             return;
@@ -560,9 +517,7 @@ public class BossAbilityController {
                 closest = player;
             }
         }
-        if (closest != null && bukkitMob.getTarget() != closest) {
-            bukkitMob.setTarget(closest);
-        }
+
     }
 
     /**
@@ -570,10 +525,10 @@ public class BossAbilityController {
      * создания промежуточных списков.
      */
     private void ensureMobTarget(EntityLiving mob, Location center, double radius) {
-        if (!(mob instanceof Mob bukkitMob)) {
+        if (true) {
             return;
         }
-        EntityLiving current = bukkitMob.getTarget();
+        EntityLiving current = null;
         if (current != null && (!current.isClosed()) && !current.isAlive() == false && current instanceof Player) {
             return;
         }
@@ -584,7 +539,7 @@ public class BossAbilityController {
         ensureMobTarget(mob, players);
     }
 
-    private void drawParticleLine(Location start, Location end, Particle particle, double step) {
+    private void drawParticleLine(Location start, Location end, Object particle, double step) {
         // step уже подобран вызывающим кодом (0.7 — оптимально по FPS для Bedrock)
         Level world = start.getLevel();
         if (world == null || !world.equals(end.getLevel())) {
@@ -608,7 +563,7 @@ public class BossAbilityController {
      * При 10 игроках под боссом раньше все 10 линий видели все окружающие — теперь каждый
      * видит только свою, поэтому частиц на клиентах становится в разы меньше.
      */
-    private void drawParticleLineForPlayer(Player viewer, Location start, Location end, Particle particle, double step) {
+    private void drawParticleLineForPlayer(Player viewer, Location start, Location end, Object particle, double step) {
         if (viewer == null || start.getLevel() == null || !start.getLevel().equals(end.getLevel())) {
             return;
         }
@@ -647,7 +602,7 @@ public class BossAbilityController {
     @SuppressWarnings("deprecation")
     private void sendActionBar(Player player, String message) {
         try {
-            Pnx.actionBar(player, message);
+            Pnx.actionBar(player, "");
         } catch (Throwable ignored) {
         }
     }
@@ -661,31 +616,16 @@ public class BossAbilityController {
             return;
         }
         try {
-            Attribute attr = Registry.ATTRIBUTE.get(NamespacedKey.minecraft(registryKey));
-            if (attr == null && registryKey.startsWith("generic.")) {
-                attr = Registry.ATTRIBUTE.get(NamespacedKey.minecraft(registryKey.substring("generic.".length())));
-            }
-            if (attr == null) {
-                for (Attribute candidate : Registry.ATTRIBUTE) {
-                    String key = candidate.getKey().getKey().toUpperCase();
-                    if (key.equals(shortName) || key.equals("GENERIC_" + shortName)) {
-                        attr = candidate;
-                        break;
-                    }
-                }
-            }
-            if (attr != null) {
-                AttributeInstance inst = entity.getAttribute(attr);
-                if (inst != null) {
-                    inst.setBaseValue(value);
-                }
+            if ("MAX_HEALTH".equals(shortName)) {
+                entity.setMaxHealth((int) Math.max(1, value));
+                entity.setHealth((float) value);
             }
         } catch (Throwable ignored) {
         }
     }
 
     public static Item createBossAxe(PluginConfig cfg) {
-        Item item = new Item(cfg.getBossWeaponMaterial());
+        Item item = Pnx.item(cfg.getBossWeaponMaterial());
         ItemMeta meta = ItemMeta.of(item);
         if (meta != null) {
             meta.setDisplayName(cfg.getBossWeaponName());

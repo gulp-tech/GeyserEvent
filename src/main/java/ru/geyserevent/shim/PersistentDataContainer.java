@@ -105,6 +105,18 @@ public final class PersistentDataContainer {
         }
     }
 
+    public <T> T get(String key, PersistentDataType<T> type) {
+        return get(NamespacedKey.fromString(key), type);
+    }
+
+    public <T> T getOrDefault(String key, PersistentDataType<T> type, T def) {
+        return getOrDefault(NamespacedKey.fromString(key), type, def);
+    }
+
+    public <T> void set(String key, PersistentDataType<T> type, T value) {
+        set(NamespacedKey.fromString(key), type, value);
+    }
+
     public void remove(NamespacedKey key) {
         CompoundTag nbt = nbt(false);
         if (nbt != null && key != null) {

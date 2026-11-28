@@ -570,6 +570,9 @@ public class PluginConfig {
     }
 
     public boolean isAutoInstallResourcePackToPnx() { return autoInstallResourcePackToPnx; }
+    public boolean isAutoInstallResourcePackToGeyser() { return autoInstallResourcePackToPnx; }
+    public String getGeyserPacksDir() { return null; }
+    public String getJavaPackUrl() { return ""; }
     public boolean isTopRightHudEnabled() { return topRightHudEnabled; }
     public String getTopRightHudTitle() { return topRightHudTitle; }
     public String getTopRightEventDisplayName() { return topRightEventDisplayName; }

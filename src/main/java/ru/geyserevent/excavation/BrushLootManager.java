@@ -641,7 +641,7 @@ public class BrushLootManager {
         }
         int count = 0;
         HumanInventory inv = player.getInventory();
-        for (Item item : inv.getStorageContents()) {
+        for (Item item : inv.getContents().values()) {
             if (isFishingRod(item)) {
                 count += item.getCount();
             }
@@ -661,19 +661,18 @@ public class BrushLootManager {
         }
         boolean removed = false;
         HumanInventory inv = player.getInventory();
-        Item[] contents = inv.getContents();
-        for (int i = 0; i < contents.length; i++) {
-            if (isFishingRod(contents[i])) {
-                inv.setItem(i, null);
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (isFishingRod(inv.getItem(i))) {
+                inv.setItem(i, Item.AIR);
                 removed = true;
             }
         }
         if (isFishingRod(inv.getItemInOffhand())) {
-            inv.setItemInOffHand(null);
+            inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
         if (isFishingRod(player.getCursorInventory().getItem())) {
-            player.setItemOnCursor(null);
+            player.getCursorInventory().clearAll();
             removed = true;
         }
         return removed;
@@ -762,7 +761,7 @@ public class BrushLootManager {
         if (player == null) {
             return false;
         }
-        for (Item item : player.getInventory().getStorageContents()) {
+        for (Item item : player.getInventory().getContents().values()) {
             if (isReagentItem(item)) {
                 return true;
             }
@@ -791,7 +790,8 @@ public class BrushLootManager {
         }
 
         BrushTier[] priority = {BrushTier.LEGENDARY, BrushTier.EPIC, BrushTier.COMMON};
-        Item[] contents = inv.getStorageContents();
+        java.util.Collection<Item> contentList = inv.getContents().values();
+        Item[] contents = contentList.toArray(new Item[0]);
         for (BrushTier targetTier : priority) {
             for (int i = 0; i < contents.length; i++) {
                 Item st = contents[i];
@@ -846,7 +846,7 @@ public class BrushLootManager {
         }
         int count = 0;
         HumanInventory inv = player.getInventory();
-        for (Item item : inv.getStorageContents()) {
+        for (Item item : inv.getContents().values()) {
             if (getBrushTier(item) != null) {
                 count += item.getCount();
             }
@@ -875,19 +875,18 @@ public class BrushLootManager {
         }
         boolean removed = false;
         HumanInventory inv = player.getInventory();
-        Item[] contents = inv.getContents();
-        for (int i = 0; i < contents.length; i++) {
-            if (isTemporaryEventItem(contents[i])) {
-                inv.setItem(i, null);
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (isTemporaryEventItem(inv.getItem(i))) {
+                inv.setItem(i, Item.AIR);
                 removed = true;
             }
         }
         if (isTemporaryEventItem(inv.getItemInOffhand())) {
-            inv.setItemInOffHand(null);
+            inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
         if (isTemporaryEventItem(player.getCursorInventory().getItem())) {
-            player.setItemOnCursor(null);
+            player.getCursorInventory().clearAll();
             removed = true;
         }
         return removed;
@@ -902,19 +901,18 @@ public class BrushLootManager {
         }
         boolean removed = false;
         HumanInventory inv = player.getInventory();
-        Item[] contents = inv.getContents();
-        for (int i = 0; i < contents.length; i++) {
-            if (isGeodeItem(contents[i])) {
-                inv.setItem(i, null);
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (isGeodeItem(inv.getItem(i))) {
+                inv.setItem(i, Item.AIR);
                 removed = true;
             }
         }
         if (isGeodeItem(inv.getItemInOffhand())) {
-            inv.setItemInOffHand(null);
+            inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
         if (isGeodeItem(player.getCursorInventory().getItem())) {
-            player.setItemOnCursor(null);
+            player.getCursorInventory().clearAll();
             removed = true;
         }
         return removed;
@@ -929,19 +927,18 @@ public class BrushLootManager {
         }
         boolean removed = false;
         HumanInventory inv = player.getInventory();
-        Item[] contents = inv.getContents();
-        for (int i = 0; i < contents.length; i++) {
-            if (getBrushTier(contents[i]) != null) {
-                inv.setItem(i, null);
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (getBrushTier(inv.getItem(i)) != null) {
+                inv.setItem(i, Item.AIR);
                 removed = true;
             }
         }
         if (getBrushTier(inv.getItemInOffhand()) != null) {
-            inv.setItemInOffHand(null);
+            inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
         if (getBrushTier(player.getCursorInventory().getItem()) != null) {
-            player.setItemOnCursor(null);
+            player.getCursorInventory().clearAll();
             removed = true;
         }
         return removed;

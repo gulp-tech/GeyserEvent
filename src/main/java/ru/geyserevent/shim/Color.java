@@ -26,4 +26,13 @@ public final class Color {
     public int asRGB() {
         return (r << 16) | (g << 8) | b;
     }
+
+    public static Color fromRGB(int r, int g, int b) {
+        return new Color(r, g, b);
+    }
+
+    public static Color fromRGB(int rgb) {
+        return new Color((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+    }
 }
+

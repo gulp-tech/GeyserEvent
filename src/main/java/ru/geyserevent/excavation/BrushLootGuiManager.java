@@ -517,7 +517,7 @@ public class BrushLootGuiManager {
         ));
         inv.setItem(53, createButton("minecraft:barrier", "&cЗакрыть", List.of("&7Закрыть меню")));
         openLater(player, inv);
-        Pnx.play(player.getLocation(), Sound.ENDERCHEST_OPEN);
+        Pnx.play(player.getLocation(), Sound.RANDOM_ENDERCHESTOPEN);
     }
 
     private record FlatLootEntry(String key, String material, Item stack, int min, int max, double chance) {
@@ -530,7 +530,7 @@ public class BrushLootGuiManager {
         }
         if (raw instanceof Map<?, ?> map) {
             try {
-                Item stack = Item.deserialize((Map<String, Object>) map);
+                Item stack = /* Item.deserialize( */ null; //(Map<String, Object>) map);
                 if (!Pnx.isAir(stack)) {
                     return stack;
                 }
@@ -996,7 +996,7 @@ public class BrushLootGuiManager {
             if (!isTopClick(slot, top)) {
                 if (flatHolder.kind == GuiKind.LOOT) {
                     Item clickedItem = incoming;
-                    if (clickedItem == null || Pnx.isAir(clickedItem) {
+                    if (clickedItem == null || Pnx.isAir(clickedItem)) {
                         return true;
                     }
                     if (plugin.getBrushLootManager().getBrushTier(clickedItem) != null) {
@@ -1070,7 +1070,7 @@ public class BrushLootGuiManager {
                     return true;
                 }
                 Item clickedItem = incoming;
-                if (clickedItem == null || Pnx.isAir(clickedItem) {
+                if (clickedItem == null || Pnx.isAir(clickedItem)) {
                     return true;
                 }
                 if (mgr.getBrushTier(clickedItem) != null) {

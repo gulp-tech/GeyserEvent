@@ -205,6 +205,36 @@ public final class Pnx {
         return Server.getInstance().getOnlinePlayers().values();
     }
 
+    public static Collection<Player> players(Level level) {
+        if (level == null || level.getPlayers() == null) {
+            return java.util.List.of();
+        }
+        return level.getPlayers().values();
+    }
+
+    public static boolean creative(Player player) {
+        if (player == null) {
+            return false;
+        }
+        int mode = player.getGamemode();
+        return mode == Player.CREATIVE || mode == Player.SPECTATOR;
+    }
+
+    public static void dropLeftovers(Location location, Item[] leftovers) {
+        if (leftovers == null) {
+            return;
+        }
+        for (Item leftover : leftovers) {
+            drop(location, leftover);
+        }
+    }
+
+    public static void hand(Entity entity, Item item) {
+        if (entity instanceof Player player) {
+            player.getInventory().setItemInMainHand(item);
+        }
+    }
+
     public static Player player(UUID uuid) {
         return uuid == null ? null : Server.getInstance().getPlayer(uuid).orElse(null);
     }

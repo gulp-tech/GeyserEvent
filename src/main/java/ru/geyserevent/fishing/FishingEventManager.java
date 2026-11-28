@@ -254,28 +254,16 @@ public final class FishingEventManager {
             loc = center.clone().add(0.5, 1.0, 9.5);
         }
         loc.setYaw(180f);
-        Villager npc = (Villager) center.getLevel().spawnEntity(loc, "minecraft:villager");
+        Entity spawned = Pnx.spawn(loc, "minecraft:villager");
+        if (!(spawned instanceof EntityLiving npc)) {
+            return;
+        }
         PersistentDataContainer.ofEntity(npc).set(npcKey, PersistentDataType.BYTE, (byte) 1);
-        npc.setAdult();
-        npc.setProfession(Villager.Profession.FISHERMAN);
-        npc.setVillagerType(Villager.Type.PLAINS);
-        npc.setRecipes(java.util.Collections.emptyList());
-        npc.setAI(false);
-        npc.setAware(false);
-        npc.setInvulnerable(true);
-        npc.setCollidable(false);
-        npc.setRemoveWhenFarAway(false);
-        npc.setPersistent(false);
-        npc.setCanPickupItems(false);
         npc.setNameTagVisible(true);
         npc.setNameTag(ColorUtil.color("&b&lРыбак"));
-        npc.setGlowing(false);
+        npc.setImmobile(true);
         BossAbilityController.applyEntityScale(npc, 1.0);
-        EntityEquipment equip = npc.getEquipment();
-        if (equip != null) {
-            equip.setItemInMainHand(Pnx.item("minecraft:fishing_rod", 1));
-            equip.setItemInMainHandDropChance(0.0f);
-        }
+        Pnx.hand(npc, Pnx.item("minecraft:fishing_rod", 1));
         this.npcUuid = npc.getUniqueId();
     }
 
@@ -328,7 +316,7 @@ public final class FishingEventManager {
         }
         double max = (ARENA_RADIUS + 8) * (ARENA_RADIUS + 8);
         BrushLootManager loot = plugin.getBrushLootManager();
-        for (Player player : center.getLevel().getPlayers()) {
+        for (Player player : Pnx.players(center.getLevel())) {
             if (loot.countPlayerFishingRods(player) <= 0) {
                 continue;
             }
@@ -351,19 +339,13 @@ public final class FishingEventManager {
         for (int i = 0; i < lines.length; i++) {
             Location loc = base.clone().add(0, -0.28 * i, 0);
             final String line = lines[i];
-            ArmorStand stand = center.getLevel().spawn(loc, ArmorStand.class, s -> {
-                s.setPersistent(false);
-                s.setGravity(false);
-                s.setInvulnerable(true);
-                s.setInvisible(true);
-                s.setBasePlate(false);
-                s.setArms(false);
-                s.setSmall(true);
-                s.setCollidable(false);
-                s.setNameTagVisible(true);
-                s.setNameTag(line);
-                s.setSilent(true);
-            });
+            Entity stand = Pnx.spawn(loc, "minecraft:armor_stand");
+            if (stand == null) {
+                continue;
+            }
+            stand.setNameTag(line);
+            stand.setNameTagVisible(true);
+            stand.setImmobile(true);
             hologramIds.add(stand.getUniqueId());
         }
     }
@@ -377,15 +359,15 @@ public final class FishingEventManager {
         Location base = hologramLocation();
         for (int i = 0; i < lines.length; i++) {
             Entity entity = Bukkit.getEntity(hologramIds.get(i));
-            if (!(entity instanceof ArmorStand stand) || (stand.isClosed())) {
+            if (entity == null || entity.isClosed()) {
                 spawnHologram();
                 return;
             }
-            stand.setNameTag(lines[i]);
+            entity.setNameTag(lines[i]);
             if (base != null) {
                 Location home = base.clone().add(0, -0.28 * i, 0);
-                if (stand.getLocation().distanceSquared(home) > 0.25) {
-                    stand.teleport(home);
+                if (entity.getLocation().distanceSquared(home) > 0.25) {
+                    entity.teleport(home);
                 }
             }
         }
@@ -395,7 +377,7 @@ public final class FishingEventManager {
         if (center == null) {
             return null;
         }
-        return new Location(center.getLevel(), center.getX(), center.getY() + 2.8, center.getZ());
+        return Pnx.loc(center.getLevel(), center.getX(), center.getY() + 2.8, center.getZ());
     }
 
     private String[] hologramLines() {
@@ -454,7 +436,7 @@ public final class FishingEventManager {
             return loc;
         }
         Level world = loc.getLevel();
-        int y = world.getHighestBlockYAt(loc.getFloorX(), loc.getFloorZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        int y = world.getHighestBlockAt(loc.getFloorX(), loc.getFloorZ());
         Location snapped = loc.clone();
         snapped.setY(y);
         return snapped;
@@ -547,10 +529,8 @@ public final class FishingEventManager {
         int cz = loc.getFloorZ() >> 4;
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
-                Chunk chunk = world.getChunkAt(cx + dx, cz + dz);
-                chunk.setForceLoaded(loaded);
                 if (loaded) {
-                    chunk.load(true);
+                    world.loadChunk(cx + dx, cz + dz, true);
                 }
             }
         }

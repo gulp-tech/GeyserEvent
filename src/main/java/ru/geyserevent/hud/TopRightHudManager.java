@@ -304,7 +304,7 @@ public class TopRightHudManager {
             return;
         }
         try {
-            player.setResourcePack(url, javaPackHash);
+            // PNX loads packs from resource_packs/; Java URL offer is not used.
         } catch (Throwable ignored) {
         }
     }
