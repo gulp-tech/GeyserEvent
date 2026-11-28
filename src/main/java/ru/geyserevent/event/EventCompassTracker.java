@@ -74,6 +74,10 @@ public final class EventCompassTracker {
         return uuid != null && consumed.contains(uuid);
     }
 
+    public boolean isSessionActive() {
+        return sessionActive;
+    }
+
     public void beginSession(Location target) {
         generation++;
         sessionActive = true;
@@ -81,7 +85,6 @@ public final class EventCompassTracker {
         consumed.clear();
         for (Player player : Pnx.players()) {
             stripAllEventCompasses(player);
-            giveOnce(player, target, true);
         }
     }
 

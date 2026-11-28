@@ -1780,14 +1780,6 @@ public class InfernalRiftManager {
         eventCompassTracker.beginSession(target);
     }
 
-    public void tryGiveJoinCompass(Player player) {
-        Location target = resolveGpsBaseLocation();
-        if (target == null || player == null) {
-            return;
-        }
-        eventCompassTracker.giveOnce(player, target, true);
-    }
-
     public void handlePlayerChangedWorld(Player player) {
         boolean hadReagent = plugin.getBrushLootManager().hasAnyReagent(player);
         if (plugin.getBrushLootManager().removeAllEventBrushes(player)) {
@@ -1834,6 +1826,9 @@ public class InfernalRiftManager {
         if (eventCompassTracker.hasActiveCompass(player)) {
             player.sendMessage(ColorUtil.color("&e┠ &fЛокатор уже у вас в инвентаре."));
             return;
+        }
+        if (!eventCompassTracker.isSessionActive()) {
+            eventCompassTracker.beginSession(baseLoc);
         }
         if (eventCompassTracker.wasConsumed(uuid) || eventCompassTracker.wasIssued(uuid)) {
             player.sendMessage(ColorUtil.color("&e┠ &cЛокатор на этот ивент уже был выдан и пропал."));

@@ -107,11 +107,6 @@ public class RiftEventListener implements Listener {
         if (plugin.getNewYearEventManager() != null) {
             plugin.getNewYearEventManager().sanitizePlayer(player);
         }
-        Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
-            if (player.isOnline()) {
-                plugin.getRiftManager().tryGiveJoinCompass(player);
-            }
-        }, 20);
         Pnx.removeEffect(player, "GLOWING".toLowerCase());
         if (plugin.getRiftManager().isActive()) {
             Bukkit.getScheduler().scheduleDelayedTask(plugin, () ->
