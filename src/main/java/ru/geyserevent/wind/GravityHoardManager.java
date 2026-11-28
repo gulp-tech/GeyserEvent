@@ -130,16 +130,7 @@ public final class GravityHoardManager {
         createBossBar();
         broadcastSpawn();
 
-        if (plugin.getWorldGuardHook() != null) {
-            plugin.getWorldGuardHook().syncProtectionRegion(
-                    this.center.getWorld(),
-                    REGION_ID,
-                    this.center.getBlockX(),
-                    this.center.getBlockY(),
-                    this.center.getBlockZ(),
-                    ARENA_RADIUS + 6
-            );
-        }
+
         startTickLoop();
         startEjectLoop();
         return true;
@@ -157,9 +148,7 @@ public final class GravityHoardManager {
         ejectCooldown.clear();
         clearHolograms();
         this.eruptTier = "common";
-        if (center != null && center.getWorld() != null && plugin.getWorldGuardHook() != null) {
-            plugin.getWorldGuardHook().removeRegion(center.getWorld(), REGION_ID);
-        }
+
         restoreArena();
         if (bossBar != null) {
             bossBar.removeAll();

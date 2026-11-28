@@ -29,7 +29,6 @@ import org.bukkit.scheduler.BukkitTask;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.boss.BossAbilityController;
 import ru.geyserevent.excavation.BrushTier;
-import ru.geyserevent.hook.WorldGuardHook;
 import ru.geyserevent.mine.MinerBackpackManager.MineOreType;
 import ru.geyserevent.util.ColorUtil;
 
@@ -113,11 +112,6 @@ public class AncientMineManager {
      * Главный тик шахты и так проверяет Кузнеца раз в секунду.
      */
     private long lastBlacksmithEventCheckMillis = 0L;
-
-    /**
-     * Счётчик до очередной мягкой проверки региона WorldGuard (раз в 5 минут).
-     */
-    private int worldGuardCheckCountdown = 300;
 
     public record BlockEntry(int dx, int dy, int dz, BlockData blockData, boolean geodeSpot) {
     }
@@ -224,7 +218,6 @@ public class AncientMineManager {
         spawnOrVerifyBlacksmith();
         this.secondsUntilFullRegen = getRegenIntervalSeconds();
         regenerateVeinsAndGeodes(true, false);
-        syncWorldGuardMineRegion();
 
         this.mineActive = true;
         startTasks();
@@ -232,73 +225,6 @@ public class AncientMineManager {
         plugin.getLogger().info("Постоянный ивент «Шахта Древних (crater-lobby, v9)» активен на "
                 + centerX + " " + centerY + " " + centerZ + " (" + world.getName()
                 + "), кромка Y=" + (centerY + RIM_DY) + "!");
-    }
-
-    /**
-     * WorldGuard: вокруг «Шахты Древних» создаётся/обновляется собственный регион
-     * «geyserevent_mine» с высоким приоритетом и флагами build/interact = allow,
-     * поэтому регионы WorldGuard НЕ мешают ломать руды и Древние жеоды,
-     * а также открывать меню Древнего Кузнеца.
-     */
-    private void syncWorldGuardMineRegion() {
-        if (centerLocation == null || centerLocation.getWorld() == null) {
-            return;
-        }
-        if (!plugin.getPluginConfig().isWorldGuardSyncMineRegion()) {
-            return;
-        }
-        WorldGuardHook hook = plugin.getWorldGuardHook();
-        if (hook == null || !hook.isAvailable()) {
-            return;
-        }
-        try {
-            boolean applied = hook.syncMineRegion(
-                    centerLocation.getWorld(),
-                    centerLocation.getBlockX(),
-                    centerLocation.getBlockY(),
-                    centerLocation.getBlockZ(),
-                    MINE_RADIUS + 4,
-                    centerLocation.getBlockY() - 18,
-                    centerLocation.getBlockY() + 24
-            );
-            if (applied) {
-                plugin.getLogger().info("WorldGuard: регион " + WorldGuardHook.REGION_ID
-                        + " вокруг Шахты Древних обновлён (руды и жеоды ломаются без ограничений).");
-            }
-        } catch (Throwable throwable) {
-            plugin.getLogger().warning("Не удалось применить регион WorldGuard для Шахты Древних: "
-                    + throwable.getMessage());
-        }
-    }
-
-    /**
-     * Мягкая самопроверка раз в 5 минут: если админ или другой плагин удалил/изменил регион
-     * {@value WorldGuardHook#REGION_ID}, он будет пересоздан. Если регион на месте — не делает ничего.
-     */
-    private void verifyWorldGuardMineRegion() {
-        if (centerLocation == null || centerLocation.getWorld() == null) {
-            return;
-        }
-        if (!plugin.getPluginConfig().isWorldGuardSyncMineRegion()) {
-            return;
-        }
-        WorldGuardHook hook = plugin.getWorldGuardHook();
-        if (hook == null || !hook.isAvailable()) {
-            return;
-        }
-        try {
-            hook.ensureMineRegion(
-                    centerLocation.getWorld(),
-                    centerLocation.getBlockX(),
-                    centerLocation.getBlockY(),
-                    centerLocation.getBlockZ(),
-                    MINE_RADIUS + 4,
-                    centerLocation.getBlockY() - 18,
-                    centerLocation.getBlockY() + 24
-            );
-        } catch (Throwable ignored) {
-            // Любая ошибка WorldGuard не должна ломать ивент
-        }
     }
 
     /**
@@ -524,12 +450,6 @@ public class AncientMineManager {
                     }
                 }
 
-                // Раз в 5 минут мягко проверяем регион WorldGuard (не создаёт нагрузки:
-                // кэшированная рефлексия + один поиск региона по имени)
-                if (--worldGuardCheckCountdown <= 0) {
-                    worldGuardCheckCountdown = 300;
-                    verifyWorldGuardMineRegion();
-                }
             }
         }.runTaskTimer(plugin, 20L, 20L);
     }

@@ -1,8 +1,8 @@
 package ru.geyserevent.config;
 
 import org.bukkit.Material;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.FileConfiguration;
+import org.powernukkitx.utils.ConfigSection;
+import org.powernukkitx.utils.Config;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import ru.geyserevent.GeyserEventPlugin;
@@ -35,15 +35,8 @@ public class PluginConfig {
 
     private final GeyserEventPlugin plugin;
 
-    // Bedrock (GeyserMC)
-    private boolean strictBedrockOnly;
-    private boolean allowAdminBypass;
-    private String fallbackPrefix;
-
     // ResourcePack & Top-Right HUD
-    private boolean autoInstallResourcePackToGeyser;
-    private String geyserPacksDir;
-    private String javaPackUrl;
+    private boolean autoInstallResourcePackToPnx;
     private boolean topRightHudEnabled;
     private String topRightHudTitle;
     private String topRightEventDisplayName;
@@ -252,9 +245,6 @@ public class PluginConfig {
     private boolean npcsStripInvisibilityInEvents;
     private boolean npcsStripInvisibilityInMine;
 
-    // WorldGuard (регионы не должны мешать ломать руды «Шахты Древних»)
-    private boolean worldGuardSyncMineRegion;
-
     // Messages
     private String prefix;
     private String msgOnlyBedrock;
@@ -273,23 +263,18 @@ public class PluginConfig {
         reload();
     }
 
+    private static ConfigSection section(ConfigSection parent, String key) {
+        return parent != null && parent.isSection(key) ? parent.getSection(key) : null;
+    }
+
     public final void reload() {
         plugin.saveDefaultConfig();
         plugin.reloadConfig();
-        FileConfiguration cfg = plugin.getConfig();
-
-        // Bedrock
-        this.strictBedrockOnly = cfg.getBoolean("bedrock.strict-only", false);
-        this.allowAdminBypass = cfg.getBoolean("bedrock.allow-admin-bypass", true);
-        this.fallbackPrefix = cfg.getString("bedrock.fallback-prefix", ".");
+        Config cfg = plugin.getConfig();
 
         // ResourcePack & Top-Right HUD
-        this.autoInstallResourcePackToGeyser = cfg.getBoolean("resourcepack.auto-install-to-geyser", true);
-        // Путь к папке packs вашего Geyser. Пусто = автоопределение plugins/Geyser-Spigot/packs.
-        // Если Geyser стоит отдельным прокси (BungeeCord/Velocity/Standalone) — укажите путь к его packs вручную.
-        this.geyserPacksDir = cfg.getString("resourcepack.geyser-packs-dir", "").trim();
-        this.javaPackUrl = cfg.getString("resourcepack.java-pack-url",
-                "https://raw.githubusercontent.com/gulp-tech/GeyserEvent/arena/0d820c4a-geyserevent/GeyserEvent-Java-Pack.zip").trim();
+        this.autoInstallResourcePackToPnx = cfg.getBoolean("resourcepack.auto-install-to-pnx",
+                cfg.getBoolean("resourcepack.auto-install-to-geyser", true));
         this.topRightHudEnabled = cfg.getBoolean("resourcepack.top-right-hud.enabled", true);
         this.topRightHudTitle = ColorUtil.color(cfg.getString("resourcepack.top-right-hud.title", "&#FF2E2E&lАДСКИЙ РАЗЛОМ"));
         this.topRightEventDisplayName = ColorUtil.color(cfg.getString("resourcepack.top-right-hud.event-display-name", "&#34D711Адский-Разлом"));
@@ -312,10 +297,10 @@ public class PluginConfig {
         this.durationMinutes = Math.max(1, cfg.getInt("event.duration-minutes", 20));
         this.minBedrockPlayers = Math.max(0, cfg.getInt("event.min-bedrock-players", 5));
         this.autoMinPlayers.clear();
-        ConfigurationSection minSec = cfg.getConfigurationSection("event.auto-min-players");
+        ConfigSection minSec = section(cfg, "event.auto-min-players");
         for (EventType type : EventType.values()) {
             int fallback = this.minBedrockPlayers;
-            int value = minSec != null && minSec.contains(type.getId())
+            int value = minSec != null && minSec.getKeys(false).contains(type.getId())
                     ? minSec.getInt(type.getId(), fallback)
                     : fallback;
             this.autoMinPlayers.put(type, Math.max(0, value));
@@ -367,7 +352,7 @@ public class PluginConfig {
         this.minionLootEnabled = cfg.getBoolean("minions.loot.enabled", true);
         this.minionMinExp = Math.max(0, cfg.getInt("minions.loot.min-exp", 50));
         this.minionMaxExp = Math.max(this.minionMinExp, cfg.getInt("minions.loot.max-exp", 120));
-        loadMinionLootTable(cfg.getConfigurationSection("minions.loot.items"));
+        loadMinionLootTable(section(cfg, "minions.loot.items"));
 
     // Abilities (Radius 15 blocks)
         this.abilityRadius = Math.max(3.0, cfg.getDouble("abilities.radius", 15.0));
@@ -438,9 +423,6 @@ public class PluginConfig {
         this.npcsIgnoreInvisibility = cfg.getBoolean("npcs.ignore-invisibility", true);
         this.npcsStripInvisibilityInEvents = cfg.getBoolean("npcs.strip-invisibility-in-events", true);
         this.npcsStripInvisibilityInMine = cfg.getBoolean("npcs.strip-invisibility-in-mine", false);
-
-        // WorldGuard (регионы не должны мешать ломать руды «Шахты Древних»)
-        this.worldGuardSyncMineRegion = cfg.getBoolean("worldguard.sync-mine-region", true);
 
         // Messages
         this.prefix = ColorUtil.color(cfg.getString("messages.prefix", "&e┠ &r"));
@@ -513,11 +495,11 @@ public class PluginConfig {
         }
     }
 
-    private void loadMinionLootTable(ConfigurationSection sec) {
+    private void loadMinionLootTable(ConfigSection sec) {
         minionLootItems.clear();
         if (sec != null) {
             for (String key : sec.getKeys(false)) {
-                ConfigurationSection itemSec = sec.getConfigurationSection(key);
+                ConfigSection itemSec = section(sec, key);
                 if (itemSec == null) continue;
                 Material mat = Material.matchMaterial(itemSec.getString("material", ""));
                 if (mat == null || mat.isAir()) continue;
@@ -560,13 +542,7 @@ public class PluginConfig {
         };
     }
 
-    public boolean isStrictBedrockOnly() { return strictBedrockOnly; }
-    public boolean isAllowAdminBypass() { return allowAdminBypass; }
-    public String getFallbackPrefix() { return fallbackPrefix; }
-
-    public boolean isAutoInstallResourcePackToGeyser() { return autoInstallResourcePackToGeyser; }
-    public String getGeyserPacksDir() { return geyserPacksDir; }
-    public String getJavaPackUrl() { return javaPackUrl; }
+    public boolean isAutoInstallResourcePackToPnx() { return autoInstallResourcePackToPnx; }
     public boolean isTopRightHudEnabled() { return topRightHudEnabled; }
     public String getTopRightHudTitle() { return topRightHudTitle; }
     public String getTopRightEventDisplayName() { return topRightEventDisplayName; }
@@ -709,7 +685,7 @@ public class PluginConfig {
      * Ивент «Вторжение Пришельцев» (v1.20.0): кастомный босс-пришелец с кастомной
      * текстурой, малые пришельцы-приспешники и 4 сундука с ресурсами после убийства.
      */
-    private void loadAlienConfig(FileConfiguration cfg) {
+    private void loadAlienConfig(Config cfg) {
         this.alienEnabled = cfg.getBoolean("alien.enabled", true);
         this.alienDurationMinutes = Math.max(1, cfg.getInt("alien.duration-minutes", 15));
         this.alienProtectionRadius = Math.max(6, cfg.getInt("alien.protection-radius", 13));
@@ -726,7 +702,7 @@ public class PluginConfig {
         this.alienBossArmorEnabled = cfg.getBoolean("alien.boss-armor", false);
         this.alienBossWeapon = material(cfg.getString("alien.boss-weapon", "AIR"), Material.AIR);
 
-        ConfigurationSection minions = cfg.getConfigurationSection("alien.minions");
+        ConfigSection minions = section(cfg, "alien.minions");
         this.alienMinionsEnabled = minions == null || minions.getBoolean("enabled", true);
         this.alienMinionType = EntityType.VINDICATOR;
         this.alienMinionName = ColorUtil.color(minions != null ? minions.getString("name",
@@ -742,13 +718,13 @@ public class PluginConfig {
 
         this.alienAbilityIntervalSeconds = Math.max(3, cfg.getInt("alien.ability-interval-seconds", 14));
 
-        ConfigurationSection ufo = cfg.getConfigurationSection("alien.ufo");
+        ConfigSection ufo = section(cfg, "alien.ufo");
         this.alienUfoEnabled = false;
         this.alienUfoType = remapAlienUfo(entityType(ufo != null ? ufo.getString("type", "GHAST") : "GHAST", EntityType.GHAST));
         this.alienUfoHeight = ufo != null ? Math.max(3.0, ufo.getDouble("height", 10.0)) : 10.0;
         this.alienUfoScale = 0.45;
 
-        ConfigurationSection chests = cfg.getConfigurationSection("alien.chests");
+        ConfigSection chests = section(cfg, "alien.chests");
         this.alienChestsEnabled = chests == null || chests.getBoolean("enabled", true);
         this.alienChestItemsPerChest = chests != null ? Math.max(1, chests.getInt("rolls-per-chest", 8)) : 8;
         this.alienChestLootSeconds = toInt(cfg.get("alien.chests.loot-time-seconds"), 180);
@@ -769,10 +745,10 @@ public class PluginConfig {
         }
         this.alienChestBaseLoot.clear();
         if (chests != null) {
-            ConfigurationSection baseLootSec = chests.getConfigurationSection("base-loot");
+            ConfigSection baseLootSec = section(chests, "base-loot");
             if (baseLootSec != null) {
                 for (String key : baseLootSec.getKeys(false)) {
-                    ConfigurationSection itemSec = baseLootSec.getConfigurationSection(key);
+                    ConfigSection itemSec = section(baseLootSec, key);
                     if (itemSec == null) continue;
                     Material mat = material(itemSec.getString("material", "IRON_INGOT"), Material.IRON_INGOT);
                     int min = Math.max(1, itemSec.getInt("min", 1));
@@ -794,10 +770,10 @@ public class PluginConfig {
         }
         this.alienChestLoot.clear();
         if (chests != null) {
-            ConfigurationSection lootSec = chests.getConfigurationSection("loot");
+            ConfigSection lootSec = section(chests, "loot");
             if (lootSec != null) {
                 for (String key : lootSec.getKeys(false)) {
-                    ConfigurationSection itemSec = lootSec.getConfigurationSection(key);
+                    ConfigSection itemSec = section(lootSec, key);
                     if (itemSec == null) continue;
                     Material mat = material(itemSec.getString("material", "DIAMOND"), Material.DIAMOND);
                     if (mat == null || mat.isAir()) continue;
@@ -962,26 +938,26 @@ public class PluginConfig {
         return newyearLootTiers.getOrDefault(tier == null ? "" : tier.toLowerCase(Locale.ROOT), List.of());
     }
 
-    private void loadSkibidiLoot(FileConfiguration cfg) {
+    private void loadSkibidiLoot(Config cfg) {
         this.skibidiLoot.clear();
-        this.skibidiLoot.addAll(readChanceLoot(cfg.getConfigurationSection("skibidi.loot")));
+        this.skibidiLoot.addAll(readChanceLoot(section(cfg, "skibidi.loot")));
         if (fillOrMergeVanilla(cfg, "skibidi.loot", this.skibidiLoot, VanillaEventLoot.epic())) {
             plugin.saveConfig();
         }
     }
 
-    private void loadWindLoot(FileConfiguration cfg) {
+    private void loadWindLoot(Config cfg) {
         this.windLoot.clear();
         this.windLootTiers.clear();
-        ConfigurationSection loot = cfg.getConfigurationSection("wind.loot");
-        boolean tiered = loot != null && (loot.isConfigurationSection("common")
-                || loot.isConfigurationSection("rare")
-                || loot.isConfigurationSection("epic")
-                || loot.isConfigurationSection("legendary"));
+        ConfigSection loot = section(cfg, "wind.loot");
+        boolean tiered = loot != null && (loot.isSection("common")
+                || loot.isSection("rare")
+                || loot.isSection("epic")
+                || loot.isSection("legendary"));
         boolean wrote = false;
         if (tiered) {
             for (String tier : List.of("common", "rare", "epic", "legendary")) {
-                List<AlienLootItem> items = new ArrayList<>(readChanceLoot(loot.getConfigurationSection(tier)));
+                List<AlienLootItem> items = new ArrayList<>(readChanceLoot(section(loot, tier)));
                 if (fillOrMergeVanilla(cfg, "wind.loot." + tier, items, VanillaEventLoot.fourTier(tier))) {
                     wrote = true;
                 }
@@ -1001,12 +977,12 @@ public class PluginConfig {
         }
     }
 
-    private void loadNewyearLoot(FileConfiguration cfg) {
+    private void loadNewyearLoot(Config cfg) {
         this.newyearLootTiers.clear();
-        ConfigurationSection loot = cfg.getConfigurationSection("newyear.loot");
+        ConfigSection loot = section(cfg, "newyear.loot");
         if (loot != null) {
             for (String tier : List.of("common", "rare", "epic", "legendary")) {
-                this.newyearLootTiers.put(tier, new ArrayList<>(readChanceLoot(loot.getConfigurationSection(tier))));
+                this.newyearLootTiers.put(tier, new ArrayList<>(readChanceLoot(section(loot, tier))));
             }
         }
         boolean wrote = false;
@@ -1022,15 +998,15 @@ public class PluginConfig {
         }
     }
 
-    private void loadRonaldoLoot(FileConfiguration cfg) {
+    private void loadRonaldoLoot(Config cfg) {
         this.ronaldoLoot.clear();
-        this.ronaldoLoot.addAll(readChanceLoot(cfg.getConfigurationSection("ronaldo.loot")));
+        this.ronaldoLoot.addAll(readChanceLoot(section(cfg, "ronaldo.loot")));
         if (fillOrMergeVanilla(cfg, "ronaldo.loot", this.ronaldoLoot, VanillaEventLoot.epic())) {
             plugin.saveConfig();
         }
     }
 
-    private boolean fillOrMergeVanilla(FileConfiguration cfg, String path, List<AlienLootItem> current, List<VanillaEventLoot.Entry> vanilla) {
+    private boolean fillOrMergeVanilla(Config cfg, String path, List<AlienLootItem> current, List<VanillaEventLoot.Entry> vanilla) {
         boolean stripped = false;
         List<AlienLootItem> kept = new ArrayList<>();
         for (AlienLootItem item : current) {
@@ -1052,7 +1028,7 @@ public class PluginConfig {
         return mergeVanillaSection(cfg, path, current, vanilla) || stripped;
     }
 
-    private List<AlienLootItem> seedVanillaSection(FileConfiguration cfg, String path, List<VanillaEventLoot.Entry> entries) {
+    private List<AlienLootItem> seedVanillaSection(Config cfg, String path, List<VanillaEventLoot.Entry> entries) {
         List<AlienLootItem> list = new ArrayList<>();
         int i = 0;
         for (VanillaEventLoot.Entry entry : entries) {
@@ -1062,7 +1038,7 @@ public class PluginConfig {
         return list;
     }
 
-    private boolean mergeVanillaSection(FileConfiguration cfg, String path, List<AlienLootItem> current, List<VanillaEventLoot.Entry> vanilla) {
+    private boolean mergeVanillaSection(Config cfg, String path, List<AlienLootItem> current, List<VanillaEventLoot.Entry> vanilla) {
         Set<String> have = new HashSet<>();
         for (AlienLootItem item : current) {
             if (item.customItem() != null && !item.customItem().getType().isAir()) {
@@ -1090,7 +1066,7 @@ public class PluginConfig {
         return wrote;
     }
 
-    private void appendVanillaItem(FileConfiguration cfg, String path, String key, VanillaEventLoot.Entry entry, List<AlienLootItem> list) {
+    private void appendVanillaItem(Config cfg, String path, String key, VanillaEventLoot.Entry entry, List<AlienLootItem> list) {
         ItemStack stack = entry.item().clone();
         int amount = Math.max(1, stack.getAmount());
         cfg.set(path + "." + key + ".item", stack);
@@ -1101,13 +1077,13 @@ public class PluginConfig {
         list.add(new AlienLootItem(key, stack.getType(), amount, amount, entry.chance(), false, null, List.of(), Map.of(), stack));
     }
 
-    private List<AlienLootItem> readChanceLoot(ConfigurationSection lootSec) {
+    private List<AlienLootItem> readChanceLoot(ConfigSection lootSec) {
         List<AlienLootItem> list = new ArrayList<>();
         if (lootSec == null) {
             return list;
         }
         for (String key : lootSec.getKeys(false)) {
-            ConfigurationSection itemSec = lootSec.getConfigurationSection(key);
+            ConfigSection itemSec = section(lootSec, key);
             if (itemSec == null) {
                 continue;
             }
@@ -1156,7 +1132,6 @@ public class PluginConfig {
 
     public boolean isNpcsStripInvisibilityInMine() { return npcsStripInvisibilityInMine; }
 
-    public boolean isWorldGuardSyncMineRegion() { return worldGuardSyncMineRegion; }
 
     public String getPrefix() { return prefix; }
     public String getMsgOnlyBedrock() { return msgOnlyBedrock; }

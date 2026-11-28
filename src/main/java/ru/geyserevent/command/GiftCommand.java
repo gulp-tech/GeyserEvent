@@ -1,17 +1,16 @@
 package ru.geyserevent.command;
 
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.Player;
+import org.powernukkitx.command.Command;
+import org.powernukkitx.command.CommandExecutor;
+import org.powernukkitx.command.CommandSender;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.util.ColorUtil;
 
 import java.util.Collections;
 import java.util.List;
 
-public final class GiftCommand implements CommandExecutor, TabCompleter {
+public final class GiftCommand implements CommandExecutor {
 
     private final GeyserEventPlugin plugin;
 
@@ -39,8 +38,5 @@ public final class GiftCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        return Collections.emptyList();
-    }
+
 }

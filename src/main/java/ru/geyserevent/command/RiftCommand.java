@@ -566,40 +566,29 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
 
             case "hudinfo" -> {
                 BedrockService bedrock = plugin.getBedrockService();
-                boolean bedrockApi;
-                try {
-                    Class.forName("org.geysermc.floodgate.api.FloodgateApi");
-                    bedrockApi = true;
-                } catch (Throwable ignored) {
-                    bedrockApi = false;
-                }
+                boolean bedrockApi = bedrock != null;
                 if (sender instanceof Player player) {
                     boolean isBedrock = bedrock != null && bedrock.isBedrockPlayer(player);
                     sender.sendMessage(ColorUtil.color("&e┠ &fВаш клиент: "
                         + (isBedrock ? "&aBedrock" : "&eJava") + " &7(информация ивента — в BossBar сверху + GPS в action bar)"));
                 }
-                sender.sendMessage(ColorUtil.color("&e┠ &fAPI Bedrock: " + (bedrockApi ? "&aподключено" : "&cне найдено")
-                        + " &7(Geyser / Floodgate)"));
-                String packsDir = plugin.getPluginConfig().getGeyserPacksDir();
-                if (packsDir != null && !packsDir.isBlank()) {
-                    sender.sendMessage(ColorUtil.color("&e┠ &fПапка packs (из конфига): &f" + packsDir));
-                } else {
-                    sender.sendMessage(ColorUtil.color("&e┠ &fПапки packs (проверяются по порядку):"));
-                    for (String cand : plugin.getTopRightHudManager().getGeyserPacksDirCandidates()) {
-                        sender.sendMessage(ColorUtil.color("&e┠ &8  • &f" + cand));
-                    }
+                sender.sendMessage(ColorUtil.color("&e┠ &fBedrock API PowerNukkitX: "
+                        + (bedrockApi ? "&aдоступен" : "&cнедоступен")));
+                sender.sendMessage(ColorUtil.color("&e┠ &fНативный каталог ресурсов PNX:"));
+                for (String directory : plugin.getBedrockPackManager().getNativePackDirectories()) {
+                    sender.sendMessage(ColorUtil.color("&e┠ &8  • &f" + directory));
                 }
                 sender.sendMessage(ColorUtil.color("&e┠ &fУстановка пака: &f"
-                        + plugin.getTopRightHudManager().getPackInstallResult()));
-                File pack = plugin.getTopRightHudManager().getInstalledPackFile();
+                        + plugin.getBedrockPackManager().getPackInstallResult()));
+                File pack = plugin.getBedrockPackManager().getInstalledPackFile();
                 if (pack != null && pack.exists()) {
-                    sender.sendMessage(ColorUtil.color("&e┠ &fРесурспак в packs: &aесть &7(" + pack.length() + " байт)"));
+                    sender.sendMessage(ColorUtil.color("&e┠ &fРесурспак в resource_packs: &aесть &7(" + pack.length() + " байт)"));
                 } else {
-                    File exported = plugin.getTopRightHudManager().getExportedPackFile();
-                    sender.sendMessage(ColorUtil.color("&e┠ &fРесурспак в packs: &cНЕТ &7— скопируйте вручную:"));
+                    File exported = plugin.getBedrockPackManager().getExportedPackFile();
+                    sender.sendMessage(ColorUtil.color("&e┠ &fРесурспак в resource_packs: &cНЕТ &7— скопируйте вручную:"));
                     sender.sendMessage(ColorUtil.color("&e┠ &f   "
                             + (exported != null ? exported.getPath() : "plugins/GeyserEvent/resourcepack/GeyserEvent-Pack.mcpack")));
-                    sender.sendMessage(ColorUtil.color("&e┠ &f   → в папку &epacks &fBedrock-движка, затем перезапустите сервер."));
+                    sender.sendMessage(ColorUtil.color("&e┠ &f   → в папку &eresource_packs &fPowerNukkitX, затем подключитесь заново."));
                 }
                 sender.sendMessage(ColorUtil.color("&e┠ &fИвент сейчас: "
                         + (manager.isActive() ? "&aидёт «" + manager.getActiveEventType().getDisplayName() + "»" : "&7не идёт")));
@@ -617,9 +606,8 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                     plugin.getAncientMineManager().loadSchematic();
                 }
                 plugin.getBrushLootManager().reload();
-                plugin.getBedrockService().detectHooks();
                 plugin.getPlayerPointsHook().setupHook();
-                plugin.getTopRightHudManager().exportAndInstallResourcePack();
+                plugin.getBedrockPackManager().exportAndInstallResourcePack();
                 manager.startAutoScheduler();
                 sender.sendMessage(ColorUtil.color("&e┠ &#34D711Конфиг, схемы и таблицы лута всех ивентов перезагружены."));
                 return true;

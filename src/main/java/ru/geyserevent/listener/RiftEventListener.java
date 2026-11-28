@@ -1256,11 +1256,7 @@ public class RiftEventListener implements Listener {
         plugin.getRiftManager().trackEventItemIfNeeded(item);
     }
 
-    /**
-     * Ломание блоков «Шахты Древних» (0 ~ 0) обрабатывается ПЕРЕД всеми остальными
-     * плагинами (приоритет LOWEST), чтобы регионы WorldGuard и любые другие протекты
-     * НЕ мешали ломать руды и Древние жеоды.
-     */
+    /** Обрабатывает добычу в шахте до остальных слушателей, чтобы сохранить её механику. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onMineBlockBreakEarly(BlockBreakEvent event) {
         var mineManager = plugin.getAncientMineManager();
@@ -1484,9 +1480,7 @@ public class RiftEventListener implements Listener {
                 }
             }
         }
-        if (plugin.getWorldGuardHook() != null && !plugin.getWorldGuardHook().allowsExplosion(loc)) {
-            return true;
-        }
+
         return isProtectedEventLocation(loc);
     }
 

@@ -157,16 +157,7 @@ public final class NewYearEventManager {
         createBossBar();
         broadcastSpawn();
 
-        if (plugin.getWorldGuardHook() != null) {
-            plugin.getWorldGuardHook().syncProtectionRegion(
-                    this.center.getWorld(),
-                    REGION_ID,
-                    this.center.getBlockX(),
-                    this.center.getBlockY(),
-                    this.center.getBlockZ(),
-                    ARENA_RADIUS + 4
-            );
-        }
+
         startTickLoop();
         return true;
     }
@@ -185,9 +176,7 @@ public final class NewYearEventManager {
         clearGiftDrops();
         schematicManager.restoreSchematic();
         schematicManager.discardPersistedState(restoreSnapshotFile());
-        if (center != null && center.getWorld() != null && plugin.getWorldGuardHook() != null) {
-            plugin.getWorldGuardHook().removeRegion(center.getWorld(), REGION_ID);
-        }
+
         if (bossBar != null) {
             bossBar.removeAll();
             bossBar = null;

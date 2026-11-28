@@ -1,10 +1,9 @@
 package ru.geyserevent.command;
 
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.Player;
+import org.powernukkitx.command.Command;
+import org.powernukkitx.command.CommandExecutor;
+import org.powernukkitx.command.CommandSender;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.config.PluginConfig;
 import ru.geyserevent.event.EventType;
@@ -21,7 +20,7 @@ import java.util.Locale;
  * Команды для игроков (/event delay, /event gps).
  * /event delay не раскрывает, какой именно ивент появится следующим.
  */
-public class EventPlayerCommand implements CommandExecutor, TabCompleter {
+public class EventPlayerCommand implements CommandExecutor {
 
     private final GeyserEventPlugin plugin;
 
@@ -179,18 +178,5 @@ public class EventPlayerCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) {
-            String lower = args[0].toLowerCase(Locale.ROOT);
-            List<String> result = new ArrayList<>();
-            for (String opt : Arrays.asList("delay", "gps", "mine", "backpack")) {
-                if (opt.startsWith(lower)) {
-                    result.add(opt);
-                }
-            }
-            return result;
-        }
-        return Collections.emptyList();
-    }
+
 }

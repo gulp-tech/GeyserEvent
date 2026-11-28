@@ -1,10 +1,9 @@
 package ru.geyserevent.command;
 
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.Player;
+import org.powernukkitx.command.Command;
+import org.powernukkitx.command.CommandExecutor;
+import org.powernukkitx.command.CommandSender;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.event.EventType;
 import ru.geyserevent.newyear.NewYearEventManager;
@@ -16,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
 
-public final class NewYearCommand implements CommandExecutor, TabCompleter {
+public final class NewYearCommand implements CommandExecutor {
 
     private final GeyserEventPlugin plugin;
 
@@ -76,14 +75,5 @@ public final class NewYearCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (!sender.hasPermission("geyserevent.admin") || args.length != 1) {
-            return Collections.emptyList();
-        }
-        String prefix = args[0].toLowerCase(Locale.ROOT);
-        return Arrays.asList("start", "here", "stop", "help").stream()
-                .filter(s -> s.startsWith(prefix))
-                .collect(Collectors.toList());
-    }
+
 }
