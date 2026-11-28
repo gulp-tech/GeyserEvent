@@ -236,23 +236,24 @@ public class AncientMineManager {
         // Удерживаем все 4 центральных чанка вокруг (0 ~ 0): (-1,-1), (-1,0), (0,-1), (0,0)
         for (int cx = baseCx - 1; cx <= baseCx; cx++) {
             for (int cz = baseCz - 1; cz <= baseCz; cz++) {
-                Chunk c = world.getChunkAt(cx, cz);
-                c.load(true);
-                c.setForceLoaded(true);
+                world.loadChunk(cx, cz, true);
             }
         }
 
         for (int cx = baseCx - 3; cx <= baseCx + 3; cx++) {
             for (int cz = baseCz - 3; cz <= baseCz + 3; cz++) {
-                Chunk ch = world.getChunkAt(cx, cz);
-                if (!ch.isLoaded()) {
-                    ch.load(true);
+                world.loadChunk(cx, cz, true);
+                var loaded = world.getChunkEntities(cx, cz);
+                if (loaded == null) {
+                    continue;
                 }
-                for (Entity entity : ch.getEntities()) {
+                for (Entity entity : loaded.values()) {
                     if (entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
                         continue;
                     }
-                    if (entity instanceof Villager || entity instanceof ArmorStand) {
+                    if (entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                            || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2
+                            || entity instanceof org.powernukkitx.entity.item.EntityArmorStand) {
                         Pnx.remove(entity);
                     } else if (isInsideMineProtection(entity.getLocation())) {
                         Pnx.remove(entity);
@@ -262,14 +263,19 @@ public class AncientMineManager {
         }
 
         Location center = Pnx.loc(world, centerX + 0.5, centerY, centerZ + 0.5);
-        for (Entity entity : world.getNearbyEntities(center, 60.0, 40.0, 60.0)) {
-            if (entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
-                continue;
-            }
-            if (entity instanceof Villager || entity instanceof ArmorStand) {
-                Pnx.remove(entity);
-            } else if (isInsideMineProtection(entity.getLocation())) {
-                Pnx.remove(entity);
+        var nearby = world.getEntities(center, 60.0, true);
+        if (nearby != null) {
+            for (Entity entity : nearby) {
+                if (entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
+                    continue;
+                }
+                if (entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                        || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2
+                        || entity instanceof org.powernukkitx.entity.item.EntityArmorStand) {
+                    Pnx.remove(entity);
+                } else if (isInsideMineProtection(entity.getLocation())) {
+                    Pnx.remove(entity);
+                }
             }
         }
         blacksmithUuid = null;
@@ -281,16 +287,16 @@ public class AncientMineManager {
      * когда игрок подходит к 0 ~ 0. Сразу удаляет любые старые ArmorStand и лишних жителей во всех
      * соседних чанках (-3..+3), чтобы у игрока не проседал FPS при приближении к НПС!
      */
-    public void onChunkEntitiesLoaded(Chunk chunk, List<Entity> entities) {
-        if (centerLocation == null || centerLocation.getLevel() == null || chunk == null) {
+    public void onChunkEntitiesLoaded(org.powernukkitx.level.Level level, int chunkX, int chunkZ, List<Entity> entities) {
+        if (centerLocation == null || centerLocation.getLevel() == null || level == null) {
             return;
         }
-        if (!chunk.getLevel().equals(centerLocation.getLevel())) {
+        if (!level.equals(centerLocation.getLevel())) {
             return;
         }
         int baseCx = centerLocation.getFloorX() >> 4;
         int baseCz = centerLocation.getFloorZ() >> 4;
-        if (Math.abs(chunk.getX() - baseCx) > 3 || Math.abs(chunk.getZ() - baseCz) > 3) {
+        if (Math.abs(chunkX - baseCx) > 3 || Math.abs(chunkZ - baseCz) > 3) {
             return;
         }
 
@@ -299,22 +305,23 @@ public class AncientMineManager {
             if (entity == null || entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
                 continue;
             }
-            if (entity instanceof ArmorStand stand) {
+            if (entity instanceof org.powernukkitx.entity.item.EntityArmorStand stand) {
                 if (plugin.getMinerBackpackManager() == null
                         || !plugin.getMinerBackpackManager().isActiveMountedBackpackStand(stand)) {
                     Pnx.remove(stand);
                 }
                 continue;
             }
-            if (entity instanceof Villager v) {
-                if (blacksmithUuid != null && v.getUniqueId().equals(blacksmithUuid) && (!v.isClosed()) && !v.isAlive() == false) {
+            if (entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                    || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2) {
+                if (blacksmithUuid != null && entity.getUniqueId().equals(blacksmithUuid) && !entity.isClosed() && entity.isAlive()) {
                     continue;
                 }
-                if (blacksmithUuid == null && (!v.isClosed()) && !v.isAlive() == false && v.getLocation().distanceSquared(npcLoc) <= 16.0) {
-                    blacksmithUuid = v.getUniqueId();
+                if (blacksmithUuid == null && !entity.isClosed() && entity.isAlive() && entity.getLocation().distanceSquared(npcLoc) <= 16.0) {
+                    blacksmithUuid = entity.getUniqueId();
                     continue;
                 }
-                Pnx.remove(v);
+                Pnx.remove(entity);
                 continue;
             }
             if (isInsideMineProtection(entity.getLocation())) {
@@ -330,7 +337,7 @@ public class AncientMineManager {
         }
         if (backupFile.exists()) {
             Config yml = Pnx.yaml(backupFile);
-            if (yml.contains("center-y")) {
+            if (yml.exists("center-y")) {
                 return yml.getInt("center-y", 64);
             }
         }
@@ -362,9 +369,9 @@ public class AncientMineManager {
     }
 
     private int scanSolidSurfaceY(Level world, int x, int z) {
-        int highest = world.getHighestBlockYAt(x, z);
+        int highest = world.getHighestBlockAt(x, z);
         for (int y = Math.min(world.getMaxHeight() - 2, highest + 2); y >= world.getMinHeight() + 8; y--) {
-            String m = world.getBlock(x, y, z).getType();
+            String m = world.getBlock(x, y, z).getId();
             if (isTerrainSurface(m)) {
                 return y;
             }
@@ -373,10 +380,10 @@ public class AncientMineManager {
     }
 
     private boolean isTerrainSurface(String m) {
-        if (m == null || !m.isSolid()) {
+        if (m == null || Pnx.isAir(m)) {
             return false;
         }
-        String n = m.name();
+        String n = m.toUpperCase();
         if (n.contains("LEAVES") || n.contains("LOG") || n.contains("WOOD")
                 || n.contains("STEM") || n.contains("HYPHAE") || n.contains("FENCE")
                 || n.contains("SLAB") || n.contains("STAIR") || n.contains("PLANK")
@@ -391,7 +398,7 @@ public class AncientMineManager {
         if (m == null || Pnx.isAir(m)) {
             return false;
         }
-        String n = m.name();
+        String n = m.toUpperCase();
         return n.contains("LEAVES") || n.contains("LOG") || n.contains("VINE")
                 || n.contains("BAMBOO") || n.contains("SAPLING") || n.contains("FERN")
                 || n.contains("FLOWER") || n.contains("MUSHROOM") || n.contains("COCOA")
@@ -447,8 +454,12 @@ public class AncientMineManager {
         if (centerLocation == null || centerLocation.getLevel() == null) {
             return;
         }
-        for (Player p : centerLocation.getLevel().getPlayers()) {
-            if (p.getLocation().distanceSquared(centerLocation) <= 65.0 * 65.0) {
+        var players = centerLocation.getLevel().getPlayers();
+        if (players == null) {
+            return;
+        }
+        for (Player p : players.values()) {
+            if (p != null && p.getLocation().distanceSquared(centerLocation) <= 65.0 * 65.0) {
                 p.sendMessage(message);
             }
         }
@@ -605,7 +616,7 @@ public class AncientMineManager {
         Item geodeItem = plugin.getBrushLootManager().createGeodeItem(tier);
 
         Location dropLoc = geodeBlock.getLocation().add(0.5, 0.65, 0.5);
-        geodeBlock.getLevel().dropItemNaturally(dropLoc, geodeItem);
+        geodeBlock.getLevel().dropItem(dropLoc, geodeItem);
         plugin.getMinerBackpackManager().incrementTotalMined(player.getUniqueId(), 1);
 
         Level w = geodeBlock.getLevel();
@@ -620,7 +631,7 @@ public class AncientMineManager {
             case EPIC -> "&dАметистовая жеода";
             case LEGENDARY -> "&6Магмовая жеода Древних";
         };
-        Pnx.actionBar(player, message);
+        Pnx.actionBar(player, ColorUtil.color(tierLabel));
     }
 
     private void mineOreNode(Player player, Block oreBlock, MineOreType oreType) {
@@ -633,7 +644,7 @@ public class AncientMineManager {
 
         Item oreDrop = plugin.getMinerBackpackManager().createMineOreItem(oreType, 1);
         Location dropLoc = oreBlock.getLocation().add(0.5, 0.55, 0.5);
-        oreBlock.getLevel().dropItemNaturally(dropLoc, oreDrop);
+        oreBlock.getLevel().dropItem(dropLoc, oreDrop);
         plugin.getMinerBackpackManager().incrementTotalMined(player.getUniqueId(), 1);
 
         Level w = oreBlock.getLevel();
@@ -644,7 +655,7 @@ public class AncientMineManager {
         int carried = plugin.getMinerBackpackManager().countCarriedMineItems(player);
         int maxCap = plugin.getMinerBackpackManager().getBackpackCapacity(player.getUniqueId());
         int lvl = plugin.getMinerBackpackManager().getBackpackLevel(player.getUniqueId());
-        Pnx.actionBar(player, message);
+        Pnx.actionBar(player, ColorUtil.color("&eРуда: " + carried + "/" + maxCap + " &8[&fур. " + lvl + "&8]"));
     }
 
     private BrushTier rollGeodeTierForPlayer(Player player) {
@@ -701,7 +712,7 @@ public class AncientMineManager {
     }
 
     public boolean isBlacksmithNpc(Entity entity) {
-        if (!(entity instanceof Villager)) {
+        if (!isVillagerNpc(entity)) {
             return false;
         }
         if (blacksmithUuid != null && blacksmithUuid.equals(entity.getUniqueId())) {
@@ -751,18 +762,22 @@ public class AncientMineManager {
         //    Когда рядом нет игроков, чанки выгружают свои сущности (isEntitiesLoaded() == false),
         //    и попытка спавнить НПС каждую секунду накапливала сотни сущностей в чанке!
         boolean anyPlayerNear = false;
-        for (Player p : w.getPlayers()) {
-            if (p.isOnline() && p.getLocation().distanceSquared(npcLoc) <= 64.0 * 64.0) {
-                anyPlayerNear = true;
-                break;
+        var online = w.getPlayers();
+        if (online != null) {
+            for (Player p : online.values()) {
+                if (p != null && p.isOnline() && p.getLocation().distanceSquared(npcLoc) <= 64.0 * 64.0) {
+                    anyPlayerNear = true;
+                    break;
+                }
             }
         }
         if (!anyPlayerNear) {
             return;
         }
 
-        Chunk centerChunk = npcLoc.getChunk();
-        if (!centerChunk.isLoaded() || !centerChunk.isEntitiesLoaded()) {
+        int npcCx = npcLoc.getFloorX() >> 4;
+        int npcCz = npcLoc.getFloorZ() >> 4;
+        if (!w.isChunkLoaded(npcCx, npcCz)) {
             return;
         }
 
@@ -770,21 +785,14 @@ public class AncientMineManager {
         //    светится и виден — НЕ сканируем 25 чанков со всеми сущностями каждую секунду!
         //    Полный обход территории выполняется лишь раз в 16 секунд (редкая очистка).
         if (blacksmithUuid != null) {
-            Entity existing = Bukkit.getEntity(blacksmithUuid);
-            if (existing instanceof Villager smith && (!smith.isClosed()) && !smith.isAlive() == false
-                    && smith.getLevel().equals(w)) {
-                if (smith.isGlowing()) {
-                    smith.setGlowing(false);
+            Entity existing = findLoadedEntity(w, blacksmithUuid);
+            if (isVillagerNpc(existing) && existing.isAlive() && existing.getLevel() != null && existing.getLevel().equals(w)) {
+                if (existing instanceof EntityLiving living) {
+                    Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
                 }
-                if (smith.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                    Pnx.removeEffect(smith, "INVISIBILITY".toLowerCase());
+                if (existing.getLocation().distanceSquared(npcLoc) > 0.25) {
+                    existing.teleport(npcLoc);
                 }
-                if (smith.getLocation().distanceSquared(npcLoc) > 0.25) {
-                    smith.teleport(npcLoc);
-                }
-                // Полная очистка территории — не чаще раза в 15 секунд.
-                // Именно по счётчику вызовов раньше на busy-сервере (десятки телепортаций
-                // в секунду рядом с шахтой) сканы чанков повторялись слишком часто и лагали.
                 if (System.currentTimeMillis() - lastBlacksmithCleanupMillis < 15_000L) {
                     return;
                 }
@@ -794,45 +802,42 @@ public class AncientMineManager {
         }
         lastBlacksmithCleanupMillis = System.currentTimeMillis();
 
-        // 3. Подиум Кузнеца на (0 ~ 0) стоит ровно на стыке 4 чанков: (-1,-1), (-1,0), (0,-1) и (0,0)!
-        //    Проходим по всем загруженным чанкам вокруг 0 ~ 0 (-2..+2), удаляем ВСЕ старые ArmorStand
-        //    и оставляем ровно ОДНОГО жителя!
         int baseCx = centerLocation.getFloorX() >> 4;
         int baseCz = centerLocation.getFloorZ() >> 4;
-        Villager validBlacksmith = null;
+        Entity validBlacksmith = null;
 
         for (int cx = baseCx - 2; cx <= baseCx + 2; cx++) {
             for (int cz = baseCz - 2; cz <= baseCz + 2; cz++) {
                 if (!w.isChunkLoaded(cx, cz)) {
                     continue;
                 }
-                Chunk ch = w.getChunkAt(cx, cz);
-                if (!ch.isEntitiesLoaded()) {
+                var loaded = w.getChunkEntities(cx, cz);
+                if (loaded == null) {
                     continue;
                 }
-                for (Entity entity : ch.getEntities()) {
+                for (Entity entity : loaded.values()) {
                     if (entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
                         continue;
                     }
-                    if (entity instanceof ArmorStand stand) {
+                    if (entity instanceof org.powernukkitx.entity.item.EntityArmorStand stand) {
                         if (plugin.getMinerBackpackManager() == null
                                 || !plugin.getMinerBackpackManager().isActiveMountedBackpackStand(stand)) {
                             Pnx.remove(stand);
                         }
                         continue;
                     }
-                    if (entity instanceof Villager v) {
-                        if ((v.isClosed()) || v.isAlive() == false) {
-                            Pnx.remove(v);
+                    if (isVillagerNpc(entity)) {
+                        if (entity.isClosed() || !entity.isAlive()) {
+                            Pnx.remove(entity);
                             continue;
                         }
                         if (validBlacksmith == null
-                                && ((blacksmithUuid != null && v.getUniqueId().equals(blacksmithUuid))
-                                || v.getLocation().distanceSquared(npcLoc) <= 16.0)) {
-                            validBlacksmith = v;
-                            this.blacksmithUuid = v.getUniqueId();
+                                && ((blacksmithUuid != null && entity.getUniqueId().equals(blacksmithUuid))
+                                || entity.getLocation().distanceSquared(npcLoc) <= 16.0)) {
+                            validBlacksmith = entity;
+                            this.blacksmithUuid = entity.getUniqueId();
                         } else {
-                            Pnx.remove(v);
+                            Pnx.remove(entity);
                         }
                         continue;
                     }
@@ -843,15 +848,9 @@ public class AncientMineManager {
             }
         }
 
-        if (validBlacksmith != null && (!validBlacksmith.isClosed()) && !validBlacksmith.isAlive() == false) {
-            // Если Кузнец уже стоит на месте — НЕ отправляем лишние пакеты атрибутов/имени каждую секунду!
-            if (validBlacksmith.isGlowing()) {
-                validBlacksmith.setGlowing(false);
-            }
-            // Невидимость не работает на НПС: Кузнец ВСЕГДА виден игрокам,
-            // даже если по нему кинули сплэш/остаточное зелье невидимости.
-            if (validBlacksmith.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                Pnx.removeEffect(validBlacksmith, "INVISIBILITY".toLowerCase());
+        if (validBlacksmith != null && !validBlacksmith.isClosed() && validBlacksmith.isAlive()) {
+            if (validBlacksmith instanceof EntityLiving living) {
+                Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
             }
             if (validBlacksmith.getLocation().distanceSquared(npcLoc) > 0.25) {
                 validBlacksmith.teleport(npcLoc);
@@ -861,28 +860,39 @@ public class AncientMineManager {
 
         removeBlacksmithAndHologram();
 
-        Villager v = (Villager) Pnx.spawn(npcLoc, "minecraft:villager");
-        v.setProfession(Villager.Profession.WEAPONSMITH);
-        v.setVillagerType(Villager.Type.TAIGA);
-        v.setVillagerLevel(5);
-        v.setRecipes(java.util.Collections.emptyList());
-        v.setAdult();
-        v.setAI(false);
-        v.setAware(false);
-        v.setGravity(false);
-        v.setCollidable(false);
-        v.setInvulnerable(true);
-        v.setSilent(true);
-        v.setGlowing(false);
-        // Невидимость не работает на НПС: Древний Кузнец всегда виден игрокам
-        Pnx.removeEffect(v, "INVISIBILITY".toLowerCase());
-        v.setRemoveWhenFarAway(false);
-        v.setPersistent(false);
-        v.setNameTag(ColorUtil.color("&#FFB81C&lДревний Кузнец &8[&aКузница и Рюкзак&8]"));
-        v.setNameTagVisible(true);
+        Entity spawned = Pnx.spawn(npcLoc, "minecraft:villager");
+        if (spawned == null) {
+            return;
+        }
+        spawned.setNameTag(ColorUtil.color("&#FFB81C&lДревний Кузнец &8[&aКузница и Рюкзак&8]"));
+        spawned.setNameTagVisible(true);
+        spawned.setImmobile(true);
+        if (spawned instanceof EntityLiving living) {
+            Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
+            BossAbilityController.applyEntityScale(living, 1.0);
+        }
+        this.blacksmithUuid = spawned.getUniqueId();
+    }
 
-        BossAbilityController.applyEntityScale(v, 1.0);
-        this.blacksmithUuid = v.getUniqueId();
+    private static boolean isVillagerNpc(Entity entity) {
+        return entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2;
+    }
+
+    private Entity findLoadedEntity(Level world, UUID id) {
+        if (world == null || id == null) {
+            return null;
+        }
+        Entity[] all = world.getEntities();
+        if (all == null) {
+            return null;
+        }
+        for (Entity entity : all) {
+            if (entity != null && id.equals(entity.getUniqueId())) {
+                return entity;
+            }
+        }
+        return null;
     }
 
     private Location blacksmithLocation() {
@@ -906,17 +916,13 @@ public class AncientMineManager {
         if (loc.getLevel() == null) {
             return;
         }
-        ArmorStand stand = loc.getLevel().spawn(loc, ArmorStand.class, s -> {
-            s.setVisible(false);
-            s.setGravity(false);
-            s.setMarker(true);
-            s.setSmall(true);
-            s.setBasePlate(false);
-            s.setNameTag(text);
-            s.setNameTagVisible(true);
-            s.setInvulnerable(true);
-            s.setPersistent(false);
-        });
+        Entity stand = Pnx.spawn(loc, "minecraft:armor_stand");
+        if (stand == null) {
+            return;
+        }
+        stand.setNameTag(text);
+        stand.setNameTagVisible(true);
+        stand.setImmobile(true);
         hologramUuids.add(stand.getUniqueId());
     }
 
@@ -1343,9 +1349,6 @@ public class AncientMineManager {
 
     private void addStair(Map<String, BlockEntry> map, int dx, int dy, int dz, String mat, BlockFace facing) {
         BlockData data = Bukkit.createBlockData(mat);
-        if (data instanceof Directional dir) {
-            dir.setFacing(facing);
-        }
         map.put(dx + ":" + dy + ":" + dz, new BlockEntry(dx, dy, dz, data, false));
     }
 
@@ -1374,11 +1377,11 @@ public class AncientMineManager {
             int z = oz + entry.dz();
             Block block = w.getBlock(x, y, z);
             if (!BlockData.of(block).equals(entry.blockData())) {
-                block.setBlockData(entry.blockData(), false);
+                entry.blockData().apply(block);
             }
 
             BlockKey key = BlockKey.of(w, x, y, z);
-            String m = entry.blockData().getMaterial();
+            String m = entry.blockData().getId();
             if (m != "minecraft:air") {
                 protectedBlocks.add(key);
             }
@@ -1410,7 +1413,7 @@ public class AncientMineManager {
                     String use = (low - dy) <= 3 && fill == "minecraft:dirt" ? "minecraft:dirt" : "minecraft:stone";
                     Pnx.setType(b, use);
                     protectedBlocks.add(BlockKey.of(b));
-                } else if (type.isSolid()) {
+                } else if (b.isSolid()) {
                     break;
                 }
             }
@@ -1431,7 +1434,7 @@ public class AncientMineManager {
      * Убирает висящий остров/старую шахту в цилиндре 0 0, чтобы crater сел в грунт.
      */
     private void clearLeftoverMineVolume(Level world, int centerX, int centerZ, int rimY) {
-        int top = Math.min(world.getMaxHeight() - 1, Math.max(world.getHighestBlockYAt(centerX, centerZ), rimY) + 16);
+        int top = Math.min(world.getMaxHeight() - 1, Math.max(world.getHighestBlockAt(centerX, centerZ), rimY) + 16);
         int bottom = Math.max(world.getMinHeight() + 1, rimY - 22);
         for (int dx = -MINE_RADIUS - 1; dx <= MINE_RADIUS + 1; dx++) {
             for (int dz = -MINE_RADIUS - 1; dz <= MINE_RADIUS + 1; dz++) {
@@ -1476,11 +1479,7 @@ public class AncientMineManager {
                 Pnx.setType(under, "minecraft:stone");
                 protectedBlocks.add(BlockKey.of(under));
                 Block step = w.getBlock(ox + dx, oy + dy, oz + dz);
-                BlockData data = Bukkit.createBlockData("minecraft:stone_stairs");
-                if (data instanceof Stairs stairs) {
-                    stairs.setFacing(BlockFace.SOUTH);
-                }
-                step.setBlockData(data, false);
+                Pnx.setType(step, "minecraft:stone_stairs");
                 protectedBlocks.add(BlockKey.of(step));
                 for (int h = 1; h <= 2; h++) {
                     Block head = w.getBlock(ox + dx, oy + dy + h, oz + dz);
@@ -1507,7 +1506,7 @@ public class AncientMineManager {
 
     private boolean isExposedToAir(Block block) {
         for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.UP}) {
-            String n = block.getRelative(face).getType();
+            String n = block.getRelative(face).getId();
             if (Pnx.isAir(n) || n == "minecraft:cave_air") {
                 return true;
             }
@@ -1547,7 +1546,7 @@ public class AncientMineManager {
                         } else {
                             Pnx.setType(b, "minecraft:stone");
                         }
-                    } else if (t.isSolid() && y < topY - 1) {
+                    } else if (b.isSolid() && y < topY - 1) {
                         break;
                     }
                 }
@@ -1651,7 +1650,7 @@ public class AncientMineManager {
                         int y = Integer.parseInt(parts[1]);
                         int z = Integer.parseInt(parts[2]);
                         BlockData data = Bukkit.createBlockData(sec.getString(key, "minecraft:air"));
-                        world.getBlock(x, y, z).setBlockData(data, false);
+                        data.apply(world.getBlock(x, y, z));
                     } catch (Exception ignored) {
                     }
                 }
@@ -1673,7 +1672,6 @@ public class AncientMineManager {
         backup.set("center-y", centerY);
         backup.set("center-z", centerZ);
 
-        ConfigSection sec = backup.createSection("blocks");
         for (int dx = -MINE_RADIUS - 1; dx <= MINE_RADIUS + 1; dx++) {
             for (int dz = -MINE_RADIUS - 1; dz <= MINE_RADIUS + 1; dz++) {
                 for (int dy = FLOOR_DY - 10; dy <= RIM_DY + 8; dy++) {
@@ -1681,13 +1679,13 @@ public class AncientMineManager {
                     int y = centerY + dy;
                     int z = centerZ + dz;
                     Block b = world.getBlock(x, y, z);
-                    sec.set(x + "_" + y + "_" + z, BlockData.of(b).getAsString());
+                    backup.set("blocks." + x + "_" + y + "_" + z, BlockData.of(b).getAsString());
                 }
             }
         }
         try {
             backup.save(backupFile);
-        } catch (IOException e) {
+        } catch (Throwable e) {
             plugin.getLogger().warning("Не удалось сохранить бэкап ландшафта Шахты Древних: " + e.getMessage());
         }
     }

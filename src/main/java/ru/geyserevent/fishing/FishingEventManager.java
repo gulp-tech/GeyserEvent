@@ -226,14 +226,11 @@ public final class FishingEventManager {
         if (tier == null) {
             return false;
         }
-        if (!(event.getCaught() instanceof Item caught)) {
-            return false;
-        }
         Item prize = loot.rollLootForFishing(tier);
         if (prize == null || Pnx.isAir(prize)) {
             prize = Pnx.item("minecraft:cod", 1);
         }
-        caught.setItem(prize);
+        event.setLoot(prize);
         loot.consumeFishingRodUse(player, rod);
         Pnx.play(player.getLocation(), Sound.RANDOM_LEVELUP);
         return true;

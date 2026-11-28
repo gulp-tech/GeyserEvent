@@ -445,7 +445,7 @@ public class InfernalRiftManager {
      * Регистрирует выброшенный предмет как «ивентовый», если это руда, жеода, кисточка или реагент.
      * Вызывается из {@code ItemSpawnEvent} — только для предметов с метаданными, поэтому почти бесплатно.
      */
-    public void trackEventItemIfNeeded(Item itemEntity) {
+    public void trackEventItemIfNeeded(org.powernukkitx.entity.item.EntityItem itemEntity) {
         if (itemEntity == null || trackedEventItems.size() > 512) {
             return;
         }
