@@ -27,7 +27,15 @@ public final class PnxResourcePackInstaller {
         try {
             Files.createDirectories(packDirectory.toPath());
             Files.copy(packFile.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            Server.getInstance().getResourcePackManager().reloadPacks();
+            try {
+                Object server = Server.getInstance();
+                Object manager = server.getClass().getMethod("getResourcePackManager").invoke(server);
+                if (manager != null) {
+                    manager.getClass().getMethod("reloadPacks").invoke(manager);
+                }
+            } catch (Throwable ignored) {
+                // File is in resource_packs/; PNX loads it on the next start if reload is unavailable.
+            }
             Server.getInstance().getLogger().info("GeyserEvent Bedrock pack loaded by PowerNukkitX: " + target.getPath());
             return true;
         } catch (IOException | RuntimeException exception) {

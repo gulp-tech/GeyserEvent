@@ -1129,11 +1129,17 @@ public class BrushLootManager {
         for (BrushLootEntry e : entries) {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("chance", e.chance());
-            if (!e.item().hasItemMeta()) {
-                map.put("material", e.item().getId());
-                map.put("amount", e.item().getCount());
-            } else {
-                map.put("item", e.item());
+            map.put("material", e.item().getId());
+            map.put("amount", e.item().getCount());
+            if (ItemMeta.has(e.item())) {
+                ItemMeta meta = ItemMeta.of(e.item());
+                String name = meta.getDisplayName();
+                if (name != null && !name.isEmpty()) {
+                    map.put("name", name);
+                }
+                if (!meta.getLore().isEmpty()) {
+                    map.put("lore", new ArrayList<>(meta.getLore()));
+                }
             }
             serialized.add(map);
         }
