@@ -148,6 +148,9 @@ public final class NewYearEventManager {
     }
 
     private void stopEvent(boolean unused) {
+        if (plugin.getRiftManager() != null) {
+            plugin.getRiftManager().clearAllGpsTrackers();
+        }
         if (tickTask != null) {
             tickTask.cancel();
             tickTask = null;

@@ -123,6 +123,9 @@ public final class FishingEventManager {
     }
 
     private void stopEvent(boolean clearWarp) {
+        if (plugin.getRiftManager() != null) {
+            plugin.getRiftManager().clearAllGpsTrackers();
+        }
         if (tickTask != null) {
             tickTask.cancel();
             tickTask = null;

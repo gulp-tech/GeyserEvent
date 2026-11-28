@@ -129,6 +129,9 @@ public final class GravityHoardManager {
     }
 
     public void stopEvent() {
+        if (plugin.getRiftManager() != null) {
+            plugin.getRiftManager().clearAllGpsTrackers();
+        }
         if (tickTask != null) {
             tickTask.cancel();
             tickTask = null;

@@ -47,11 +47,11 @@ public class InfernalRiftManager {
     private final DamageLeaderboard leaderboard = new DamageLeaderboard();
 
     /**
-     * Игроки с включённым локатором (/event gps) и их персональные BossBar-индикаторы.
+     * Игроки с физическим локатором (не BossBar).
      */
     private final Set<UUID> gpsTrackedPlayers = new HashSet<>();
     private final Set<UUID> gpsWasOutsideRadius = new HashSet<>();
-    private final Map<UUID, BossBar> gpsBossBars = new HashMap<>();
+    private final EventCompassTracker eventCompassTracker;
 
     /**
      * Время последнего предупреждения игроку о снятии зелья невидимости (защита от спама).
@@ -65,12 +65,6 @@ public class InfernalRiftManager {
      * Время нужно, чтобы не копить «мёртвые» записи, если чанк предмета выгружен.
      */
     private final Map<UUID, Long> trackedEventItems = new HashMap<>();
-
-    /**
-     * Кэш игроков, которым уже показан личный BossBar локатора (чтобы не вызывать
-     * аллоцирующий список {@code bossBar.getPlayers()} на каждого игрока).
-     */
-    private final Set<Player> shownOnPersonalBar = new HashSet<>();
 
     /**
      * Максимальный возраст записи в реестре (предметы и так исчезают сами через 5 минут).
@@ -121,6 +115,7 @@ public class InfernalRiftManager {
         this.plugin = plugin;
         this.bossKey = new NamespacedKey(plugin, "infernal_rift_boss");
         this.villagerKey = new NamespacedKey(plugin, "beach_excavation_villager");
+        this.eventCompassTracker = new EventCompassTracker(plugin);
         startAutoScheduler();
         startFastGpsLoop();
     }
@@ -645,14 +640,18 @@ public class InfernalRiftManager {
                 && plugin.getNewYearEventManager().isActive()) {
             plugin.getNewYearEventManager().stopEvent();
         }
-        if (type == EventType.GRAVITY_HOARD) {
+            if (type == EventType.GRAVITY_HOARD) {
             if (plugin.getGravityHoardManager() == null) {
                 return false;
             }
             if (active) {
                 stopEvent(false);
             }
-            return plugin.getGravityHoardManager().startEvent(targetCenter, durationSecondsOverride);
+            boolean started = plugin.getGravityHoardManager().startEvent(targetCenter, durationSecondsOverride);
+            if (started) {
+                startEventCompasses();
+            }
+            return started;
         }
         if (type == EventType.SKIBIDI) {
             if (plugin.getSkibidiToiletManager() == null) {
@@ -700,7 +699,11 @@ public class InfernalRiftManager {
             if (plugin.getRonaldoEventManager() != null && plugin.getRonaldoEventManager().isActive()) {
                 plugin.getRonaldoEventManager().stopEvent();
             }
-            return plugin.getFishingEventManager().startEvent(targetCenter, durationSecondsOverride);
+            boolean fishingStarted = plugin.getFishingEventManager().startEvent(targetCenter, durationSecondsOverride);
+            if (fishingStarted) {
+                startEventCompasses();
+            }
+            return fishingStarted;
         }
         if (type == EventType.NEWYEAR) {
             if (plugin.getNewYearEventManager() == null) {
@@ -715,7 +718,11 @@ public class InfernalRiftManager {
             if (plugin.getFishingEventManager() != null && plugin.getFishingEventManager().isActive()) {
                 plugin.getFishingEventManager().stopEvent();
             }
-            return plugin.getNewYearEventManager().startEvent(targetCenter, durationSecondsOverride);
+            boolean newyearStarted = plugin.getNewYearEventManager().startEvent(targetCenter, durationSecondsOverride);
+            if (newyearStarted) {
+                startEventCompasses();
+            }
+            return newyearStarted;
         }
         if (active) {
             stopEvent(false);
@@ -758,6 +765,7 @@ public class InfernalRiftManager {
             this.villagerUuid = villager == null ? null : villager.getUniqueId();
 
             broadcastEventStart();
+            startEventCompasses();
             startActiveTickLoop();
             return true;
         } else if (this.activeEventType == EventType.ALCHEMIST_CAULDRON) {
@@ -773,6 +781,7 @@ public class InfernalRiftManager {
             this.villagerUuid = alchemist == null ? null : alchemist.getUniqueId();
 
             broadcastEventStart();
+            startEventCompasses();
             startActiveTickLoop();
             return true;
         } else {
@@ -789,6 +798,7 @@ public class InfernalRiftManager {
             this.bossUuid = boss == null ? null : boss.getUniqueId();
 
             broadcastEventStart();
+            startEventCompasses();
             startActiveTickLoop();
             return true;
         }
@@ -1641,15 +1651,7 @@ public class InfernalRiftManager {
      */
     @SuppressWarnings("deprecation")
     private void updateGpsTrackerForPlayers() {
-        // Оптимизация: кэш «кому уже показан личный локатор» — чтобы не аллоцировать
-        // список bossBar.getPlayers() на каждого игрока каждые 10 тиков
-        shownOnPersonalBar.clear();
-        for (BossBar bar : gpsBossBars.values()) {
-            shownOnPersonalBar.addAll(bar.getPlayers());
-        }
-
         Location baseLoc = resolveGpsBaseLocation();
-
         if (baseLoc == null || baseLoc.getLevel() == null) {
             return;
         }
@@ -1662,68 +1664,34 @@ public class InfernalRiftManager {
                 bossBar.addPlayer(player);
             }
 
+            eventCompassTracker.purgeStale(player);
             UUID uuid = player.getUniqueId();
-            if (!gpsTrackedPlayers.contains(uuid)) {
+            if (!eventCompassTracker.hasActiveCompass(player)) {
+                gpsTrackedPlayers.remove(uuid);
+                gpsWasOutsideRadius.remove(uuid);
                 continue;
             }
-
-            if (!player.getLevel().equals(eventWorld)) {
-                BossBar personalBar = gpsBossBars.get(uuid);
-                if (personalBar != null) {
-                    personalBar.setTitle(ColorUtil.color(
-                            "&eЛокатор &8| &fПерейдите в мир &#E0C912" + eventWorld.getName()
-                                    + " &8(&#E0C912" + baseLoc.getFloorX() + " " + baseLoc.getFloorY() + " " + baseLoc.getFloorZ() + "&8)"
-                    ));
-                }
-                continue;
-            }
+            gpsTrackedPlayers.add(uuid);
 
             Location windCoreLoc = getWindGpsTarget();
             Location targetLoc = (active && activeEventType == EventType.INFERNAL_RIFT && getBossEntity() != null)
                     ? getBossEntity().getLocation()
                     : (windCoreLoc != null ? windCoreLoc : baseLoc);
-            double dist = player.getLocation().distance(targetLoc);
+            eventCompassTracker.retarget(player, targetLoc);
 
+            if (!player.getLevel().equals(eventWorld)) {
+                continue;
+            }
+
+            double dist = player.getLocation().distance(targetLoc);
             if (dist > arrivalDist + 1.5) {
                 gpsWasOutsideRadius.add(uuid);
             }
-
             if (dist <= arrivalDist && gpsWasOutsideRadius.contains(uuid)) {
                 disableGpsSilently(player);
                 continue;
             }
-
-            /* compass */
-            String arrow = ColorUtil.getDirectionArrow(player, targetLoc);
-            int blocks = (int) Math.round(dist);
-
-            String locatorLine = ColorUtil.color(String.format(
-                    "&eЛокатор: &#34D711%s %dм &8| &fКоординаты: &#E0C912%d %d %d",
-                    arrow,
-                    blocks,
-                    baseLoc.getFloorX(),
-                    baseLoc.getFloorY(),
-                    baseLoc.getFloorZ()
-            ));
-
-            BossBar personalBar = gpsBossBars.computeIfAbsent(uuid, k -> {
-                BossBar b = Bukkit.createBossBar(locatorLine, BarColor.YELLOW, BarStyle.SOLID);
-                b.addPlayer(player);
-                return b;
-            });
-            personalBar.setTitle(locatorLine);
-            personalBar.setProgress(Math.max(0.05, Math.min(1.0, 1.0 - (dist / 500.0))));
-            if (!shownOnPersonalBar.contains(player)) {
-                personalBar.addPlayer(player);
-                shownOnPersonalBar.add(player);
-            }
-
-            try {
-                Pnx.actionBar(player, "");
-            } catch (Throwable ignored) {
-            }
-
-            if (cfg.isGpsParticleTrail()) {
+            if (cfg.isGpsParticleTrail() && eventCompassTracker.isHoldingActiveCompass(player)) {
                 spawnGpsDirectionParticles(player, targetLoc);
             }
         }
@@ -1791,23 +1759,33 @@ public class InfernalRiftManager {
         UUID uuid = player.getUniqueId();
         gpsTrackedPlayers.remove(uuid);
         gpsWasOutsideRadius.remove(uuid);
-        BossBar bar = gpsBossBars.remove(uuid);
-        if (bar != null) {
-            bar.removeAll();
-        }
-        try {
-            Pnx.actionBar(player, "");
-        } catch (Throwable ignored) {
-        }
+        eventCompassTracker.consumeFromPlayer(player);
     }
 
     public void clearAllGpsTrackers() {
         gpsTrackedPlayers.clear();
         gpsWasOutsideRadius.clear();
-        for (BossBar bar : gpsBossBars.values()) {
-            bar.removeAll();
+        eventCompassTracker.endSession();
+    }
+
+    public EventCompassTracker getEventCompassTracker() {
+        return eventCompassTracker;
+    }
+
+    public void startEventCompasses() {
+        Location target = resolveGpsBaseLocation();
+        if (target == null) {
+            return;
         }
-        gpsBossBars.clear();
+        eventCompassTracker.beginSession(target);
+    }
+
+    public void tryGiveJoinCompass(Player player) {
+        Location target = resolveGpsBaseLocation();
+        if (target == null || player == null) {
+            return;
+        }
+        eventCompassTracker.giveOnce(player, target, true);
     }
 
     public void handlePlayerChangedWorld(Player player) {
@@ -1848,33 +1826,25 @@ public class InfernalRiftManager {
 
     public void togglePlayerGps(Player player) {
         UUID uuid = player.getUniqueId();
-
-        if (gpsTrackedPlayers.contains(uuid)) {
-            disableGpsSilently(player);
-            player.sendMessage(ColorUtil.color("&e┠ &fЛокатор &#FF4500выключен&f."));
+        Location baseLoc = resolveGpsBaseLocation();
+        if (baseLoc == null) {
+            player.sendMessage(ColorUtil.color("&e┠ &cСейчас нет ивента для локатора."));
             return;
         }
-
-        gpsTrackedPlayers.add(uuid);
-
-        Location baseLoc = resolveGpsBaseLocation();
-
-        if (baseLoc != null && baseLoc.getLevel() != null) {
-            if (player.getLevel().equals(baseLoc.getLevel())) {
-                double dist = player.getLocation().distance(baseLoc);
-                if (dist > plugin.getPluginConfig().getGpsArrivalDistance()) {
-                    gpsWasOutsideRadius.add(uuid);
-                } else {
-                    gpsWasOutsideRadius.remove(uuid);
-                }
-            } else {
-                gpsWasOutsideRadius.add(uuid);
-            }
-            updateGpsTrackerForPlayers();
+        if (eventCompassTracker.hasActiveCompass(player)) {
+            player.sendMessage(ColorUtil.color("&e┠ &fЛокатор уже у вас в инвентаре."));
+            return;
         }
-
-        Pnx.play(player.getLocation(), Sound.NOTE_PLING);
-        player.sendMessage(ColorUtil.color("&e┠ &fЛокатор &#34D711включён&f."));
+        if (eventCompassTracker.wasConsumed(uuid) || eventCompassTracker.wasIssued(uuid)) {
+            player.sendMessage(ColorUtil.color("&e┠ &cЛокатор на этот ивент уже был выдан и пропал."));
+            return;
+        }
+        if (eventCompassTracker.giveOnce(player, baseLoc, true)) {
+            gpsTrackedPlayers.add(uuid);
+            Pnx.play(player.getLocation(), Sound.NOTE_PLING);
+        } else {
+            player.sendMessage(ColorUtil.color("&e┠ &cОсвободите слот в инвентаре для локатора."));
+        }
     }
 
     private void broadcastEventStart() {

@@ -40,6 +40,7 @@ import org.powernukkitx.event.player.PlayerInteractEvent.Action;
 import org.powernukkitx.event.inventory.InventoryMoveItemEvent;
 import org.powernukkitx.event.inventory.InventoryOpenEvent;
 import org.powernukkitx.event.inventory.InventoryPickupItemEvent;
+import org.powernukkitx.event.player.PlayerDropItemEvent;
 import org.powernukkitx.event.level.ChunkLoadEvent;
 import org.powernukkitx.inventory.ChestInventory;
 import org.powernukkitx.inventory.DoubleChestInventory;
@@ -106,6 +107,11 @@ public class RiftEventListener implements Listener {
         if (plugin.getNewYearEventManager() != null) {
             plugin.getNewYearEventManager().sanitizePlayer(player);
         }
+        Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
+            if (player.isOnline()) {
+                plugin.getRiftManager().tryGiveJoinCompass(player);
+            }
+        }, 20);
         Pnx.removeEffect(player, "GLOWING".toLowerCase());
         if (plugin.getRiftManager().isActive()) {
             Bukkit.getScheduler().scheduleDelayedTask(plugin, () ->
@@ -231,8 +237,13 @@ public class RiftEventListener implements Listener {
         // Кисточки и реагенты временных ивентов удаляются при смерти,
         // НО руды и жеоды из «Шахты Древних» ВЫПАДАЮТ НА ПОЛ!
         java.util.List<Item> drops = new java.util.ArrayList<>();
+        boolean hadCompass = false;
         if (event.getDrops() != null) {
             for (Item item : event.getDrops()) {
+                if (item != null && plugin.getRiftManager().getEventCompassTracker().isEventCompass(item)) {
+                    hadCompass = true;
+                    continue;
+                }
                 if (item != null && !plugin.getBrushLootManager().isTemporaryEventItem(item)) {
                     drops.add(item);
                 }
@@ -242,6 +253,9 @@ public class RiftEventListener implements Listener {
             plugin.getMinerBackpackManager().dropAllMineItemsOnDeath(player, drops);
         }
         event.setDrops(drops.toArray(new Item[0]));
+        if (hadCompass) {
+            plugin.getRiftManager().getEventCompassTracker().consumeFromPlayer(player);
+        }
     }
 
     /**
@@ -256,6 +270,11 @@ public class RiftEventListener implements Listener {
             return;
         }
         Item stack = entityItem.getItem();
+        if (plugin.getRiftManager().getEventCompassTracker().isEventCompass(stack)) {
+            event.setCancelled(true);
+            Pnx.remove(entityItem);
+            return;
+        }
         var backpackMgr = plugin.getMinerBackpackManager();
         Player player = null;
         InventoryHolder holder = event.getInventory() == null ? null : event.getInventory().getHolder();
@@ -299,9 +318,27 @@ public class RiftEventListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onGiftHopper(InventoryMoveItemEvent event) {
+        if (plugin.getRiftManager().getEventCompassTracker().isEventCompass(event.getItem())) {
+            event.setCancelled(true);
+            if (event.getSource() instanceof Player player) {
+                plugin.getRiftManager().getEventCompassTracker().consumeFromPlayer(player);
+            }
+            return;
+        }
         if (plugin.getNewYearEventManager() != null && plugin.getNewYearEventManager().isGift(event.getItem())) {
             event.setCancelled(true);
         }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEventCompassDrop(PlayerDropItemEvent event) {
+        Item item = event.getItem();
+        if (!plugin.getRiftManager().getEventCompassTracker().isEventCompass(item)) {
+            return;
+        }
+        event.setCancelled(true);
+        plugin.getRiftManager().getEventCompassTracker().consumeFromPlayer(event.getPlayer());
+        event.getPlayer().sendMessage(ColorUtil.color("&e┠ &cЛокатор исчез."));
     }
 
     public void onInventoryClickRemoved() {
@@ -327,7 +364,8 @@ public class RiftEventListener implements Listener {
                 || plugin.getBrushLootManager().countPlayerFishingRods(player) > 0
                 || (plugin.getMinerBackpackManager() != null
                 && plugin.getMinerBackpackManager().countCarriedMineItems(player) > 0)
-                || (plugin.getNewYearEventManager() != null && plugin.getNewYearEventManager().hasAnyGift(player));
+                || (plugin.getNewYearEventManager() != null && plugin.getNewYearEventManager().hasAnyGift(player))
+                || plugin.getRiftManager().getEventCompassTracker().hasActiveCompass(player);
 
         if (!holdingEventItem) {
             return;
@@ -353,11 +391,21 @@ public class RiftEventListener implements Listener {
             String sub = parts[1];
             if (sub.startsWith("sell") || sub.equals("s") || sub.equals("bid")) {
                 event.setCancelled(true);
-                player.sendMessage(ColorUtil.color("&e┠ &cНельзя использовать /ah sell с предметом ивента в инвентаре!"));
+                if (plugin.getRiftManager().getEventCompassTracker().hasActiveCompass(player)) {
+                    plugin.getRiftManager().getEventCompassTracker().consumeFromPlayer(player);
+                    player.sendMessage(ColorUtil.color("&e┠ &cЛокатор нельзя продать — он исчез."));
+                } else {
+                    player.sendMessage(ColorUtil.color("&e┠ &cНельзя использовать /ah sell с предметом ивента в инвентаре!"));
+                }
             }
         } else if (baseCmd.equals("ahsell") || baseCmd.equals("sellinv")) {
             event.setCancelled(true);
-            player.sendMessage(ColorUtil.color("&e┠ &cНельзя использовать эту команду с предметом ивента в инвентаре!"));
+            if (plugin.getRiftManager().getEventCompassTracker().hasActiveCompass(player)) {
+                plugin.getRiftManager().getEventCompassTracker().consumeFromPlayer(player);
+                player.sendMessage(ColorUtil.color("&e┠ &cЛокатор нельзя продать — он исчез."));
+            } else {
+                player.sendMessage(ColorUtil.color("&e┠ &cНельзя использовать эту команду с предметом ивента в инвентаре!"));
+            }
         }
     }
 
@@ -1039,6 +1087,11 @@ public class RiftEventListener implements Listener {
     public void onEventItemSpawn(ItemSpawnEvent event) {
         EntityItem item = event.getEntity();
         if (item == null || item.isClosed()) {
+            return;
+        }
+        Item stack = item.getItem();
+        if (plugin.getRiftManager().getEventCompassTracker().isEventCompass(stack)) {
+            Pnx.remove(item);
             return;
         }
         plugin.getRiftManager().trackEventItemIfNeeded(item);
