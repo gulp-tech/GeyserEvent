@@ -41,4 +41,7 @@ public final class BossBar {
     public boolean isVisible() {
         return true;
     }
+
+    public void setColor(BarColor color) {
+    }
 }

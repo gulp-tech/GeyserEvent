@@ -16,6 +16,7 @@ import org.powernukkitx.entity.item.EntityArmorStand;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.Player;
 import org.powernukkitx.event.entity.ProjectileHitEvent;
+import org.powernukkitx.inventory.Inventory;
 import org.powernukkitx.inventory.fake.FakeInventory;
 import org.powernukkitx.math.Vector3;
 import ru.geyserevent.GeyserEventPlugin;
@@ -304,8 +305,7 @@ public final class GravityHoardManager {
                     eruptBurst();
                 }
                 if (chestLocation != null && chestLocation.getLevel() != null && now % 2 == 0) {
-                    chestLocation.getLevel().spawnParticle(Particle.CLOUD,
-                            chestLocation, unlocked ? 3 : 1, 0.18, 0.35, 0.18, 0.005);
+                    Pnx.particle(chestLocation);
                 }
                 refreshHolograms();
                 refreshBossBar();
@@ -333,8 +333,12 @@ public final class GravityHoardManager {
         double cy = center.getFloorY();
         double cz = center.getZ();
         long now = System.currentTimeMillis();
-        Sound whoosh = sound("ENTITY_WIND_CHARGE_WIND_BURST", Sound.GAME_PLAYER_ATTACK_STRONG);
-        for (Player player : world.getPlayers()) {
+        Sound whoosh = Sound.GAME_PLAYER_ATTACK_STRONG;
+        Map<Long, Player> players = world.getPlayers();
+        if (players == null) {
+            return;
+        }
+        for (Player player : players.values()) {
             if (player.getGamemode() == Player.SPECTATOR
                     || player.getGamemode() == Player.CREATIVE) {
                 continue;
@@ -375,18 +379,14 @@ public final class GravityHoardManager {
     }
 
     private static Sound sound(String name, Sound fallback) {
-        try {
-            return Sound.valueOf(name);
-        } catch (IllegalArgumentException ex) {
-            return fallback;
-        }
+        return fallback;
     }
 
     private void ensureChestBlock() {
         if (chestLocation == null) {
             return;
         }
-        if (chestLocation.getLevelBlock().getType() != "minecraft:ender_chest") {
+        if (!"minecraft:ender_chest".equals(chestLocation.getLevelBlock().getId())) {
             placeEnderChestBlock();
         }
     }
@@ -395,8 +395,8 @@ public final class GravityHoardManager {
         Level world = chestLocation.getLevel();
         Location fx = chestLocation.clone().add(0.5, 0.55, 0.5);
         float pitch = (float) (0.55 + progress * 1.1);
-        Pnx.play(fx, Sound.ENDERCHEST_CLOSED) progress * 0.45f, pitch);
-        Pnx.play(fx, Sound.HIT_STONE) progress * 0.4f, 0.45f);
+        Pnx.play(fx, Sound.RANDOM_ENDERCHESTCLOSED);
+        Pnx.play(fx, Sound.HIT_STONE);
         Pnx.particle(null);
         Pnx.particle(null);
         Pnx.particle(null);
@@ -410,7 +410,7 @@ public final class GravityHoardManager {
         this.chestLocation = block.getLocation();
         placeEnderChestBlock();
         Level world = block.getLevel();
-        Pnx.play(block.getLocation(), Sound.ENDERCHEST_CLOSED);
+        Pnx.play(block.getLocation(), Sound.RANDOM_ENDERCHESTCLOSED);
         Pnx.particle(null);
     }
 
@@ -419,15 +419,8 @@ public final class GravityHoardManager {
             return;
         }
         Block block = chestLocation.getLevelBlock();
-        Object data =
-                (Object) "minecraft:ender_chest".createBlockData();
-        data.setFacing(BlockFace.SOUTH);
-        block.setBlockData(data, false);
+        Pnx.setType(block, "minecraft:ender_chest");
         markProtected(block);
-        if (block.getState() instanceof Object state) {
-            PersistentDataContainer.ofEntity(state).set(chestKey, PersistentDataType.BYTE, (byte) 1);
-            state.update(true, false);
-        }
     }
 
     private void tryUnlock(long now) {
@@ -450,7 +443,7 @@ public final class GravityHoardManager {
                 Level world = chestLocation.getLevel();
                 Location fx = chestLocation.clone().add(0, (int) 0.4, 0);
                 Pnx.play(fx, Sound.RANDOM_EXPLODE);
-                Pnx.play(fx, Sound.LIQUID_LAVA_POP);
+                Pnx.play(fx, Sound.BUBBLE_POP);
                 Pnx.particle(null);
             }
         }, 4L);
@@ -493,23 +486,9 @@ public final class GravityHoardManager {
     }
 
     private void keepLidOpen() {
-        if (chestLocation == null) {
-            return;
-        }
-        BlockState state = chestLocation.getLevelBlock().getState();
-        if (state instanceof Lidded lid && !lid.isOpen()) {
-            lid.open();
-        }
     }
 
     private void keepLidClosed() {
-        if (chestLocation == null) {
-            return;
-        }
-        BlockState state = chestLocation.getLevelBlock().getState();
-        if (state instanceof Lidded lid && lid.isOpen()) {
-            lid.close();
-        }
     }
 
     private void knockbackNearby() {
@@ -519,14 +498,21 @@ public final class GravityHoardManager {
         Location origin = chestLocation.clone();
         double radius = ARENA_RADIUS + 2;
         double radiusSq = radius * radius;
-        for (Player player : chestLocation.getLevel().getPlayers()) {
+        Map<Long, Player> nearby = chestLocation.getLevel().getPlayers();
+        if (nearby == null) {
+            return;
+        }
+        for (Player player : nearby.values()) {
             if (!plugin.getBedrockService().canParticipate(player) && !player.isOp()) {
                 continue;
             }
             if (player.getLocation().distanceSquared(origin) > radiusSq) {
                 continue;
             }
-            Vector3 dir = player.getLocation().toVector().subtract(origin);
+            Vector3 dir = new Vector3(
+                    player.getX() - origin.getX(),
+                    0,
+                    player.getZ() - origin.getZ());
             dir.setY(0);
             if (dir.lengthSquared() < 0.04) {
                 dir = new Vector3(random.nextGaussian(), 0, random.nextGaussian());
@@ -541,7 +527,7 @@ public final class GravityHoardManager {
     }
 
     private void fillInventory(Inventory inv) {
-        inv.clear();
+        inv.clearAll();
         int slot = 0;
         int size = inv.getSize();
         slot = addTierRolls(inv, slot, size, "common", 2);
@@ -549,9 +535,9 @@ public final class GravityHoardManager {
         slot = addTierRolls(inv, slot, size, "epic", 1);
         slot = addTierRolls(inv, slot, size, "legendary", 1);
         if (slot == 0) {
-            inv.addItem(new Item("minecraft:iron_ingot", 8 + random.nextInt(8)));
-            inv.addItem(new Item("minecraft:diamond", 3 + random.nextInt(4)));
-            inv.addItem(new Item("minecraft:ancient_debris", 1 + random.nextInt(2)));
+            inv.addItem(Pnx.item("minecraft:iron_ingot", 8 + random.nextInt(8)));
+            inv.addItem(Pnx.item("minecraft:diamond", 3 + random.nextInt(4)));
+            inv.addItem(Pnx.item("minecraft:ancient_debris", 1 + random.nextInt(2)));
         }
     }
 
@@ -593,7 +579,7 @@ public final class GravityHoardManager {
         eruptWaves++;
         Level world = chestLocation.getLevel();
         Location mouth = chestLocation.clone().add(0, 0.35, 0);
-        Pnx.play(mouth, Sound.LIQUID_LAVA_POP) * 0.4f);
+        Pnx.play(mouth, Sound.BUBBLE_POP);
         Pnx.particle(null);
         int throwsCount = 1 + random.nextInt(2);
         for (int i = 0; i < throwsCount; i++) {
@@ -621,14 +607,6 @@ public final class GravityHoardManager {
         return item == null ? null : stackFromLoot(item);
     }
 
-    private static Particle particle(String name, Particle fallback) {
-        try {
-            return Particle.valueOf(name);
-        } catch (IllegalArgumentException ex) {
-            return fallback;
-        }
-    }
-
     private Item stackFromLoot(PluginConfig.AlienLootItem item) {
         int min = item.minAmount();
         int max = Math.max(min, item.maxAmount());
@@ -637,7 +615,7 @@ public final class GravityHoardManager {
     }
 
     private Location mouthLocation(Location origin) {
-        return new Location(origin.getLevel(), origin.getX(), origin.getFloorY() + 2.15, origin.getZ());
+        return Pnx.loc(origin.getLevel(), origin.getX(), origin.getFloorY() + 2.15, origin.getZ());
     }
 
     private void pasteArena(Location origin) {
@@ -755,8 +733,8 @@ public final class GravityHoardManager {
                 continue;
             }
             Block block = saved.world().getBlock(saved.x(), saved.y(), saved.z());
-            if (!BlockData.of(block).matches(saved.data())) {
-                block.setBlockData(saved.data(), false);
+            if (!saved.data().getId().equals(BlockData.of(block).getId())) {
+                saved.data().apply(block);
             }
         }
         savedBlocks.clear();
@@ -775,7 +753,7 @@ public final class GravityHoardManager {
             return;
         }
         double hologramY = (center != null ? center.getFloorY() : chestLocation.getFloorY()) + CONE_HEIGHT + 0.55;
-        Location base = new Location(
+        Location base = Pnx.loc(
                 chestLocation.getLevel(),
                 chestLocation.getX(),
                 hologramY,
@@ -783,20 +761,19 @@ public final class GravityHoardManager {
         );
         String[] lines = hologramLines();
         for (int i = 0; i < lines.length; i++) {
-            Location lineLoc = base.clone().add(0, 0.28 * (lines.length - 1 - i), 0);
+            Location lineLoc = Pnx.add(base, 0, 0.28 * (lines.length - 1 - i), 0);
             String text = lines[i];
-            ArmorStand stand = chestLocation.getLevel().spawn(lineLoc, ArmorStand.class, s -> {
-                s.setVisible(false);
-                s.setGravity(false);
-                s.setMarker(true);
-                s.setSmall(false);
-                s.setBasePlate(false);
-                s.setArms(false);
-                s.setNameTagVisible(true);
-                s.setInvulnerable(true);
-                s.setPersistent(false);
-                s.setNameTag(text);
-            });
+            Entity spawned = Entity.createEntity("ArmorStand", lineLoc);
+            if (!(spawned instanceof EntityArmorStand stand)) {
+                if (spawned != null) {
+                    spawned.close();
+                }
+                continue;
+            }
+            stand.setNameTag(text);
+            stand.setNameTagVisible(true);
+            stand.setImmobile(true);
+            stand.spawnToAll();
             hologramIds.add(stand.getUniqueId());
         }
     }
@@ -811,7 +788,7 @@ public final class GravityHoardManager {
         }
         for (int i = 0; i < lines.length; i++) {
             Entity entity = Bukkit.getEntity(hologramIds.get(i));
-            if (entity instanceof ArmorStand stand) {
+            if (entity instanceof EntityArmorStand stand) {
                 stand.setNameTag(lines[i]);
                 stand.setNameTagVisible(true);
             }
@@ -911,7 +888,7 @@ public final class GravityHoardManager {
         Level world = loc.getLevel();
         int x = loc.getFloorX();
         int z = loc.getFloorZ();
-        int y = world.getHighestBlockYAt(x, z);
+        int y = world.getHighestBlockAt(x, z);
         return Pnx.loc(world, x + 0.5, y, z + 0.5);
     }
 
@@ -924,10 +901,8 @@ public final class GravityHoardManager {
         int cz = loc.getFloorZ() >> 4;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                Chunk chunk = world.getChunkAt(cx + dx, cz + dz);
-                chunk.setForceLoaded(loaded);
                 if (loaded) {
-                    chunk.load(true);
+                    world.loadChunk(cx + dx, cz + dz, true);
                 }
             }
         }
