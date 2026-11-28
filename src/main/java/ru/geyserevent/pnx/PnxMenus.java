@@ -1,10 +1,15 @@
 package ru.geyserevent.pnx;
 
 import org.powernukkitx.Player;
+import org.powernukkitx.Server;
+import org.powernukkitx.entity.Entity;
 import org.powernukkitx.inventory.fake.FakeInventory;
 import org.powernukkitx.inventory.fake.FakeInventoryType;
 import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.level.Location;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -12,6 +17,11 @@ import java.util.function.BiConsumer;
 /**
  * FakeInventory GUI. Isolated from {@link Pnx} so a stub mismatch cannot
  * make ECJ abort every helper used during plugin enable.
+ *
+ * <p>Bedrock cannot open a Java chest packet. PNX {@code CHEST} type places a
+ * real-looking chest block ~2 blocks above the player (the Geyser default).
+ * {@link FakeInventoryType#ENTITY} is the GeyserMC entity-container path:
+ * an invisible {@code pnx:fake_inventory} holder, no world chest.</p>
  */
 public final class PnxMenus {
 
@@ -50,8 +60,88 @@ public final class PnxMenus {
     }
 
     public static void open(Player player, FakeInventory inventory) {
-        if (player != null && inventory != null) {
-            player.addWindow(inventory);
+        if (player == null || inventory == null) {
+            return;
+        }
+        player.addWindow(inventory);
+        hideFakeContainer(player);
+        try {
+            Server.getInstance().getScheduler().scheduleDelayedTask(() -> hideFakeContainer(player), 1);
+            Server.getInstance().getScheduler().scheduleDelayedTask(() -> hideFakeContainer(player), 5);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * GeyserMC hides the dummy container entity (INVISIBLE + scale 0 + under the player)
+     * so Bedrock still binds ContainerOpen to the actor id, without a chest in the world.
+     */
+    public static void hideFakeContainer(Player player) {
+        if (player == null || !player.isOnline()) {
+            return;
+        }
+        Level level = player.getLevel();
+        if (level == null) {
+            return;
+        }
+        Entity[] entities;
+        try {
+            entities = level.getEntities();
+        } catch (Throwable ignored) {
+            return;
+        }
+        if (entities == null) {
+            return;
+        }
+        Location bury = player.getLocation().clone();
+        bury.setY(bury.getY() - 4.0);
+        for (Entity entity : entities) {
+            if (!isFakeContainer(entity) || entity.distanceSquared(player) > 64.0) {
+                continue;
+            }
+            try {
+                entity.setNameTag("");
+                entity.setNameTagVisible(false);
+                entity.setImmobile(true);
+                entity.setScale(0.0f);
+            } catch (Throwable ignored) {
+            }
+            setInvisibleFlag(entity);
+            try {
+                entity.teleport(bury);
+            } catch (Throwable ignored) {
+                try {
+                    entity.setY(bury.getY());
+                } catch (Throwable ignored2) {
+                }
+            }
+        }
+    }
+
+    private static boolean isFakeContainer(Entity entity) {
+        if (entity == null || entity.isClosed()) {
+            return false;
+        }
+        String className = entity.getClass().getName();
+        if (className.contains("EntityFakeInventory") || className.contains("FakeInventory")) {
+            return true;
+        }
+        try {
+            String id = entity.getIdentifier();
+            return id != null && (id.contains("fake_inventory") || "pnx:fake_inventory".equals(id));
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void setInvisibleFlag(Entity entity) {
+        try {
+            Class<?> flags = Class.forName("org.cloudburstmc.protocol.bedrock.data.actor.ActorFlags");
+            Object invisible = Enum.valueOf((Class<Enum>) flags, "INVISIBLE");
+            Method method = entity.getClass().getMethod("setDataFlag", flags, boolean.class);
+            method.invoke(entity, invisible, true);
+        } catch (Throwable ignored) {
         }
     }
 }

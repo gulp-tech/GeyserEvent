@@ -227,11 +227,11 @@ public class BrushLootGuiManager {
         boolean loot = kind == GuiKind.LOOT;
         FakeInventory inv = createGui(
                 new MainMenuHolder(kind),
-                45,
+                54,
                 ColorUtil.color(loot ? "&8Настройка лута" : "&8Настройка шансов")
         );
         Item filler = createButton("minecraft:gray_stained_glass_pane", "&7", List.of());
-        for (int i = 0; i < 45; i++) {
+        for (int i = 0; i < 54; i++) {
             inv.setItem(i, filler);
         }
         inv.setItem(0, createButton(
@@ -292,6 +292,7 @@ public class BrushLootGuiManager {
                 "&b&lРыбалка",
                 List.of("&7Удочки: " + action, "", "&eНажмите")
         ));
+        inv.setItem(53, createButton("minecraft:barrier", "&cЗакрыть", List.of("&7Закрыть меню")));
         openLater(player, inv);
         Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
     }
@@ -913,6 +914,7 @@ public class BrushLootGuiManager {
                 case 40 -> openGeyserMenu(player, kind);
                 case 42 -> openFlatLootMenu(player, "ronaldo.loot", "Роналду SIUU", "minecraft:golden_helmet", false, kind);
                 case 44 -> openFishingMenu(player, kind);
+                case 53 -> player.removeWindow(top);
                 default -> {
                 }
             }
