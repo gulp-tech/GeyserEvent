@@ -1112,8 +1112,8 @@ public class InfernalRiftManager {
         if (w != null) {
             Pnx.play(effectLoc, Sound.RANDOM_POTION_BREWED);
             Pnx.play(effectLoc, Sound.RANDOM_ORB);
-            Pnx.particle(null);
-            Pnx.particle(null);
+            Pnx.particle(effectLoc);
+            Pnx.particle(effectLoc);
         }
 
         try {
@@ -1177,9 +1177,9 @@ public class InfernalRiftManager {
 
         Level world = boss.getLevel();
         if (world != null && secondsElapsed % 2 == 0) {
-            Pnx.particle(null);
+            Pnx.particle(closest);
             if (bossPhase >= 3) {
-                Pnx.particle(null);
+                Pnx.particle(closest);
             }
         }
 
@@ -1843,7 +1843,7 @@ public class InfernalRiftManager {
         }
         dir.normalize();
         Location point = eye.clone().add(dir.multiply(2.0));
-        Pnx.particle(null);
+        Pnx.particle(point);
     }
 
     public void togglePlayerGps(Player player) {

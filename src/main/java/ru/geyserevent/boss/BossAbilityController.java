@@ -5,6 +5,7 @@ import org.powernukkitx.utils.Config;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.level.Level;
 import org.powernukkitx.entity.EntityLiving;
+import org.powernukkitx.entity.mob.EntityMob;
 
 import ru.geyserevent.pnx.Pnx;
 
@@ -98,7 +99,7 @@ public class BossAbilityController {
         Pnx.play(bossLoc, Sound.MOB_PIGLIN_BRUTE_ANGRY);
         Pnx.play(bossLoc, Sound.DIG_CHAIN);
         // FPS-оптимизация (v1.20.3): 22 -> 12 частиц
-        Pnx.particle(null);
+        Pnx.particle(bossLoc);
 
         double horizStrength = cfg.getPullHorizontalStrength();
         double vertBoost = cfg.getPullVerticalBoost();
@@ -173,7 +174,7 @@ public class BossAbilityController {
             if (damage > 0) {
                 Pnx.damage(target, damage);
             }
-            Pnx.particle(null);
+            Pnx.particle(playerLoc);
             sendActionBar(target, "§c§l✦ §eУдарная волна отбросила вас!");
         }
 
@@ -217,8 +218,8 @@ public class BossAbilityController {
         Pnx.play(gatherPoint, Sound.RESPAWN_ANCHOR_CHARGE);
         Pnx.play(gatherPoint, Sound.MOB_ENDERMEN_PORTAL);
         // FPS-оптимизация (v1.20.3): 40 -> 20, 20 -> 10
-        Pnx.particle(null);
-        Pnx.particle(null);
+        Pnx.particle(gatherPoint);
+        Pnx.particle(gatherPoint);
 
         double damage = cfg.getGatherDamage();
         int slowTicks = cfg.getGatherSlownessTicks();
@@ -292,8 +293,8 @@ public class BossAbilityController {
                 configureMinion(minion, playersWithin20);
                 activeMinions.add(minion.getUniqueId());
                 // FPS-оптимизация (v1.20.3): 12->6, 8->4
-                Pnx.particle(null);
-                Pnx.particle(null);
+                Pnx.particle(spawnLoc);
+                Pnx.particle(spawnLoc);
                 spawned++;
             }
         }
@@ -499,11 +500,11 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
      * Если у моба уже есть живая цель-игрок, она не меняется.
      */
     private void ensureMobTarget(EntityLiving mob, List<Player> players) {
-        if (true) {
+        if (mob == null || mob.isClosed() || mob.isAlive() == false || players == null || players.isEmpty()) {
             return;
         }
-        EntityLiving current = null;
-        if (current != null && (!current.isClosed()) && !current.isAlive() == false && current instanceof Player) {
+        Entity current = mob.targetEntity;
+        if (current instanceof Player living && (!living.isClosed()) && !living.isAlive() == false) {
             // У моба уже есть живая цель-игрок (даже если он невидим — бей его!)
             return;
         }
@@ -511,13 +512,22 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
         double closestDistanceSq = Double.MAX_VALUE;
         Location mobLocation = mob.getLocation();
         for (Player player : players) {
+            if (player == null || player.isClosed() || player.isAlive() == false) {
+                continue;
+            }
             double distanceSq = player.getLocation().distanceSquared(mobLocation);
             if (distanceSq < closestDistanceSq) {
                 closestDistanceSq = distanceSq;
                 closest = player;
             }
         }
-
+        if (closest == null) {
+            return;
+        }
+        mob.targetEntity = closest;
+        if (mob instanceof EntityMob entityMob) {
+            entityMob.attackTarget(closest);
+        }
     }
 
     /**
@@ -525,11 +535,11 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
      * создания промежуточных списков.
      */
     private void ensureMobTarget(EntityLiving mob, Location center, double radius) {
-        if (true) {
+        if (mob == null || mob.isClosed() || mob.isAlive() == false) {
             return;
         }
-        EntityLiving current = null;
-        if (current != null && (!current.isClosed()) && !current.isAlive() == false && current instanceof Player) {
+        Entity current = mob.targetEntity;
+        if (current instanceof Player living && (!living.isClosed()) && !living.isAlive() == false) {
             return;
         }
         List<Player> players = getTargetPlayersInRadius(center, radius);
@@ -553,7 +563,7 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
         Location cur = start.clone();
         int steps = (int) Math.min(40, distance / step);
         for (int i = 0; i < steps; i++) {
-            Pnx.particle(null);
+            Pnx.particle(cur);
             cur.add(dir);
         }
     }
@@ -576,7 +586,7 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
         // FPS-оптимизация: максимум 12 точек на линию (вместо 40)
         int steps = (int) Math.min(12, distance / step);
         for (int i = 0; i < steps; i++) {
-            Pnx.particle(null);
+            Pnx.particle(cur);
             cur.add(dir);
         }
     }
@@ -586,7 +596,7 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
         if (world == null) {
             return;
         }
-        Pnx.particle(null);
+        Pnx.particle(center);
         // FPS-оптимизация: кольца реже (шаг 6.0) и точек на кольцо меньше
         for (double r = 3.0; r <= maxRadius; r += 6.0) {
             int points = (int) (r * 2);
@@ -594,7 +604,7 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
                 double angle = 2 * Math.PI * i / points;
                 double x = center.getX() + Math.cos(angle) * r;
                 double z = center.getZ() + Math.sin(angle) * r;
-                Pnx.particle(null);
+                Pnx.particle(Pnx.loc(world, x, center.getY(), z));
             }
         }
     }

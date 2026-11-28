@@ -12,6 +12,7 @@ import org.powernukkitx.level.Sound;
 import org.powernukkitx.block.Block;
 import org.powernukkitx.math.BlockFace;
 import org.powernukkitx.entity.item.EntityArmorStand;
+import org.powernukkitx.inventory.EntityArmorInventory;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.entity.item.EntityItem;
 import org.powernukkitx.Player;
@@ -334,7 +335,7 @@ public final class NewYearEventManager {
             Pnx.play(mouth, Sound.RANDOM_SHULKERBOXOPEN);
             Pnx.play(mouth, Sound.FIREWORK_BLAST);
             Pnx.play(mouth, Sound.RANDOM_LEVELUP);
-            Pnx.particle(null);
+            Pnx.particle(mouth);
         }
         int burst = 6;
         for (int i = 0; i < burst; i++) {
@@ -508,10 +509,10 @@ public final class NewYearEventManager {
         }
         Level world = mouth.getLevel();
         if (!unlocked) {
-            Pnx.particle(null);
+            Pnx.particle(mouth);
             return;
         }
-        Pnx.particle(null);
+        Pnx.particle(mouth);
     }
 
     private int countGroundGifts() {
@@ -629,6 +630,15 @@ public final class NewYearEventManager {
         santa.setNameTag(ColorUtil.color("&c&lСанта"));
         santa.setNameTagVisible(true);
         santa.setImmobile(true);
+        if (santa instanceof EntityArmorStand stand) {
+            EntityArmorInventory armor = stand.getArmorInventory();
+            if (armor != null) {
+                armor.setItem(EntityArmorInventory.SLOT_HEAD, dyed("minecraft:leather_helmet", Color.fromRGB(180, 20, 20)));
+                armor.setItem(EntityArmorInventory.SLOT_CHEST, dyed("minecraft:leather_chestplate", Color.fromRGB(180, 20, 20)));
+                armor.setItem(EntityArmorInventory.SLOT_LEGS, dyed("minecraft:leather_leggings", Color.fromRGB(180, 20, 20)));
+                armor.setItem(EntityArmorInventory.SLOT_FEET, dyed("minecraft:leather_boots", Color.fromRGB(40, 40, 40)));
+            }
+        }
         PersistentDataContainer.ofEntity(santa).set(santaKey, PersistentDataType.BYTE, (byte) 1);
         this.santaUuid = santa.getUniqueId();
     }

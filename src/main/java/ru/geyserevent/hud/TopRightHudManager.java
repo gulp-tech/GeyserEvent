@@ -199,6 +199,7 @@ public class TopRightHudManager {
         addCandidate(dirs, serverRoot, "plugins" + File.separator + "Geyser" + File.separator + "packs");
         addCandidate(dirs, serverRoot, "geyser" + File.separator + "packs");
         addCandidate(dirs, serverRoot, "packs");
+        addCandidate(dirs, serverRoot, "resource_packs");
         addCandidate(dirs, serverRoot, "bedrock" + File.separator + "pack");
 
         scanForPacksFolders(dirs, serverRoot);

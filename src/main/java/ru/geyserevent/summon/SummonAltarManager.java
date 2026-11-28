@@ -224,8 +224,7 @@ public final class SummonAltarManager {
         }
         altars.add(altar);
         save();
-        Level w = base.getLevel();
-        Pnx.particle(null);
+        Pnx.particle(base.getLocation());
         Pnx.play(base.getLocation(), Sound.RESPAWN_ANCHOR_CHARGE);
         return true;
     }
@@ -573,8 +572,8 @@ public final class SummonAltarManager {
         if (w == null) {
             return;
         }
-        Pnx.particle(null);
-        Pnx.particle(null);
+        Pnx.particle(loc);
+        Pnx.particle(loc.clone().add(0, 1.0, 0));
         if (secondsLeft % 10 == 0) {
             Pnx.play(loc, Sound.BEACON_AMBIENT);
         }

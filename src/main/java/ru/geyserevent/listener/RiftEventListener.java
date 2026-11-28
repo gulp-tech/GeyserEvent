@@ -646,8 +646,8 @@ public class RiftEventListener implements Listener {
         nodeBlock.getLevel().addSound(effectLoc, Sound.BREAK_AMETHYST_CLUSTER, 1.3f, 1.2f);
         nodeBlock.getLevel().addSound(effectLoc, Sound.RANDOM_POP, 1.0f, 1.3f);
         // Оптимизация FPS: частицы сбора видит только сам игрок
-        Pnx.particle(null);
-        Pnx.particle(null);
+        Pnx.particle(effectLoc);
+        Pnx.particle(effectLoc.clone().add(0, 0.4, 0));
 
         String ab = ColorUtil.color(
                 "&aСобран: " + plugin.getBrushLootManager().getReagentDisplayName(tier)
@@ -696,7 +696,7 @@ public class RiftEventListener implements Listener {
             blockExcavationStep.put(blockKey, step);
             block.getLevel().addSound(effectLoc, Sound.HIT_SAND, 1.2f, 0.9f + (step * 0.15f));
             // Оптимизация FPS: частицы раскопки видит только сам игрок (на пляже может быть много копающих)
-            Pnx.particle(null);
+            Pnx.particle(effectLoc);
 
             String progressBars = (step == 1) ? "&6■&7□□" : "&6■■&7□";
             String ab = ColorUtil.color("&eРаскопка песка: " + progressBars + " &8(&f" + step + "/3&8)");
@@ -724,7 +724,7 @@ public class RiftEventListener implements Listener {
             block.getLevel().addSound(effectLoc, Sound.DIG_SAND, 1.2f, 1.1f);
             block.getLevel().addSound(effectLoc, Sound.RANDOM_ORB, 1.0f, 1.3f);
             // Оптимизация FPS: частицы награды видит только сам игрок
-            Pnx.particle(null);
+            Pnx.particle(effectLoc);
             try {
                 Pnx.actionBar(player, ColorUtil.color("&aРаскопка завершена!"));
             } catch (Throwable ignored) {

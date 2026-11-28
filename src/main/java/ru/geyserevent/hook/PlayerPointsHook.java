@@ -1,16 +1,18 @@
 package ru.geyserevent.hook;
 
-import ru.geyserevent.shim.*;
-
 import org.powernukkitx.Server;
 import org.powernukkitx.plugin.service.RegisteredServiceProvider;
+import org.powernukkitx.plugin.service.ServiceManager;
 import ru.geyserevent.GeyserEventPlugin;
 
 import java.lang.reflect.Method;
+import java.util.Collection;
 import java.util.UUID;
 
 /** Integrates with the PNXPlayerPoints service, with the configured console command as fallback. */
 public final class PlayerPointsHook {
+    private static final String POINTS_SERVICE = "ru.voidpe.points.PointsService";
+
     private final GeyserEventPlugin plugin;
     private Object pointsService;
     private Method addMethod;
@@ -22,30 +24,43 @@ public final class PlayerPointsHook {
     }
 
     public void setupHook() {
+        pointsService = null;
+        addMethod = null;
+        balanceMethod = null;
         try {
-            Class<?> contract = Server.getInstance().getServiceManager().getKnownService().stream()
-                    .filter(service -> service.getName().equals("ru.voidpe.points.PointsService"))
-                    .findFirst().orElse(null);
+            Server server = Server.getInstance();
+            ServiceManager manager = server == null ? null : server.getServiceManager();
+            if (manager == null) {
+                plugin.getLogger().warning("PNXPlayerPoints service manager is missing; using the configured fallback command.");
+                return;
+            }
+            Class<?> contract = findPointsContract(manager);
             if (contract == null) {
-                pointsService = null;
-                addMethod = null;
-                balanceMethod = null;
                 plugin.getLogger().warning("PNXPlayerPoints service is not registered; using the configured fallback command.");
                 return;
             }
-            RegisteredServiceProvider<?> registration = findRegistration(contract);
-            if (registration == null) {
-                pointsService = null;
-                addMethod = null;
-                balanceMethod = null;
+            @SuppressWarnings({"rawtypes", "unchecked"})
+            RegisteredServiceProvider<?> registration = manager.getProvider((Class) contract);
+            if (registration == null || registration.getProvider() == null) {
                 plugin.getLogger().warning("PNXPlayerPoints service provider is unavailable; using the configured fallback command.");
                 return;
             }
             pointsService = registration.getProvider();
-            addMethod = pointsService.getClass().getMethod("add", UUID.class, long.class);
-            balanceMethod = pointsService.getClass().getMethod("balance", UUID.class);
+            addMethod = findMethod(pointsService.getClass(), "add", UUID.class, long.class);
+            if (addMethod == null) {
+                addMethod = findMethod(pointsService.getClass(), "add", UUID.class, int.class);
+            }
+            balanceMethod = findMethod(pointsService.getClass(), "balance", UUID.class);
+            if (balanceMethod == null) {
+                balanceMethod = findMethod(pointsService.getClass(), "look", UUID.class);
+            }
+            if (addMethod == null) {
+                plugin.getLogger().warning("PNXPlayerPoints add() is missing; using the configured fallback command.");
+                pointsService = null;
+                return;
+            }
             plugin.getLogger().info("Connected to the native PNXPlayerPoints service.");
-        } catch (ReflectiveOperationException | LinkageError exception) {
+        } catch (Throwable exception) {
             pointsService = null;
             addMethod = null;
             balanceMethod = null;
@@ -53,29 +68,72 @@ public final class PlayerPointsHook {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private RegisteredServiceProvider<?> findRegistration(Class<?> contract) {
-        return Server.getInstance().getServiceManager().getProvider((Class) contract);
+    private static Class<?> findPointsContract(ServiceManager manager) {
+        Collection<Class<?>> known = manager.getKnownService();
+        if (known == null) {
+            return null;
+        }
+        for (Class<?> service : known) {
+            if (service != null && POINTS_SERVICE.equals(service.getName())) {
+                return service;
+            }
+        }
+        return null;
+    }
+
+    private static Method findMethod(Class<?> type, String name, Class<?>... params) {
+        Class<?> cursor = type;
+        while (cursor != null) {
+            try {
+                Method method = cursor.getDeclaredMethod(name, params);
+                method.setAccessible(true);
+                return method;
+            } catch (NoSuchMethodException ignored) {
+                cursor = cursor.getSuperclass();
+            }
+        }
+        for (Class<?> iface : type.getInterfaces()) {
+            Method method = findMethod(iface, name, params);
+            if (method != null) {
+                return method;
+            }
+        }
+        return null;
     }
 
     public boolean giveShards(UUID playerUuid, String playerName, int amount) {
-        if (amount <= 0) return false;
+        if (amount <= 0) {
+            return false;
+        }
         if (plugin.getPluginConfig().isUsePlayerPointsApi() && playerUuid != null) {
-            if (pointsService == null) setupHook();
+            if (pointsService == null) {
+                setupHook();
+            }
             if (pointsService != null && addMethod != null) {
                 try {
-                    if (Boolean.TRUE.equals(addMethod.invoke(pointsService, playerUuid, (long) amount))) return true;
-                } catch (ReflectiveOperationException | RuntimeException exception) {
+                    Object result = addMethod.getParameterCount() == 2 && addMethod.getParameterTypes()[1] == int.class
+                            ? addMethod.invoke(pointsService, playerUuid, amount)
+                            : addMethod.invoke(pointsService, playerUuid, (long) amount);
+                    if (!Boolean.FALSE.equals(result)) {
+                        return true;
+                    }
+                } catch (Throwable exception) {
                     plugin.getLogger().warning("PNXPlayerPoints add operation failed: " + exception.getMessage());
                 }
             }
         }
 
         String template = plugin.getPluginConfig().getFallbackCommand();
-        if (template == null || template.isBlank() || playerName == null || playerName.isBlank()) return false;
+        if (template == null || template.isBlank() || playerName == null || playerName.isBlank()) {
+            return false;
+        }
         String command = template.replace("%player%", playerName).replace("%amount%", Integer.toString(amount)).trim();
-        if (command.startsWith("/")) command = command.substring(1);
-        if (command.isBlank()) return false;
+        if (command.startsWith("/")) {
+            command = command.substring(1);
+        }
+        if (command.isBlank()) {
+            return false;
+        }
         try {
             Server.getInstance().executeCommand(Server.getInstance().getConsoleSender(), command);
             return true;
@@ -86,11 +144,13 @@ public final class PlayerPointsHook {
     }
 
     public int lookShards(UUID playerUuid) {
-        if (playerUuid == null || pointsService == null || balanceMethod == null) return 0;
+        if (playerUuid == null || pointsService == null || balanceMethod == null) {
+            return 0;
+        }
         try {
             Object value = balanceMethod.invoke(pointsService, playerUuid);
             return value instanceof Number number ? (int) Math.max(0, Math.min(Integer.MAX_VALUE, number.longValue())) : 0;
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        } catch (Throwable ignored) {
             return 0;
         }
     }

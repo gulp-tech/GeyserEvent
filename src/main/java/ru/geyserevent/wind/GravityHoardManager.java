@@ -397,9 +397,9 @@ public final class GravityHoardManager {
         float pitch = (float) (0.55 + progress * 1.1);
         Pnx.play(fx, Sound.RANDOM_ENDERCHESTCLOSED);
         Pnx.play(fx, Sound.HIT_STONE);
-        Pnx.particle(null);
-        Pnx.particle(null);
-        Pnx.particle(null);
+        Pnx.particle(fx);
+        Pnx.particle(fx);
+        Pnx.particle(fx);
     }
 
     private void placeEventChest() {
@@ -411,7 +411,7 @@ public final class GravityHoardManager {
         placeEnderChestBlock();
         Level world = block.getLevel();
         Pnx.play(block.getLocation(), Sound.RANDOM_ENDERCHESTCLOSED);
-        Pnx.particle(null);
+        Pnx.particle(chestLocation);
     }
 
     private void placeEnderChestBlock() {
@@ -444,7 +444,7 @@ public final class GravityHoardManager {
                 Location fx = chestLocation.clone().add(0, (int) 0.4, 0);
                 Pnx.play(fx, Sound.RANDOM_EXPLODE);
                 Pnx.play(fx, Sound.BUBBLE_POP);
-                Pnx.particle(null);
+                Pnx.particle(fx);
             }
         }, 4L);
         refreshHolograms();
@@ -580,7 +580,7 @@ public final class GravityHoardManager {
         Level world = chestLocation.getLevel();
         Location mouth = chestLocation.clone().add(0, 0.35, 0);
         Pnx.play(mouth, Sound.BUBBLE_POP);
-        Pnx.particle(null);
+        Pnx.particle(mouth);
         int throwsCount = 1 + random.nextInt(2);
         for (int i = 0; i < throwsCount; i++) {
             Item stack = eruptStack();
