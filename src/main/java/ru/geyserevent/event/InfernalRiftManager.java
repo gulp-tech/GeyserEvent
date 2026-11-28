@@ -192,11 +192,14 @@ public class InfernalRiftManager {
         gpsFastTask = new NukkitRunnable() {
             @Override
             public void run() {
-                enforceBrushZoneForPlayers();
-                if (!gpsTrackedPlayers.isEmpty()) {
-                    updateGpsTrackerForPlayers();
+                try {
+                    enforceBrushZoneForPlayers();
+                    if (!gpsTrackedPlayers.isEmpty()) {
+                        updateGpsTrackerForPlayers();
+                    }
+                    enforceNpcInvisibilityRules();
+                } catch (Throwable ignored) {
                 }
-                enforceNpcInvisibilityRules();
             }
         }.runTaskTimer(plugin, 20L, 20L);
     }
@@ -397,12 +400,12 @@ public class InfernalRiftManager {
             if (entity == null) {
                 // Чанк предмета выгружен — не снимаем трекинг, но и не копим запись вечно
                 if (now - entry.getValue() > TRACKED_ITEM_MAX_AGE_MILLIS) {
-                    Pnx.remove(iterator);
+                    iterator.remove();
                 }
                 continue;
             }
-            if (!(entity instanceof Item itemEntity) || (entity.isClosed())) {
-                Pnx.remove(iterator);
+            if (!(entity instanceof EntityItem itemEntity) || entity.isClosed()) {
+                iterator.remove();
                 continue;
             }
 
@@ -410,8 +413,7 @@ public class InfernalRiftManager {
             boolean isMineItem = backpackMgr != null && backpackMgr.isMineOreOrGeode(stack);
             boolean isTempItem = !isMineItem && plugin.getBrushLootManager().isTemporaryEventItem(stack);
             if (!isMineItem && !isTempItem) {
-                // Предмет перестал быть ивентовым (например, его подобрали и переименовали) — снимаем трекинг
-                Pnx.remove(iterator);
+                iterator.remove();
                 continue;
             }
 
@@ -419,7 +421,7 @@ public class InfernalRiftManager {
             if (isMineItem) {
                 if (mineMgr == null || !mineMgr.isMineActive() || !mineMgr.isPlayerInsideMineZone(iLoc)) {
                     Pnx.remove(itemEntity);
-                    Pnx.remove(iterator);
+                    iterator.remove();
                 }
             } else {
                 boolean outside = !active
@@ -433,7 +435,7 @@ public class InfernalRiftManager {
                 }
                 if (outside) {
                     Pnx.remove(itemEntity);
-                    Pnx.remove(iterator);
+                    iterator.remove();
                 }
             }
         }

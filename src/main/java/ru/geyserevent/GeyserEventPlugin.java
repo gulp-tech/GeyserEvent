@@ -19,8 +19,7 @@ import ru.geyserevent.command.EventPlayerCommand;
 import ru.geyserevent.command.FishingCommand;
 import ru.geyserevent.command.KladCommand;
 import ru.geyserevent.command.RiftCommand;
-import ru.geyserevent.command.RonaldoCommand;
-import ru.geyserevent.command.SkibidiCommand;
+
 import ru.geyserevent.config.PluginConfig;
 import ru.geyserevent.event.InfernalRiftManager;
 import ru.geyserevent.excavation.BeachSchematicManager;
@@ -95,8 +94,8 @@ public final class GeyserEventPlugin extends PluginBase {
         this.summonAltarManager = new SummonAltarManager(this);
 
         this.gravityHoardManager = new GravityHoardManager(this);
-        this.skibidiToiletManager = boot("SkibidiToilet", () -> new SkibidiToiletManager(this));
-        this.ronaldoEventManager = boot("Ronaldo", () -> new RonaldoEventManager(this));
+        this.skibidiToiletManager = null;
+        this.ronaldoEventManager = null;
         this.fishingEventManager = boot("Fishing", () -> new FishingEventManager(this));
         this.newYearEventManager = boot("NewYear", () -> new NewYearEventManager(this));
 
@@ -115,8 +114,6 @@ public final class GeyserEventPlugin extends PluginBase {
             bindCommand("minemenu", adminExecutor);
         }
         bindCommand("klad", boot("KladCommand", () -> new KladCommand(this)));
-        bindCommand("skibidi", boot("SkibidiCommand", () -> new SkibidiCommand(this)));
-        bindCommand("ronaldo", boot("RonaldoCommand", () -> new RonaldoCommand(this)));
         bindCommand("fishing", boot("FishingCommand", () -> new FishingCommand(this)));
         bindCommand("newyear", boot("NewYearCommand", () -> new NewYearCommand(this)));
         bindCommand("gifts", boot("GiftCommand", () -> new GiftCommand(this)));

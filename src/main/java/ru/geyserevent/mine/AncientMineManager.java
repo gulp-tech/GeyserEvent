@@ -146,7 +146,7 @@ public class AncientMineManager {
         String worldName = plugin.getConfig().getString("ancient-mine.world", plugin.getPluginConfig().getWorldName());
         Level world = Pnx.world(worldName);
         if (world == null && !Bukkit.getWorlds().isEmpty()) {
-            world = Bukkit.getWorlds().get(0);
+            world = Bukkit.getWorlds().iterator().next();
         }
         if (world == null) {
             plugin.getLogger().warning("Не найден мир для постоянного ивента «Шахта Древних»!");
@@ -158,10 +158,7 @@ public class AncientMineManager {
 
         for (int cx = (centerX - MINE_RADIUS - 16) >> 4; cx <= (centerX + MINE_RADIUS + 16) >> 4; cx++) {
             for (int cz = (centerZ - MINE_RADIUS - 16) >> 4; cz <= (centerZ + MINE_RADIUS + 16) >> 4; cz++) {
-                Chunk ch = world.getChunkAt(cx, cz);
-                if (!ch.isLoaded()) {
-                    ch.load(true);
-                }
+                world.loadChunk(cx, cz, true);
             }
         }
 
@@ -169,7 +166,7 @@ public class AncientMineManager {
         boolean schemaUpgrade = false;
         if (backupFile.exists()) {
             Config backupYml = Pnx.yaml(backupFile);
-            if (backupYml.contains("center-y")) {
+            if (backupYml.get("center-y") != null) {
                 preservedCenterY = backupYml.getInt("center-y");
             }
             int backupSchemaVer = backupYml.getInt("backup-schema-version", 1);
