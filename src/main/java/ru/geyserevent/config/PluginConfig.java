@@ -5,7 +5,6 @@ import ru.geyserevent.shim.*;
 import org.powernukkitx.utils.ConfigSection;
 import org.powernukkitx.utils.Config;
 import org.powernukkitx.item.Item;
-import ru.geyserevent.pnx.Pnx;
 import ru.geyserevent.pnx.Ids;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.event.EventType;

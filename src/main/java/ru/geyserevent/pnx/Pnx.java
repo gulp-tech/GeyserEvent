@@ -57,11 +57,11 @@ public final class Pnx {
     }
 
     public static boolean isAir(Item item) {
-        return item == null || item.isNull() || item.getCount() <= 0 || isAir(item.getId());
+        return Items.isAir(item);
     }
 
     public static boolean isAir(Block block) {
-        return block == null || block.isAir() || isAir(block.getId());
+        return Items.isAir(block);
     }
 
     public static boolean isSolid(Block block) {
@@ -146,85 +146,27 @@ public final class Pnx {
     }
 
     public static Item item(String id) {
-        return item(id, 1);
+        return Items.item(id, 1);
     }
 
     public static Item item(String id, int count) {
-        if (isAir(id) || count <= 0) {
-            return Item.AIR;
-        }
-        try {
-            Item created = Item.get(id(id));
-            if (created == null || created.isNull()) {
-                return Item.AIR;
-            }
-            created.setCount(Math.max(1, count));
-            return created;
-        } catch (Throwable ignored) {
-            return Item.AIR;
-        }
+        return Items.item(id, count);
     }
 
     public static Item item(Item template, int count) {
-        if (isAir(template)) {
-            return Item.AIR;
-        }
-        Item clone = template.clone();
-        clone.setCount(Math.max(1, count));
-        return clone;
+        return Items.item(template, count);
     }
 
     public static Item named(Item item, String name, java.util.List<String> lore) {
-        if (isAir(item)) {
-            return item;
-        }
-        if (name != null && !name.isEmpty()) {
-            item.setCustomName(name);
-        }
-        if (lore != null && !lore.isEmpty()) {
-            item.setLore(lore.toArray(String[]::new));
-        }
-        return item;
+        return Items.named(item, name, lore);
     }
 
     public static Item appendLore(Item item, java.util.List<String> extra) {
-        if (isAir(item) || extra == null || extra.isEmpty()) {
-            return item;
-        }
-        java.util.List<String> lore = new java.util.ArrayList<>();
-        String[] current = item.getLore();
-        if (current != null) {
-            lore.addAll(java.util.List.of(current));
-        }
-        lore.addAll(extra);
-        item.setLore(lore.toArray(String[]::new));
-        return item;
+        return Items.appendLore(item, extra);
     }
 
     public static void enchant(Item item, Map<String, Integer> enchants) {
-        if (isAir(item) || enchants == null || enchants.isEmpty()) {
-            return;
-        }
-        for (Map.Entry<String, Integer> entry : enchants.entrySet()) {
-            Enchantment enchantment;
-            try {
-                String key = id(entry.getKey());
-                if (key.startsWith("minecraft:")) {
-                    key = key.substring("minecraft:".length());
-                }
-                enchantment = Enchantment.getEnchantment(key);
-            } catch (Throwable ignored) {
-                continue;
-            }
-            if (enchantment == null) {
-                continue;
-            }
-            int level = Math.max(1, entry.getValue() == null ? 1 : entry.getValue());
-            try {
-                item.addEnchantment(enchantment.setLevel(level, false));
-            } catch (Throwable ignored) {
-            }
-        }
+        Items.enchant(item, enchants);
     }
 
     public static Location loc(Level level, double x, double y, double z) {
@@ -404,18 +346,11 @@ public final class Pnx {
     }
 
     public static void tagItem(Item item, String key, String value) {
-        if (isAir(item)) {
-            return;
-        }
-        CompoundTag nbt = item.getOrCreateNbt();
-        nbt.putString(key, value);
+        Items.tagItem(item, key, value);
     }
 
     public static String itemTag(Item item, String key) {
-        if (isAir(item) || item.getNbt() == null) {
-            return null;
-        }
-        return item.getNbt().contains(key) ? item.getNbt().getString(key) : null;
+        return Items.itemTag(item, key);
     }
 
     /**
@@ -429,40 +364,19 @@ public final class Pnx {
     }
 
     public static FakeInventory menu(String title, int size, BiConsumer<Player, Integer> onClick) {
-        return menu(title, size, (player, slot, incoming) -> {
-            if (onClick != null) {
-                onClick.accept(player, slot);
-            }
-        });
+        return PnxMenus.menu(title, size, onClick);
     }
 
     public static FakeInventory menu(String title, int size, MenuClick onClick) {
-        int slots = size > 27 ? 54 : 27;
-        FakeInventory inventory = new FakeInventory(FakeInventoryType.ENTITY, title == null ? "" : title, slots);
-        inventory.setDefaultItemHandler((fake, slot, oldItem, newItem, event) -> {
-            event.setCancelled(true);
-            if (onClick != null) {
-                Item incoming = newItem != null && !isAir(newItem) ? newItem : Item.AIR;
-                onClick.click(event.getPlayer(), slot, incoming);
-            }
-        });
-        return inventory;
+        return PnxMenus.menu(title, size, onClick);
     }
 
     public static Item button(String id, String name, List<String> lore) {
-        List<String> colored = new java.util.ArrayList<>();
-        if (lore != null) {
-            for (String line : lore) {
-                colored.add(ru.geyserevent.util.ColorUtil.color(line));
-            }
-        }
-        return named(item(id, 1), ru.geyserevent.util.ColorUtil.color(name), colored);
+        return PnxMenus.button(id, name, lore);
     }
 
     public static void open(Player player, FakeInventory inventory) {
-        if (player != null && inventory != null) {
-            player.addWindow(inventory);
-        }
+        PnxMenus.open(player, inventory);
     }
 
     public static org.powernukkitx.utils.Config yaml(File file) {

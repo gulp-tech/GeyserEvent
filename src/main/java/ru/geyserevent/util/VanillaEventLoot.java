@@ -3,7 +3,8 @@ package ru.geyserevent.util;
 import ru.geyserevent.shim.*;
 
 import org.powernukkitx.item.Item;
-import ru.geyserevent.pnx.Pnx;
+import ru.geyserevent.pnx.Ids;
+import ru.geyserevent.pnx.Items;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,10 +27,10 @@ public final class VanillaEventLoot {
     }
 
     public static String signature(Item stack) {
-        if (Pnx.isAir(stack)) {
+        if (Items.isAir(stack)) {
             return "";
         }
-        return Pnx.bukkitName(stack.getId());
+        return Ids.bukkitName(stack.getId());
     }
 
     public static List<Entry> threeTier(String tier) {
@@ -53,7 +54,7 @@ public final class VanillaEventLoot {
         if (material == null) {
             return false;
         }
-        String name = Pnx.bukkitName(material);
+        String name = Ids.bukkitName(material);
         return name.startsWith("LEATHER_")
                 || name.startsWith("CHAINMAIL_")
                 || name.equals("GOLDEN_HELMET")
@@ -203,7 +204,7 @@ public final class VanillaEventLoot {
 
     private static void gear(List<Entry> list, String material, double chance, Object... enchPairs) {
         Item stack = stack(material, 1);
-        if (Pnx.isAir(stack)) {
+        if (Items.isAir(stack)) {
             return;
         }
         Map<String, Integer> enchants = new LinkedHashMap<>();
@@ -217,15 +218,15 @@ public final class VanillaEventLoot {
     }
 
     private static void add(List<Entry> list, Item item, double chance) {
-        if (Pnx.isAir(item)) {
+        if (Items.isAir(item)) {
             return;
         }
         list.add(new Entry(item, chance));
     }
 
     private static Item stack(String material, int amount) {
-        Item item = Pnx.item(material, Math.max(1, amount));
-        return Pnx.isAir(item) ? null : item;
+        Item item = Items.item(material, Math.max(1, amount));
+        return Items.isAir(item) ? null : item;
     }
 
     private static Item potion(String bottle, String type, int amount) {
