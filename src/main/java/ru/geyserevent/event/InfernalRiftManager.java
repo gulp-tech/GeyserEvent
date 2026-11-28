@@ -1,5 +1,10 @@
 package ru.geyserevent.event;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.scheduler.TaskHandler;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -212,15 +217,15 @@ public class InfernalRiftManager {
         //    Жителя/Алхимика (и любого НПС ивента) сплэш-зельем невидимости.
         if (npcsIgnoreInvisibility && active) {
             EntityLiving npc = getExcavationVillagerEntity();
-            if (npc != null && npc.isValid() && !npc.isDead()) {
-                npc.removePotionEffect(PotionEffectType.INVISIBILITY);
+            if (npc != null && (!npc.isClosed()) && !npc.isAlive() == false) {
+                Pnx.removeEffect(npc, "INVISIBILITY".toLowerCase());
             }
         }
 
         // 1. Принудительное наведение Босса и Приспешников на игроков (в том числе невидимых)
         if (npcsIgnoreInvisibility && active && !defeated && activeEventType == EventType.INFERNAL_RIFT) {
             EntityLiving boss = getBossEntity();
-            if (boss != null && !boss.isDead() && boss.isValid()) {
+            if (boss != null && !boss.isAlive() == false && (!boss.isClosed())) {
                 plugin.getAbilityController().forceTargetPlayers(boss);
             }
         }
@@ -271,7 +276,7 @@ public class InfernalRiftManager {
                 continue;
             }
 
-            player.removePotionEffect(PotionEffectType.INVISIBILITY);
+            Pnx.removeEffect(player, "INVISIBILITY".toLowerCase());
             long now = System.currentTimeMillis();
             Long lastWarn = invisibilityWarnCooldown.get(player.getUniqueId());
             if (lastWarn == null || now - lastWarn > 15000L) {
@@ -348,7 +353,7 @@ public class InfernalRiftManager {
         if (outside) {
             boolean hadReagent = plugin.getBrushLootManager().hasAnyReagent(player);
             if (plugin.getBrushLootManager().removeAllTemporaryEventItems(player)) {
-                player.removePotionEffect(PotionEffectType.GLOWING);
+                Pnx.removeEffect(player, "GLOWING".toLowerCase());
                 if (hadReagent) {
                     player.sendMessage(ColorUtil.color("&e┠ &cВы вышли из зоны ивента — реагенты пропали."));
                 } else {
@@ -391,12 +396,12 @@ public class InfernalRiftManager {
             if (entity == null) {
                 // Чанк предмета выгружен — не снимаем трекинг, но и не копим запись вечно
                 if (now - entry.getValue() > TRACKED_ITEM_MAX_AGE_MILLIS) {
-                    iterator.remove();
+                    Pnx.remove(iterator);
                 }
                 continue;
             }
-            if (!(entity instanceof Item itemEntity) || !entity.isValid()) {
-                iterator.remove();
+            if (!(entity instanceof Item itemEntity) || (entity.isClosed())) {
+                Pnx.remove(iterator);
                 continue;
             }
 
@@ -405,15 +410,15 @@ public class InfernalRiftManager {
             boolean isTempItem = !isMineItem && plugin.getBrushLootManager().isTemporaryEventItem(stack);
             if (!isMineItem && !isTempItem) {
                 // Предмет перестал быть ивентовым (например, его подобрали и переименовали) — снимаем трекинг
-                iterator.remove();
+                Pnx.remove(iterator);
                 continue;
             }
 
             Location iLoc = itemEntity.getLocation();
             if (isMineItem) {
                 if (mineMgr == null || !mineMgr.isMineActive() || !mineMgr.isPlayerInsideMineZone(iLoc)) {
-                    itemEntity.remove();
-                    iterator.remove();
+                    Pnx.remove(itemEntity);
+                    Pnx.remove(iterator);
                 }
             } else {
                 boolean outside = !active
@@ -426,8 +431,8 @@ public class InfernalRiftManager {
                     outside = (dx * dx + dz * dz) > zoneRadiusSq;
                 }
                 if (outside) {
-                    itemEntity.remove();
-                    iterator.remove();
+                    Pnx.remove(itemEntity);
+                    Pnx.remove(iterator);
                 }
             }
         }
@@ -442,7 +447,7 @@ public class InfernalRiftManager {
             return;
         }
         Item stack = itemEntity.getItem();
-        if (!stack.hasItemMeta()) {
+        if (!ItemMeta.has(stack)) {
             return;
         }
         if (plugin.getMinerBackpackManager() != null && plugin.getMinerBackpackManager().isMineOreOrGeode(stack)) {
@@ -476,15 +481,15 @@ public class InfernalRiftManager {
         while (iterator.hasNext()) {
             Map.Entry<UUID, Long> entry = iterator.next();
             Entity entity = Bukkit.getEntity(entry.getKey());
-            iterator.remove();
-            if (!(entity instanceof Item itemEntity) || !entity.isValid()) {
+            Pnx.remove(iterator);
+            if (!(entity instanceof Item itemEntity) || (entity.isClosed())) {
                 continue;
             }
             Item stack = itemEntity.getItem();
             boolean isMineItem = backpackMgr != null && backpackMgr.isMineOreOrGeode(stack);
             boolean isTempItem = !isMineItem && plugin.getBrushLootManager().isTemporaryEventItem(stack);
             if (isTempItem || (mineItemsToo && isMineItem)) {
-                itemEntity.remove();
+                Pnx.remove(itemEntity);
             }
         }
     }
@@ -730,7 +735,7 @@ public class InfernalRiftManager {
         this.secondsElapsed = 0;
         this.minionCooldownSeconds = 0;
         this.leaderboard.clear();
-        this.riftCenterLocation = targetCenter.getBlock().getLocation().add(0.5, 0, 0.5);
+        this.riftCenterLocation = targetCenter.getLevelBlock().getLocation().add(0.5, 0, 0.5);
         refreshNpcInvisibilityZoneRadius();
         this.summonedEvent = fromSummonAltar;
         long durationSeconds = (durationSecondsOverride != null && durationSecondsOverride > 0)
@@ -796,7 +801,7 @@ public class InfernalRiftManager {
         Entity spawned = Pnx.spawn(loc, "minecraft:villager");
         Villager villager = (Villager) spawned;
 
-        villager.getPersistentDataContainer().set(villagerKey, PersistentDataType.BYTE, (byte) 1);
+        PersistentDataContainer.ofEntity(villager).set(villagerKey, PersistentDataType.BYTE, (byte) 1);
         villager.setAdult();
         villager.setProfession(Villager.Profession.CARTOGRAPHER);
         villager.setVillagerType(Villager.Type.DESERT);
@@ -818,7 +823,7 @@ public class InfernalRiftManager {
 
         EntityEquipment equip = villager.getEquipment();
         if (equip != null) {
-            String brushMat = String.matchMaterial("BRUSH");
+            String brushMat = Materials.match("BRUSH");
             if (brushMat != null) {
                 equip.setItemInMainHand(Pnx.item(brushMat, 1));
                 equip.setItemInMainHandDropChance(0.0f);
@@ -827,8 +832,8 @@ public class InfernalRiftManager {
 
         updateExcavationVillagerNameAndBar(villager);
 
-        Pnx.play(loc, Sound.BLOCK_BEACON_ACTIVATE);
-        Pnx.play(loc, Sound.ENTITY_VILLAGER_CELEBRATE);
+        Pnx.play(loc, Sound.BEACON_ACTIVATE);
+        Pnx.play(loc, Sound.MOB_VILLAGER_CELEBRATE);
 
         return villager;
     }
@@ -843,7 +848,7 @@ public class InfernalRiftManager {
         Entity spawned = Pnx.spawn(loc, "minecraft:villager");
         Villager alchemist = (Villager) spawned;
 
-        alchemist.getPersistentDataContainer().set(villagerKey, PersistentDataType.BYTE, (byte) 1);
+        PersistentDataContainer.ofEntity(alchemist).set(villagerKey, PersistentDataType.BYTE, (byte) 1);
         alchemist.setAdult();
         alchemist.setProfession(Villager.Profession.CLERIC);
         alchemist.setVillagerType(Villager.Type.SWAMP);
@@ -869,8 +874,8 @@ public class InfernalRiftManager {
 
         updateAlchemistNameAndBar(alchemist);
 
-        Pnx.play(loc, Sound.BLOCK_BREWING_STAND_BREW);
-        Pnx.play(loc, Sound.ENTITY_ILLUSIONER_CAST_SPELL);
+        Pnx.play(loc, Sound.BREWING_STAND_BREW);
+        Pnx.play(loc, Sound.MOB_EVOCATION_ILLAGER_CAST_SPELL);
 
         return alchemist;
     }
@@ -882,7 +887,7 @@ public class InfernalRiftManager {
         Entity spawned = Pnx.spawn(loc, "minecraft:piglin_brute");
         PiglinBrute boss = (PiglinBrute) spawned;
 
-        boss.getPersistentDataContainer().set(bossKey, PersistentDataType.BYTE, (byte) 1);
+        PersistentDataContainer.ofEntity(boss).set(bossKey, PersistentDataType.BYTE, (byte) 1);
         boss.setImmuneToZombification(true);
         boss.setAdult();
         boss.setRemoveWhenFarAway(false);
@@ -909,8 +914,8 @@ public class InfernalRiftManager {
 
         updateBossNameAndHealthBar(boss);
 
-        Pnx.play(loc, Sound.ENTITY_WITHER_SPAWN);
-        Pnx.play(loc, Sound.ENTITY_PIGLIN_BRUTE_ANGRY);
+        Pnx.play(loc, Sound.MOB_WITHER_SPAWN);
+        Pnx.play(loc, Sound.MOB_PIGLIN_BRUTE_ANGRY);
 
         return boss;
     }
@@ -958,7 +963,7 @@ public class InfernalRiftManager {
         }
 
         EntityLiving villager = getExcavationVillagerEntity();
-        if (villager != null && villager.isValid() && bossHomeLocation != null) {
+        if (villager != null && (!villager.isClosed()) && bossHomeLocation != null) {
             if (!villager.getLocation().getLevel().equals(bossHomeLocation.getLevel())
                     || villager.getLocation().distanceSquared(bossHomeLocation) > 0.25) {
                 villager.teleport(bossHomeLocation);
@@ -974,7 +979,7 @@ public class InfernalRiftManager {
             if (brushCountdownSeconds <= 0) {
                 brushReadyToClaim = true;
                 if (bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
-                    bossHomeLocation.getLevel().playSound(bossHomeLocation, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.5f, 1.2f);
+                    bossHomeLocation.getLevel().playSound(bossHomeLocation, Sound.RANDOM_ORB, 1.5f, 1.2f);
                 }
             }
         }
@@ -992,7 +997,7 @@ public class InfernalRiftManager {
         }
 
         EntityLiving alchemist = getExcavationVillagerEntity();
-        if (alchemist != null && alchemist.isValid() && bossHomeLocation != null) {
+        if (alchemist != null && (!alchemist.isClosed()) && bossHomeLocation != null) {
             if (!alchemist.getLocation().getLevel().equals(bossHomeLocation.getLevel())
                     || alchemist.getLocation().distanceSquared(bossHomeLocation) > 0.25) {
                 alchemist.teleport(bossHomeLocation);
@@ -1001,7 +1006,7 @@ public class InfernalRiftManager {
 
         // 1. Периодический звук бурления центрального котла
         if (secondsElapsed % 5 == 0 && bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
-            bossHomeLocation.getLevel().playSound(bossHomeLocation, Sound.BLOCK_BUBBLE_COLUMN_UPWARDS_AMBIENT, 1.2f, 0.9f);
+            bossHomeLocation.getLevel().playSound(bossHomeLocation, Sound.BUBBLE_COLUMN_UPWARDS_AMBIENT, 1.2f, 0.9f);
         }
 
         // 2. Рост новых нестабильных Реагентов на 16 пьедесталах болота (ускоряется под конец ивента!)
@@ -1022,7 +1027,7 @@ public class InfernalRiftManager {
             if (brushCountdownSeconds <= 0) {
                 brushReadyToClaim = true;
                 if (bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
-                    bossHomeLocation.getLevel().playSound(bossHomeLocation, Sound.BLOCK_BREWING_STAND_BREW, 1.5f, 1.2f);
+                    bossHomeLocation.getLevel().playSound(bossHomeLocation, Sound.BREWING_STAND_BREW, 1.5f, 1.2f);
                 }
             }
         }
@@ -1053,18 +1058,18 @@ public class InfernalRiftManager {
         if (brushReadyToClaim || brushCountdownSeconds <= 0) {
             // Игрок может держать максимум 3 кисточки в инвентаре
             if (plugin.getBrushLootManager().countPlayerBrushes(player) >= 3) {
-                Pnx.play(player.getLocation(), Sound.ENTITY_VILLAGER_NO);
+                Pnx.play(player.getLocation(), Sound.MOB_VILLAGER_NO);
                 String msg = ColorUtil.color("&e┠ &cВ инвентаре можно держать максимум 3 кисточки!");
                 player.sendMessage(msg);
                 try {
-                    player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(msg));
+                    Pnx.actionBar(player, message);
                 } catch (Throwable ignored) {
                 }
                 return;
             }
 
             if (player.getInventory().firstEmpty() == -1) {
-                Pnx.play(player.getLocation(), Sound.ENTITY_VILLAGER_NO);
+                Pnx.play(player.getLocation(), Sound.MOB_VILLAGER_NO);
                 player.sendMessage(ColorUtil.color("&e┠ &cОсвободите место в инвентаре для получения кисточки!"));
                 return;
             }
@@ -1078,10 +1083,10 @@ public class InfernalRiftManager {
                 updateExcavationVillagerNameAndBar(v);
             }
         } else {
-            Pnx.play(player.getLocation(), Sound.ENTITY_VILLAGER_AMBIENT);
+            Pnx.play(player.getLocation(), Sound.MOB_VILLAGER_AMBIENT);
             String msg = ColorUtil.color("&eАрхеолог &8| &fСледующая кисточка через &#E0C912" + brushCountdownSeconds + " сек.");
             try {
-                player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(msg));
+                Pnx.actionBar(player, message);
             } catch (Throwable ignored) {
             }
         }
@@ -1111,13 +1116,13 @@ public class InfernalRiftManager {
         // 2. Если реагентов с собой нет, проверяем готовность бонусного реагента у самого Алхимика
         if (brushReadyToClaim || brushCountdownSeconds <= 0) {
             if (plugin.getBrushLootManager().countPlayerBrushes(player) >= 3) {
-                Pnx.play(player.getLocation(), Sound.ENTITY_VILLAGER_NO);
+                Pnx.play(player.getLocation(), Sound.MOB_VILLAGER_NO);
                 String msg = ColorUtil.color("&e┠ &cВ инвентаре можно держать максимум 3 реагента!");
                 player.sendMessage(msg);
                 return;
             }
             if (player.getInventory().firstEmpty() == -1) {
-                Pnx.play(player.getLocation(), Sound.ENTITY_VILLAGER_NO);
+                Pnx.play(player.getLocation(), Sound.MOB_VILLAGER_NO);
                 player.sendMessage(ColorUtil.color("&e┠ &cОсвободите место в инвентаре!"));
                 return;
             }
@@ -1129,8 +1134,8 @@ public class InfernalRiftManager {
             Item reagent = plugin.getBrushLootManager().createReagentItem(tier);
             player.getInventory().addItem(reagent);
 
-            Pnx.play(player.getLocation(), Sound.ENTITY_ILLUSIONER_CAST_SPELL);
-            Pnx.play(player.getLocation(), Sound.ENTITY_ITEM_PICKUP);
+            Pnx.play(player.getLocation(), Sound.MOB_EVOCATION_ILLAGER_CAST_SPELL);
+            Pnx.play(player.getLocation(), Sound.RANDOM_POP);
             if (bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
                 bossHomeLocation.getLevel().spawnParticle(
                         Particle.WITCH,
@@ -1144,7 +1149,7 @@ public class InfernalRiftManager {
             ));
             try {
                 String ab = ColorUtil.color("&dНажмите по Алхимику или Котлу ещё раз, чтобы сварить реагент!");
-                player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(ab));
+                Pnx.actionBar(player, message);
             } catch (Throwable ignored) {
             }
 
@@ -1153,12 +1158,12 @@ public class InfernalRiftManager {
                 updateAlchemistNameAndBar(v);
             }
         } else {
-            Pnx.play(player.getLocation(), Sound.BLOCK_BREWING_STAND_BREW);
+            Pnx.play(player.getLocation(), Sound.BREWING_STAND_BREW);
             String msg = ColorUtil.color(
                     "&dАлхимик &8| &fСорвите реагент на болоте или ждите &#E0C912" + brushCountdownSeconds + " сек."
             );
             try {
-                player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(msg));
+                Pnx.actionBar(player, message);
             } catch (Throwable ignored) {
             }
         }
@@ -1174,7 +1179,7 @@ public class InfernalRiftManager {
             return false;
         }
         if (!plugin.getBrushLootManager().hasAnyReagent(player)) {
-            player.removePotionEffect(PotionEffectType.GLOWING);
+            Pnx.removeEffect(player, "GLOWING".toLowerCase());
         }
 
         Item reward = plugin.getBrushLootManager().rollLootForCauldron(tier);
@@ -1188,15 +1193,15 @@ public class InfernalRiftManager {
         Location effectLoc = (bossHomeLocation != null) ? bossHomeLocation.clone().add(0, 0.8, 0) : player.getLocation();
         Level w = effectLoc.getLevel();
         if (w != null) {
-            Pnx.play(effectLoc, Sound.BLOCK_BREWING_STAND_BREW);
-            Pnx.play(effectLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP);
+            Pnx.play(effectLoc, Sound.BREWING_STAND_BREW);
+            Pnx.play(effectLoc, Sound.RANDOM_ORB);
             Pnx.particle(null);
             Pnx.particle(null);
         }
 
         try {
             String ab = ColorUtil.color("&dКотёл Алхимика &8| &aСварен предмет (" + tier.getItemTitle() + "&a)!");
-            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(ab));
+            Pnx.actionBar(player, message);
         } catch (Throwable ignored) {
         }
         return true;
@@ -1209,8 +1214,8 @@ public class InfernalRiftManager {
 
         recipient.getInventory().addItem(brush);
 
-        Pnx.play(recipient.getLocation(), Sound.ENTITY_VILLAGER_YES);
-        Pnx.play(recipient.getLocation(), Sound.ENTITY_ITEM_PICKUP);
+        Pnx.play(recipient.getLocation(), Sound.MOB_VILLAGER_YES);
+        Pnx.play(recipient.getLocation(), Sound.RANDOM_POP);
         if (bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
             bossHomeLocation.getLevel().spawnParticle(
                     Particle.HAPPY_VILLAGER,
@@ -1224,7 +1229,7 @@ public class InfernalRiftManager {
         ));
         try {
             String ab = ColorUtil.color("&eПолучена: " + tier.getItemTitle() + " &8(&fНажмите по песку на пляже!&8)");
-            recipient.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(ab));
+            Pnx.actionBar(recipient, message);
         } catch (Throwable ignored) {
         }
     }
@@ -1246,7 +1251,7 @@ public class InfernalRiftManager {
         }
 
         EntityLiving boss = getBossEntity();
-        if (boss == null || boss.isDead() || !boss.isValid()) {
+        if (boss == null || boss.isAlive() == false || (boss.isClosed())) {
             // Даже если чанк Босса временно без игроков, информационный БоссБар обязан обновляться!
             updateEventBossBar();
             return;
@@ -1261,7 +1266,7 @@ public class InfernalRiftManager {
         Player closest = nearestRiftPlayer(boss.getLocation(), cfg.getBossLeashRadius());
         if (boss instanceof Mob mob && closest != null) {
             Entity current = mob.getTarget();
-            if (!(current instanceof Player) || current.isDead() || !current.isValid()) {
+            if (!(current instanceof Player) || current.isAlive() == false || (current.isClosed())) {
                 mob.setTarget(closest);
             }
         }
@@ -1284,7 +1289,7 @@ public class InfernalRiftManager {
             double maxDist = cfg.getBossLeashRadius();
             if (boss.getLocation().distanceSquared(bossHomeLocation) > maxDist * maxDist) {
                 boss.teleport(bossHomeLocation);
-                boss.getLevel().playSound(bossHomeLocation, Sound.ENTITY_ENDERMAN_TELEPORT, 2.0f, 0.6f);
+                boss.getLevel().playSound(bossHomeLocation, Sound.MOB_ENDERMEN_PORTAL, 2.0f, 0.6f);
             }
         }
 
@@ -1348,8 +1353,8 @@ public class InfernalRiftManager {
 
         if (this.bossCurrentHealth <= 0.0) {
             this.defeated = true;
-            if (boss != null && boss.isValid()) {
-                boss.remove();
+            if (boss != null && (!boss.isClosed())) {
+                Pnx.remove(boss);
             }
             handleBossDefeated();
             return true;
@@ -1373,9 +1378,9 @@ public class InfernalRiftManager {
             Location loc = boss.getLocation();
             Level w = loc.getLevel();
             if (w != null) {
-                Pnx.play(loc, Sound.ENTITY_WITHER_BREAK_BLOCK);
+                Pnx.play(loc, Sound.MOB_WITHER_BREAK_BLOCK);
             }
-            boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 120, 0, false, false));
+            Pnx.addEffect(boss, "SPEED".toLowerCase(), 20 * 120, 0);
             plugin.getAbilityController().summonMinions(boss, true);
             Pnx.broadcast(ColorUtil.color("&e┼ &cВладыка Разлома впал в ярость! &8(&fфаза 2&8)"));
         } else if (bossPhase == 2 && ratio <= 0.20 && ratio > 0.0) {
@@ -1384,10 +1389,10 @@ public class InfernalRiftManager {
             Level w = loc.getLevel();
             if (w != null) {
                 w.strikeLightningEffect(loc);
-                Pnx.play(loc, Sound.ENTITY_ENDER_DRAGON_GROWL);
-                Pnx.play(loc, Sound.ENTITY_WITHER_SPAWN);
+                Pnx.play(loc, Sound.MOB_ENDERDRAGON_GROWL);
+                Pnx.play(loc, Sound.MOB_WITHER_SPAWN);
             }
-            boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 20 * 120, 1, false, false));
+            Pnx.addEffect(boss, "SPEED".toLowerCase(), 20 * 120, 1);
             plugin.getAbilityController().castGatherAllAbility(boss);
             plugin.getAbilityController().summonMinions(boss, true);
             Pnx.broadcast(ColorUtil.color("&e┼ &4&lРазлом раскрывается! &cВладыка жжёт всех рядом &8(&fфаза 3&8)"));
@@ -1411,8 +1416,8 @@ public class InfernalRiftManager {
 
         if (riftCenterLocation != null && riftCenterLocation.getLevel() != null) {
             Level w = riftCenterLocation.getLevel();
-            Pnx.play(riftCenterLocation, Sound.UI_TOAST_CHALLENGE_COMPLETE);
-            Pnx.play(riftCenterLocation, Sound.ENTITY_GENERIC_EXPLODE);
+            Pnx.play(riftCenterLocation, Sound.RANDOM_TOAST);
+            Pnx.play(riftCenterLocation, Sound.RANDOM_EXPLODE);
         }
 
         distributeTopRewards();
@@ -1468,7 +1473,7 @@ public class InfernalRiftManager {
                                     : "&7Нанесено урона: &c" + dealtDmg + " ❤"),
                             10, 80, 20
                     );
-                    Pnx.play(onlineWinner.getLocation(), Sound.ENTITY_PLAYER_LEVELUP);
+                    Pnx.play(onlineWinner.getLocation(), Sound.RANDOM_LEVELUP);
                 }
 
                 // Сами осколки: через PlayerPoints API, а если его нет — через команду из конфига.
@@ -1547,7 +1552,7 @@ public class InfernalRiftManager {
                     }
                     for (Entity ent : ch.getEntities()) {
                         if (isBoss(ent) || isExcavationVillager(ent) || plugin.getAbilityController().isMinion(ent)) {
-                            ent.remove();
+                            Pnx.remove(ent);
                         }
                     }
                 }
@@ -1559,20 +1564,20 @@ public class InfernalRiftManager {
                     continue;
                 }
                 if (isBoss(ent) || isExcavationVillager(ent) || plugin.getAbilityController().isMinion(ent)) {
-                    ent.remove();
+                    Pnx.remove(ent);
                 }
             }
         }
 
         EntityLiving boss = getBossEntity();
         if (boss != null) {
-            boss.remove();
+            Pnx.remove(boss);
         }
         bossUuid = null;
 
         EntityLiving villager = getExcavationVillagerEntity();
         if (villager != null) {
-            villager.remove();
+            Pnx.remove(villager);
         }
         villagerUuid = null;
     }
@@ -1612,21 +1617,21 @@ public class InfernalRiftManager {
             if (ent == null) {
                 continue;
             }
-            String type = ent.getType();
+            String type = ent.getId();
             if (type != "minecraft:villager" && type != "minecraft:piglin_brute" && type != minionType) {
                 continue;
             }
-            if (ent.getPersistentDataContainer().has(bossKey, PersistentDataType.BYTE)) {
+            if (PersistentDataContainer.ofEntity(ent).has(bossKey, PersistentDataType.BYTE)) {
                 if (!active || defeated || activeEventType != EventType.INFERNAL_RIFT
                         || bossUuid == null || !bossUuid.equals(ent.getUniqueId())) {
-                    ent.remove();
+                    Pnx.remove(ent);
                 }
-            } else if (ent.getPersistentDataContainer().has(villagerKey, PersistentDataType.BYTE)) {
+            } else if (PersistentDataContainer.ofEntity(ent).has(villagerKey, PersistentDataType.BYTE)) {
                 if (!active || villagerUuid == null || !villagerUuid.equals(ent.getUniqueId())) {
-                    ent.remove();
+                    Pnx.remove(ent);
                 }
             } else if (plugin.getAbilityController().isMinion(ent) && (!active || defeated)) {
-                ent.remove();
+                Pnx.remove(ent);
             }
         }
     }
@@ -1815,7 +1820,7 @@ public class InfernalRiftManager {
             }
 
             try {
-                player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(locatorLine));
+                Pnx.actionBar(player, message);
             } catch (Throwable ignored) {
             }
 
@@ -1892,7 +1897,7 @@ public class InfernalRiftManager {
             bar.removeAll();
         }
         try {
-            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(""));
+            Pnx.actionBar(player, message);
         } catch (Throwable ignored) {
         }
     }
@@ -1933,7 +1938,7 @@ public class InfernalRiftManager {
 
     private void spawnGpsDirectionParticles(Player player, Location target) {
         Location eye = player.getLocation().add(0, 1.1, 0);
-        Vector dir = target.toVector().subtract(eye.toVector()).setY(0);
+        Vector3 dir = target.subtract(eye).setY(0);
         if (dir.lengthSquared() < 0.1) {
             return;
         }
@@ -1969,7 +1974,7 @@ public class InfernalRiftManager {
             updateGpsTrackerForPlayers();
         }
 
-        Pnx.play(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING);
+        Pnx.play(player.getLocation(), Sound.NOTE_PLING);
         player.sendMessage(ColorUtil.color("&e┠ &fЛокатор &#34D711включён&f."));
     }
 
@@ -2030,7 +2035,7 @@ public class InfernalRiftManager {
             }
 
             Block highest = world.getHighestBlockAt(x, z);
-            String mat = highest.getType();
+            String mat = highest.getId();
             if (mat.isAir() || mat == "minecraft:water" || mat == "minecraft:lava" || mat == "minecraft:magma_block") {
                 continue;
             }
@@ -2053,7 +2058,7 @@ public class InfernalRiftManager {
         if (bossUuid != null && bossUuid.equals(entity.getUniqueId())) {
             return true;
         }
-        return entity.getPersistentDataContainer().has(bossKey, PersistentDataType.BYTE);
+        return PersistentDataContainer.ofEntity(entity).has(bossKey, PersistentDataType.BYTE);
     }
 
     public boolean isExcavationVillager(Entity entity) {
@@ -2063,7 +2068,7 @@ public class InfernalRiftManager {
         if (villagerUuid != null && villagerUuid.equals(entity.getUniqueId())) {
             return true;
         }
-        return entity.getPersistentDataContainer().has(villagerKey, PersistentDataType.BYTE);
+        return PersistentDataContainer.ofEntity(entity).has(villagerKey, PersistentDataType.BYTE);
     }
 
     public EntityLiving getBossEntity() {

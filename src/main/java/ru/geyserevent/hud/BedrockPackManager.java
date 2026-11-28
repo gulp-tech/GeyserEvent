@@ -1,5 +1,7 @@
 package ru.geyserevent.hud;
 
+import ru.geyserevent.shim.*;
+
 import ru.geyserevent.GeyserEventPlugin;
 
 import java.io.File;

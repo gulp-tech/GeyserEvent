@@ -1,5 +1,7 @@
 package ru.geyserevent.hud;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.plugin.PluginBase;
 
 import java.io.File;

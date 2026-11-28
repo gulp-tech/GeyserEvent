@@ -1,5 +1,10 @@
 package ru.geyserevent.ronaldo;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.entity.EntityLiving;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -190,13 +195,13 @@ public final class RonaldoEventManager {
     public Location getBossLocation() {
         if (bossUuid != null) {
             Entity entity = Bukkit.getEntity(bossUuid);
-            if (entity != null && entity.isValid() && !entity.isDead()) {
+            if (entity != null && (!entity.isClosed()) && !entity.isAlive() == false) {
                 return entity.getLocation();
             }
         }
         for (UUID id : cloneIds) {
             Entity entity = Bukkit.getEntity(id);
-            if (entity != null && entity.isValid() && !entity.isDead()) {
+            if (entity != null && (!entity.isClosed()) && !entity.isAlive() == false) {
                 return entity.getLocation();
             }
         }
@@ -219,7 +224,7 @@ public final class RonaldoEventManager {
         if (cloneIds.contains(entity.getUniqueId())) {
             return true;
         }
-        return entity.getPersistentDataContainer().has(cloneKey, PersistentDataType.BYTE);
+        return PersistentDataContainer.ofEntity(entity).has(cloneKey, PersistentDataType.BYTE);
     }
 
     public boolean isBoss(Entity entity) {
@@ -229,7 +234,7 @@ public final class RonaldoEventManager {
         if (bossUuid != null && bossUuid.equals(entity.getUniqueId())) {
             return true;
         }
-        Byte tag = entity.getPersistentDataContainer().get(cloneKey, PersistentDataType.BYTE);
+        Byte tag = PersistentDataContainer.ofEntity(entity).get(cloneKey, PersistentDataType.BYTE);
         return tag != null && tag == (byte) 2;
     }
 
@@ -300,7 +305,7 @@ public final class RonaldoEventManager {
         }
         if (bossUuid != null) {
             Entity existing = Bukkit.getEntity(bossUuid);
-            if (existing != null && existing.isValid() && !existing.isDead()) {
+            if (existing != null && (!existing.isClosed()) && !existing.isAlive() == false) {
                 return;
             }
         }
@@ -331,17 +336,17 @@ public final class RonaldoEventManager {
             spawned.setAware(true);
             spawned.setCollidable(true);
             spawned.setInvulnerable(false);
-            spawned.getPersistentDataContainer().set(cloneKey, PersistentDataType.BYTE, (byte) 2);
+            PersistentDataContainer.ofEntity(spawned).set(cloneKey, PersistentDataType.BYTE, (byte) 2);
             try {
                 spawned.setSpell(Spellcaster.Spell.NONE);
             } catch (Throwable ignored) {
             }
         });
-        if (mob == null || !mob.isValid()) {
+        if (mob == null || (mob.isClosed())) {
             return null;
         }
         mob.setSilent(true);
-        mob.addPotionEffect(new PotionEffect(PotionEffectType.FIRE_RESISTANCE, 2000000, 0, false, false));
+        Pnx.addEffect(mob, "FIRE_RESISTANCE".toLowerCase(), 2000000, 0);
         double health = Math.max(1.0, plugin.getConfig().getDouble("ronaldo.boss-health", 900.0));
         double damage = Math.max(1.0, plugin.getConfig().getDouble("ronaldo.boss-damage", 40.0));
         double scale = Math.min(1.5, plugin.getConfig().getDouble("ronaldo.boss-scale", 1.35));
@@ -361,7 +366,7 @@ public final class RonaldoEventManager {
             return null;
         }
         Entity entity = Bukkit.getEntity(bossUuid);
-        if (entity instanceof EntityLiving living && living.isValid() && !living.isDead()) {
+        if (entity instanceof EntityLiving living && (!living.isClosed()) && !living.isAlive() == false) {
             return living;
         }
         return null;
@@ -419,7 +424,7 @@ public final class RonaldoEventManager {
         if (jumping && boss.isOnGround()) {
             jumping = false;
             Location loc = boss.getLocation();
-            loc.getLevel().playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.4f, 0.85f);
+            loc.getLevel().playSound(loc, Sound.RANDOM_EXPLODE, 1.4f, 0.85f);
             loc.getLevel().spawnParticle(Particle.EXPLOSION, loc.clone().add(0, 0.2, 0), 3, 0.4, 0.1, 0.4, 0.01);
             loc.getLevel().spawnParticle(Particle.CLOUD, loc.clone().add(0, 0.4, 0), 18, 0.7, 0.2, 0.7, 0.04);
             loc.getLevel().createExplosion(loc, 1.55f, false, false, boss);
@@ -434,18 +439,18 @@ public final class RonaldoEventManager {
         if (jumpTicks >= every && boss.isOnGround()) {
             jumpTicks = 0;
             jumping = true;
-            Vector dir = new Vector3(0, 1.05, 0);
+            Vector3 dir = new Vector3(0, 1.05, 0);
             if (boss instanceof Mob mob && mob.getTarget() != null) {
-                Vector to = mob.getTarget().getLocation().toVector().subtract(boss.getLocation().toVector());
+                Vector3 to = mob.getTarget().getLocation().toVector().subtract(boss.getLocation().toVector());
                 to.setY(0);
                 if (to.lengthSquared() > 0.01) {
                     to.normalize().multiply(0.55);
                     dir.add(to);
                 }
             }
-            boss.setVelocity(dir);
+            Pnx.velocity(boss, dir);
             Location loc = boss.getLocation();
-            loc.getLevel().playSound(loc, Sound.ENTITY_PLAYER_ATTACK_STRONG, 1.2f, 0.7f);
+            loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 1.2f, 0.7f);
             loc.getLevel().spawnParticle(Particle.CLOUD, loc, 10, 0.3, 0.1, 0.3, 0.02);
         }
     }
@@ -464,14 +469,14 @@ public final class RonaldoEventManager {
         if (target == null) {
             return;
         }
-        Vector dir = target.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector());
+        Vector3 dir = target.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector());
         if (dir.lengthSquared() < 0.04) {
             return;
         }
         dir.normalize();
         int shots = enraged(boss) ? 3 : 1;
         for (int i = 0; i < shots; i++) {
-            Vector shot = dir.clone();
+            Vector3 shot = dir.clone();
             if (shots > 1) {
                 double yaw = Math.toRadians((i - 1) * 14.0);
                 double x = shot.getX() * Math.cos(yaw) - shot.getZ() * Math.sin(yaw);
@@ -479,11 +484,11 @@ public final class RonaldoEventManager {
                 shot.setX(x).setZ(z);
             }
             SmallFireball ball = boss.launchProjectile(SmallFireball.class, shot.multiply(1.12));
-            ball.getPersistentDataContainer().set(cloneKey, PersistentDataType.BYTE, (byte) 3);
+            PersistentDataContainer.ofEntity(ball).set(cloneKey, PersistentDataType.BYTE, (byte) 3);
             ball.setIsIncendiary(false);
             homeBall(ball, target);
         }
-        boss.getLevel().playSound(boss.getLocation(), Sound.ENTITY_BLAZE_SHOOT, 1.1f, 0.9f);
+        boss.getLevel().playSound(boss.getLocation(), Sound.MOB_BLAZE_SHOOT, 1.1f, 0.9f);
     }
 
     private void tickDash(EntityLiving boss) {
@@ -497,15 +502,15 @@ public final class RonaldoEventManager {
             return;
         }
         dashTicks = 0;
-        Vector to = target.getLocation().toVector().subtract(boss.getLocation().toVector());
+        Vector3 to = target.getLocation().toVector().subtract(boss.getLocation().toVector());
         to.setY(0);
         if (to.lengthSquared() < 4.0) {
             return;
         }
         to.normalize().multiply(1.35).setY(0.28);
-        boss.setVelocity(to);
+        Pnx.velocity(boss, to);
         Location loc = boss.getLocation();
-        loc.getLevel().playSound(loc, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 1.2f, 0.8f);
+        loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 1.2f, 0.8f);
         loc.getLevel().spawnParticle(Particle.CLOUD, loc, 8, 0.3, 0.1, 0.3, 0.02);
     }
 
@@ -517,12 +522,12 @@ public final class RonaldoEventManager {
         }
         celebrateTicks = 0;
         Location goal = nearestGoal(boss.getLocation());
-        Vector to = goal.toVector().subtract(boss.getLocation().toVector());
+        Vector3 to = goal.subtract(boss.getLocation().toVector());
         to.setY(0.4);
         if (to.lengthSquared() > 1.0) {
             to.normalize().multiply(1.55);
         }
-        boss.setVelocity(to);
+        Pnx.velocity(boss, to);
         Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
             EntityLiving live = livingBoss();
             if (live == null) {
@@ -548,16 +553,16 @@ public final class RonaldoEventManager {
             return;
         }
         stepTicks = 0;
-        Vector to = target.getLocation().toVector().subtract(boss.getLocation().toVector());
+        Vector3 to = target.getLocation().toVector().subtract(boss.getLocation().toVector());
         to.setY(0);
         if (to.lengthSquared() < 2.0) {
             return;
         }
         to.normalize();
-        Vector side = new Vector3(-to.getZ(), 0.22, to.getX()).multiply(random.nextBoolean() ? 1.05 : -1.05);
-        boss.setVelocity(side);
+        Vector3 side = new Vector3(-to.getZ(), 0.22, to.getX()).multiply(random.nextBoolean() ? 1.05 : -1.05);
+        Pnx.velocity(boss, side);
         Location loc = boss.getLocation();
-        loc.getLevel().playSound(loc, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.9f, 1.4f);
+        loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 0.9f, 1.4f);
         loc.getLevel().spawnParticle(Particle.CLOUD, loc, 6, 0.25, 0.05, 0.25, 0.01);
     }
 
@@ -570,19 +575,19 @@ public final class RonaldoEventManager {
             if (target == null) {
                 return;
             }
-            Vector dir = target.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector());
+            Vector3 dir = target.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector());
             if (dir.lengthSquared() < 0.04) {
                 return;
             }
             Snowball ball = boss.launchProjectile(Snowball.class, dir.normalize().multiply(1.65));
-            ball.getPersistentDataContainer().set(cloneKey, PersistentDataType.BYTE, (byte) 4);
+            PersistentDataContainer.ofEntity(ball).set(cloneKey, PersistentDataType.BYTE, (byte) 4);
             try {
                 ball.setItem(Pnx.item("minecraft:slime_ball"));
             } catch (Throwable ignored) {
             }
             homeBall(ball, target);
-            loc.getLevel().playSound(loc, Sound.ENTITY_GENERIC_EXPLODE, 1.0f, 1.4f);
-            loc.getLevel().playSound(loc, Sound.ENTITY_BLAZE_SHOOT, 1.3f, 0.7f);
+            loc.getLevel().playSound(loc, Sound.RANDOM_EXPLODE, 1.0f, 1.4f);
+            loc.getLevel().playSound(loc, Sound.MOB_BLAZE_SHOOT, 1.3f, 0.7f);
             loc.getLevel().strikeLightningEffect(loc.clone().add(dir.clone().multiply(2)));
             return;
         }
@@ -594,7 +599,7 @@ public final class RonaldoEventManager {
         chargingFreeKick = true;
         loc.getLevel().spawnParticle(Particle.CRIT, loc.clone().add(0, 1.2, 0), 18, 0.4, 0.5, 0.4, 0.05);
         loc.getLevel().spawnParticle(Particle.END_ROD, loc.clone().add(0, 1.4, 0), 10, 0.3, 0.4, 0.3, 0.02);
-        loc.getLevel().playSound(loc, Sound.BLOCK_NOTE_BLOCK_BELL, 1.2f, 0.8f);
+        loc.getLevel().playSound(loc, Sound.NOTE_BELL, 1.2f, 0.8f);
     }
 
     private void tickNetTrap(EntityLiving boss) {
@@ -610,23 +615,23 @@ public final class RonaldoEventManager {
         };
         for (Location goal : goals) {
             for (Player player : center.getLevel().getPlayers()) {
-                if (!plugin.getBedrockService().canParticipate(player) || player.isDead()) {
+                if (!plugin.getBedrockService().canParticipate(player) || player.isAlive() == false) {
                     continue;
                 }
                 if (player.getLocation().distanceSquared(goal) > 16.0) {
                     continue;
                 }
-                Vector out = center.toVector().subtract(player.getLocation().toVector());
+                Vector3 out = center.subtract(player.getLocation().toVector());
                 out.setY(0);
                 if (out.lengthSquared() < 0.01) {
                     out = new Vector3(0, 0, 1);
                 }
-                player.setVelocity(out.normalize().multiply(1.15).setY(0.95));
+                Pnx.velocity(player, out.normalize().multiply(1.15).setY(0.95));
                 hit = true;
             }
         }
         if (hit) {
-            boss.getLevel().playSound(boss.getLocation(), Sound.ENTITY_PLAYER_ATTACK_STRONG, 0.8f, 1.2f);
+            boss.getLevel().playSound(boss.getLocation(), Sound.GAME_PLAYER_ATTACK_STRONG, 0.8f, 1.2f);
         }
     }
 
@@ -635,10 +640,10 @@ public final class RonaldoEventManager {
             return;
         }
         Item ball = Pnx.item("minecraft:slime_ball", 1);
-        var meta = ball.getItemMeta();
+        var meta = ItemMeta.of(ball);
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color("&e&lМяч CR7"));
-            ball.setItemMeta(meta);
+            meta.apply();
         }
         Item dropped = loc.getLevel().dropItemNaturally(loc, ball);
         dropped.setPickupDelay(10);
@@ -650,8 +655,8 @@ public final class RonaldoEventManager {
         if (!enraged(boss)) {
             return;
         }
-        boss.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 40, 1, false, false));
-        boss.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 40, 0, false, false));
+        Pnx.addEffect(boss, "SPEED".toLowerCase(), 40, 1);
+        Pnx.addEffect(boss, "GLOWING".toLowerCase(), 40, 0);
     }
 
     public void handleMeleeHit(Player player) {
@@ -664,7 +669,7 @@ public final class RonaldoEventManager {
         }
         lastKickMs = now;
         EntityLiving boss = livingBoss();
-        Vector kick = player.getLocation().toVector().subtract(boss.getLocation().toVector());
+        Vector3 kick = player.getLocation().toVector().subtract(boss.getLocation().toVector());
         if (kick.lengthSquared() < 0.01) {
             kick = player.getLocation().getDirection();
         }
@@ -673,9 +678,9 @@ public final class RonaldoEventManager {
             kick.normalize();
         }
         kick.multiply(1.35).setY(0.85);
-        player.setVelocity(kick);
+        Pnx.velocity(player, kick);
         Location loc = player.getLocation();
-        loc.getLevel().playSound(loc, Sound.ENTITY_PLAYER_ATTACK_STRONG, 1.4f, 0.65f);
+        loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 1.4f, 0.65f);
         loc.getLevel().spawnParticle(Particle.CLOUD, loc, 10, 0.2, 0.2, 0.2, 0.03);
     }
 
@@ -684,7 +689,7 @@ public final class RonaldoEventManager {
     }
 
     private Player currentTarget(EntityLiving boss) {
-        if (boss instanceof Mob mob && mob.getTarget() instanceof Player player && !player.isDead()) {
+        if (boss instanceof Mob mob && mob.getTarget() instanceof Player player && !player.isAlive() == false) {
             return player;
         }
         return null;
@@ -702,13 +707,13 @@ public final class RonaldoEventManager {
         }
         double r2 = radius * radius;
         for (Player player : loc.getLevel().getPlayers()) {
-            if (!plugin.getBedrockService().canParticipate(player) || player.isDead()) {
+            if (!plugin.getBedrockService().canParticipate(player) || player.isAlive() == false) {
                 continue;
             }
             if (player.getLocation().distanceSquared(loc) > r2) {
                 continue;
             }
-            Vector kick = player.getLocation().toVector().subtract(loc.toVector());
+            Vector3 kick = player.getLocation().toVector().subtract(loc);
             kick.setY(0);
             if (kick.lengthSquared() < 0.01) {
                 kick = new Vector3(random.nextGaussian(), 0, random.nextGaussian());
@@ -716,7 +721,7 @@ public final class RonaldoEventManager {
             if (kick.lengthSquared() > 0.01) {
                 kick.normalize();
             }
-            player.setVelocity(kick.multiply(power).setY(up));
+            Pnx.velocity(player, kick.multiply(power).setY(up));
         }
     }
 
@@ -745,15 +750,15 @@ public final class RonaldoEventManager {
 
             @Override
             public void run() {
-                if (!active || !ball.isValid() || ball.isDead() || target.isDead() || n++ > 35) {
+                if (!active || (ball.isClosed()) || ball.isAlive() == false || target.isAlive() == false || n++ > 35) {
                     cancel();
                     return;
                 }
-                Vector to = target.getEyeLocation().toVector().subtract(ball.getLocation().toVector());
+                Vector3 to = target.getEyeLocation().toVector().subtract(ball.getLocation().toVector());
                 if (to.lengthSquared() < 0.04) {
                     return;
                 }
-                ball.setVelocity(to.normalize().multiply(0.92));
+                Pnx.velocity(ball, to.normalize().multiply(0.92));
             }
         }.runTaskTimer(plugin, 2L, 2L);
     }
@@ -778,8 +783,8 @@ public final class RonaldoEventManager {
         Iterator<UUID> it = cloneIds.iterator();
         while (it.hasNext()) {
             Entity entity = Bukkit.getEntity(it.next());
-            if (entity == null || !entity.isValid() || entity.isDead()) {
-                it.remove();
+            if (entity == null || (entity.isClosed()) || entity.isAlive() == false) {
+                Pnx.remove(it);
             }
         }
     }
@@ -792,7 +797,7 @@ public final class RonaldoEventManager {
         double maxDist = (ARENA_RADIUS - 4.0) * (ARENA_RADIUS - 4.0);
         for (UUID id : new ArrayList<>(cloneIds)) {
             Entity entity = Bukkit.getEntity(id);
-            if (!(entity instanceof EntityLiving living) || living.isDead()) {
+            if (!(entity instanceof EntityLiving living) || living.isAlive() == false) {
                 continue;
             }
             Location loc = living.getLocation();
@@ -809,7 +814,7 @@ public final class RonaldoEventManager {
                     living.teleport(back);
                 }
             }
-            if (living instanceof Mob mob && (mob.getTarget() == null || mob.getTarget().isDead())) {
+            if (living instanceof Mob mob && (mob.getTarget() == null || mob.getTarget().isAlive() == false)) {
                 acquireTarget(living);
             }
         }
@@ -822,7 +827,7 @@ public final class RonaldoEventManager {
         Player best = null;
         double bestDist = 48 * 48;
         for (Player player : clone.getLevel().getPlayers()) {
-            if (!plugin.getBedrockService().canParticipate(player) || player.isDead()) {
+            if (!plugin.getBedrockService().canParticipate(player) || player.isAlive() == false) {
                 continue;
             }
             double dist = player.getLocation().distanceSquared(clone.getLocation());
@@ -875,7 +880,7 @@ public final class RonaldoEventManager {
     private void launchDrop(Location loc, Item stack) {
         Item dropped = loc.getLevel().dropItem(loc, stack);
         dropped.setPickupDelay(12);
-        dropped.setVelocity(new Vector3(
+        Pnx.velocity(dropped, new Vector3(
                 (random.nextDouble() - 0.5) * 0.55,
                 0.45 + random.nextDouble() * 0.35,
                 (random.nextDouble() - 0.5) * 0.55
@@ -959,7 +964,7 @@ public final class RonaldoEventManager {
         Location base = hologramLocation();
         for (int i = 0; i < lines.length; i++) {
             Entity entity = Bukkit.getEntity(hologramIds.get(i));
-            if (!(entity instanceof ArmorStand stand) || !stand.isValid()) {
+            if (!(entity instanceof ArmorStand stand) || (stand.isClosed())) {
                 spawnHologram();
                 return;
             }
@@ -996,7 +1001,7 @@ public final class RonaldoEventManager {
         for (UUID id : hologramIds) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
         hologramIds.clear();
@@ -1006,7 +1011,7 @@ public final class RonaldoEventManager {
         for (UUID id : cloneIds) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
         cloneIds.clear();
@@ -1044,7 +1049,7 @@ public final class RonaldoEventManager {
         int n = 0;
         for (UUID id : cloneIds) {
             Entity entity = Bukkit.getEntity(id);
-            if (entity != null && entity.isValid() && !entity.isDead()) {
+            if (entity != null && (!entity.isClosed()) && !entity.isAlive() == false) {
                 n++;
             }
         }
@@ -1075,11 +1080,11 @@ public final class RonaldoEventManager {
                 continue;
             }
             Block ground = world.getBlock(x, y, z);
-            if (!ground.getType().isSolid()) {
+            if (!Pnx.isSolid(ground)) {
                 y = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
                 ground = world.getBlock(x, y, z);
             }
-            if (!ground.getType().isSolid()) {
+            if (!Pnx.isSolid(ground)) {
                 continue;
             }
             return Pnx.loc(world, x + 0.5, y + 1.0, z + 0.5);
@@ -1130,7 +1135,7 @@ public final class RonaldoEventManager {
         if (entity == null) {
             return false;
         }
-        Byte tag = entity.getPersistentDataContainer().get(cloneKey, PersistentDataType.BYTE);
+        Byte tag = PersistentDataContainer.ofEntity(entity).get(cloneKey, PersistentDataType.BYTE);
         return tag != null && (tag == (byte) 3 || tag == (byte) 4);
     }
 
@@ -1138,11 +1143,11 @@ public final class RonaldoEventManager {
         if (projectile == null || hit == null || hit.getLevel() == null) {
             return;
         }
-        Byte tag = projectile.getPersistentDataContainer().get(cloneKey, PersistentDataType.BYTE);
-        projectile.remove();
+        Byte tag = PersistentDataContainer.ofEntity(projectile).get(cloneKey, PersistentDataType.BYTE);
+        Pnx.remove(projectile);
         boolean ball = tag != null && tag == (byte) 4;
         hit.getLevel().createExplosion(hit, ball ? 1.45f : 1.15f, false, false, projectile);
-        hit.getLevel().playSound(hit, Sound.ENTITY_GENERIC_EXPLODE, 1.1f, ball ? 0.9f : 1.15f);
+        hit.getLevel().playSound(hit, Sound.RANDOM_EXPLODE, 1.1f, ball ? 0.9f : 1.15f);
         hit.getLevel().spawnParticle(Particle.EXPLOSION, hit, ball ? 4 : 2, 0.25, 0.25, 0.25, 0.01);
         if (ball) {
             launchNearby(hit, 4.5, 1.2, 0.55);

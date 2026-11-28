@@ -1,5 +1,11 @@
 package ru.geyserevent.mine;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.ConfigSection;
+import org.powernukkitx.scheduler.TaskHandler;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -249,9 +255,9 @@ public class AncientMineManager {
                         continue;
                     }
                     if (entity instanceof Villager || entity instanceof ArmorStand) {
-                        entity.remove();
+                        Pnx.remove(entity);
                     } else if (isInsideMineProtection(entity.getLocation())) {
-                        entity.remove();
+                        Pnx.remove(entity);
                     }
                 }
             }
@@ -263,9 +269,9 @@ public class AncientMineManager {
                 continue;
             }
             if (entity instanceof Villager || entity instanceof ArmorStand) {
-                entity.remove();
+                Pnx.remove(entity);
             } else if (isInsideMineProtection(entity.getLocation())) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
         blacksmithUuid = null;
@@ -298,23 +304,23 @@ public class AncientMineManager {
             if (entity instanceof ArmorStand stand) {
                 if (plugin.getMinerBackpackManager() == null
                         || !plugin.getMinerBackpackManager().isActiveMountedBackpackStand(stand)) {
-                    stand.remove();
+                    Pnx.remove(stand);
                 }
                 continue;
             }
             if (entity instanceof Villager v) {
-                if (blacksmithUuid != null && v.getUniqueId().equals(blacksmithUuid) && v.isValid() && !v.isDead()) {
+                if (blacksmithUuid != null && v.getUniqueId().equals(blacksmithUuid) && (!v.isClosed()) && !v.isAlive() == false) {
                     continue;
                 }
-                if (blacksmithUuid == null && v.isValid() && !v.isDead() && v.getLocation().distanceSquared(npcLoc) <= 16.0) {
+                if (blacksmithUuid == null && (!v.isClosed()) && !v.isAlive() == false && v.getLocation().distanceSquared(npcLoc) <= 16.0) {
                     blacksmithUuid = v.getUniqueId();
                     continue;
                 }
-                v.remove();
+                Pnx.remove(v);
                 continue;
             }
             if (isInsideMineProtection(entity.getLocation())) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
     }
@@ -492,18 +498,18 @@ public class AncientMineManager {
         for (BlockKey oreKey : mineableOreSpots) {
             String veinMat = defaultOreMaterials.getOrDefault(oreKey, "minecraft:deepslate_gold_ore");
             Block b = w.getBlock(oreKey.x(), oreKey.y(), oreKey.z());
-            if (b.getType() != veinMat) {
-                b.setType(veinMat, false);
+            if (b.getId() != veinMat) {
+                Pnx.setType(b, veinMat);
             }
         }
 
         // 2. Сбрасываем старые жеоды в красивый аметистовый блок (без белых пятен кальцита!)
         for (BlockKey oldKey : activeGeodeBlocks) {
             Block b = w.getBlock(oldKey.x(), oldKey.y(), oldKey.z());
-            b.setType("minecraft:amethyst_block", false);
+            Pnx.setType(b, "minecraft:amethyst_block");
             Block above = b.getRelative(BlockFace.UP);
-            if (above.getType() == "minecraft:amethyst_cluster" || above.getType() == "minecraft:large_amethyst_bud") {
-                above.setType("minecraft:air", false);
+            if (above.getId() == "minecraft:amethyst_cluster" || above.getId() == "minecraft:large_amethyst_bud") {
+                Pnx.setType(above, "minecraft:air");
             }
         }
         activeGeodeBlocks.clear();
@@ -516,19 +522,19 @@ public class AncientMineManager {
             for (int i = 0; i < count; i++) {
                 Offset off = shuffled.get(i);
                 Block b = w.getBlock(ox + off.dx(), oy + off.dy(), oz + off.dz());
-                b.setType("minecraft:budding_amethyst", false);
+                Pnx.setType(b, "minecraft:budding_amethyst");
 
                 Block above = b.getRelative(BlockFace.UP);
-                if (above.getType() == "minecraft:air" || above.getType() == "minecraft:amethyst_cluster") {
-                    above.setType("minecraft:amethyst_cluster", false);
+                if (above.getId() == "minecraft:air" || above.getId() == "minecraft:amethyst_cluster") {
+                    Pnx.setType(above, "minecraft:amethyst_cluster");
                 }
                 activeGeodeBlocks.add(BlockKey.of(b));
             }
         }
 
         if (!silent) {
-            Pnx.play(centerLocation, Sound.BLOCK_AMETHYST_BLOCK_CHIME);
-            Pnx.play(centerLocation, Sound.BLOCK_ANVIL_LAND);
+            Pnx.play(centerLocation, Sound.CHIME_AMETHYST_BLOCK);
+            Pnx.play(centerLocation, Sound.RANDOM_ANVIL_LAND);
             // Используем END_ROD вместо FLASH (т.к. FLASH в Purpur 26.2 требует Color!)
             Pnx.particle(null);
         }
@@ -559,7 +565,7 @@ public class AncientMineManager {
         }
         BlockKey key = BlockKey.of(block);
 
-        if (!activeGeodeBlocks.contains(key) && block.getType() == "minecraft:amethyst_cluster") {
+        if (!activeGeodeBlocks.contains(key) && block.getId() == "minecraft:amethyst_cluster") {
             Block below = block.getRelative(BlockFace.DOWN);
             BlockKey belowKey = BlockKey.of(below);
             if (activeGeodeBlocks.contains(belowKey)) {
@@ -574,7 +580,7 @@ public class AncientMineManager {
         }
 
         if (mineableOreSpots.contains(key)) {
-            MineOreType oreType = MineOreType.fromBlockMaterial(block.getType());
+            MineOreType oreType = MineOreType.fromBlockMaterial(block.getId());
             if (oreType != null) {
                 mineOreNode(player, block, oreType);
             }
@@ -591,10 +597,10 @@ public class AncientMineManager {
         }
 
         activeGeodeBlocks.remove(key);
-        geodeBlock.setType("minecraft:amethyst_block", false);
+        Pnx.setType(geodeBlock, "minecraft:amethyst_block");
         Block above = geodeBlock.getRelative(BlockFace.UP);
-        if (above.getType() == "minecraft:amethyst_cluster" || above.getType() == "minecraft:large_amethyst_bud") {
-            above.setType("minecraft:air", false);
+        if (above.getId() == "minecraft:amethyst_cluster" || above.getId() == "minecraft:large_amethyst_bud") {
+            Pnx.setType(above, "minecraft:air");
         }
 
         BrushTier tier = rollGeodeTierForPlayer(player);
@@ -605,8 +611,8 @@ public class AncientMineManager {
         plugin.getMinerBackpackManager().incrementTotalMined(player.getUniqueId(), 1);
 
         Level w = geodeBlock.getLevel();
-        Pnx.play(dropLoc, Sound.BLOCK_AMETHYST_CLUSTER_BREAK);
-        Pnx.play(dropLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP);
+        Pnx.play(dropLoc, Sound.BREAK_AMETHYST_CLUSTER);
+        Pnx.play(dropLoc, Sound.RANDOM_ORB);
         // Оптимизация FPS (v1.9.8): эффект добычи видит ТОЛЬКО сам игрок,
         // поэтому при 20 шахтёрах в карьере частиц на клиентах в 20 раз меньше
         Pnx.particle(null);
@@ -616,12 +622,7 @@ public class AncientMineManager {
             case EPIC -> "&dАметистовая жеода";
             case LEGENDARY -> "&6Магмовая жеода Древних";
         };
-        player.spigot().sendMessage(
-                ChatMessageType.ACTION_BAR,
-                TextComponent.fromLegacyText(ColorUtil.color(
-                        "&eВыбили: " + tierLabel + " &8(&fупала на пол! Подберите в рюкзак&8)"
-                ))
-        );
+        Pnx.actionBar(player, message);
     }
 
     private void mineOreNode(Player player, Block oreBlock, MineOreType oreType) {
@@ -630,7 +631,7 @@ public class AncientMineManager {
             return;
         }
 
-        oreBlock.setType("minecraft:cobbled_deepslate", false);
+        Pnx.setType(oreBlock, "minecraft:cobbled_deepslate");
 
         Item oreDrop = plugin.getMinerBackpackManager().createMineOreItem(oreType, 1);
         Location dropLoc = oreBlock.getLocation().add(0.5, 0.55, 0.5);
@@ -638,19 +639,14 @@ public class AncientMineManager {
         plugin.getMinerBackpackManager().incrementTotalMined(player.getUniqueId(), 1);
 
         Level w = oreBlock.getLevel();
-        Pnx.play(dropLoc, Sound.BLOCK_DEEPSLATE_BREAK);
+        Pnx.play(dropLoc, Sound.DIG_DEEPSLATE);
         // Оптимизация FPS: частицы добычи только для самого игрока
         Pnx.particle(null);
 
         int carried = plugin.getMinerBackpackManager().countCarriedMineItems(player);
         int maxCap = plugin.getMinerBackpackManager().getBackpackCapacity(player.getUniqueId());
         int lvl = plugin.getMinerBackpackManager().getBackpackLevel(player.getUniqueId());
-        player.spigot().sendMessage(
-                ChatMessageType.ACTION_BAR,
-                TextComponent.fromLegacyText(ColorUtil.color(
-                        "&eВскопано: " + oreType.getDisplayName() + " &8(&fна полу&8) &8| &6Рюкзак (Ур. " + lvl + "): &a" + carried + "&7/&a" + maxCap
-                ))
-        );
+        Pnx.actionBar(player, message);
     }
 
     private BrushTier rollGeodeTierForPlayer(Player player) {
@@ -698,7 +694,7 @@ public class AncientMineManager {
         if (anvilStations.contains(BlockKey.of(block))) {
             return true;
         }
-        String m = block.getType();
+        String m = block.getId();
         if (m == "minecraft:anvil" || m == "minecraft:chipped_anvil" || m == "minecraft:damaged_anvil"
                 || m == "minecraft:blast_furnace" || m == "minecraft:smithing_table") {
             return isInsideMineProtection(block.getLocation());
@@ -777,13 +773,13 @@ public class AncientMineManager {
         //    Полный обход территории выполняется лишь раз в 16 секунд (редкая очистка).
         if (blacksmithUuid != null) {
             Entity existing = Bukkit.getEntity(blacksmithUuid);
-            if (existing instanceof Villager smith && smith.isValid() && !smith.isDead()
+            if (existing instanceof Villager smith && (!smith.isClosed()) && !smith.isAlive() == false
                     && smith.getLevel().equals(w)) {
                 if (smith.isGlowing()) {
                     smith.setGlowing(false);
                 }
                 if (smith.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                    smith.removePotionEffect(PotionEffectType.INVISIBILITY);
+                    Pnx.removeEffect(smith, "INVISIBILITY".toLowerCase());
                 }
                 if (smith.getLocation().distanceSquared(npcLoc) > 0.25) {
                     smith.teleport(npcLoc);
@@ -823,13 +819,13 @@ public class AncientMineManager {
                     if (entity instanceof ArmorStand stand) {
                         if (plugin.getMinerBackpackManager() == null
                                 || !plugin.getMinerBackpackManager().isActiveMountedBackpackStand(stand)) {
-                            stand.remove();
+                            Pnx.remove(stand);
                         }
                         continue;
                     }
                     if (entity instanceof Villager v) {
-                        if (!v.isValid() || v.isDead()) {
-                            v.remove();
+                        if ((v.isClosed()) || v.isAlive() == false) {
+                            Pnx.remove(v);
                             continue;
                         }
                         if (validBlacksmith == null
@@ -838,18 +834,18 @@ public class AncientMineManager {
                             validBlacksmith = v;
                             this.blacksmithUuid = v.getUniqueId();
                         } else {
-                            v.remove();
+                            Pnx.remove(v);
                         }
                         continue;
                     }
                     if (isInsideMineProtection(entity.getLocation())) {
-                        entity.remove();
+                        Pnx.remove(entity);
                     }
                 }
             }
         }
 
-        if (validBlacksmith != null && validBlacksmith.isValid() && !validBlacksmith.isDead()) {
+        if (validBlacksmith != null && (!validBlacksmith.isClosed()) && !validBlacksmith.isAlive() == false) {
             // Если Кузнец уже стоит на месте — НЕ отправляем лишние пакеты атрибутов/имени каждую секунду!
             if (validBlacksmith.isGlowing()) {
                 validBlacksmith.setGlowing(false);
@@ -857,7 +853,7 @@ public class AncientMineManager {
             // Невидимость не работает на НПС: Кузнец ВСЕГДА виден игрокам,
             // даже если по нему кинули сплэш/остаточное зелье невидимости.
             if (validBlacksmith.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                validBlacksmith.removePotionEffect(PotionEffectType.INVISIBILITY);
+                Pnx.removeEffect(validBlacksmith, "INVISIBILITY".toLowerCase());
             }
             if (validBlacksmith.getLocation().distanceSquared(npcLoc) > 0.25) {
                 validBlacksmith.teleport(npcLoc);
@@ -881,7 +877,7 @@ public class AncientMineManager {
         v.setSilent(true);
         v.setGlowing(false);
         // Невидимость не работает на НПС: Древний Кузнец всегда виден игрокам
-        v.removePotionEffect(PotionEffectType.INVISIBILITY);
+        Pnx.removeEffect(v, "INVISIBILITY".toLowerCase());
         v.setRemoveWhenFarAway(false);
         v.setPersistent(false);
         v.setNameTag(ColorUtil.color("&#FFB81C&lДревний Кузнец &8[&aКузница и Рюкзак&8]"));
@@ -901,7 +897,7 @@ public class AncientMineManager {
     private boolean areHologramsValid() {
         for (UUID id : hologramUuids) {
             Entity e = Bukkit.getEntity(id);
-            if (e == null || !e.isValid()) {
+            if (e == null || (e.isClosed())) {
                 return false;
             }
         }
@@ -930,7 +926,7 @@ public class AncientMineManager {
         for (UUID id : hologramUuids) {
             Entity e = Bukkit.getEntity(id);
             if (e != null) {
-                e.remove();
+                Pnx.remove(e);
             }
         }
         hologramUuids.clear();
@@ -940,7 +936,7 @@ public class AncientMineManager {
         if (blacksmithUuid != null) {
             Entity e = Bukkit.getEntity(blacksmithUuid);
             if (e != null) {
-                e.remove();
+                Pnx.remove(e);
             }
             blacksmithUuid = null;
         }
@@ -1379,7 +1375,7 @@ public class AncientMineManager {
             int y = oy + entry.dy();
             int z = oz + entry.dz();
             Block block = w.getBlock(x, y, z);
-            if (!block.getBlockData().equals(entry.blockData())) {
+            if (!BlockData.of(block).equals(entry.blockData())) {
                 block.setBlockData(entry.blockData(), false);
             }
 
@@ -1410,11 +1406,11 @@ public class AncientMineManager {
             String fill = high >= RIM_DY - 1 ? "minecraft:dirt" : "minecraft:stone";
             for (int dy = low - 1; dy >= low - 3; dy--) {
                 Block b = w.getBlock(ox + dx, oy + dy, oz + dz);
-                String type = b.getType();
+                String type = b.getId();
                 if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air"
                         || isFoliageOrTree(type) || type == "minecraft:water" || type == "minecraft:lava") {
                     String use = (low - dy) <= 3 && fill == "minecraft:dirt" ? "minecraft:dirt" : "minecraft:stone";
-                    b.setType(use, false);
+                    Pnx.setType(b, use);
                     protectedBlocks.add(BlockKey.of(b));
                 } else if (type.isSolid()) {
                     break;
@@ -1422,8 +1418,8 @@ public class AncientMineManager {
             }
             for (int dy = high + 1; dy <= RIM_DY + 6; dy++) {
                 Block above = w.getBlock(ox + dx, oy + dy, oz + dz);
-                if (isFoliageOrTree(above.getType())) {
-                    above.setType("minecraft:air", false);
+                if (isFoliageOrTree(above.getId())) {
+                    Pnx.setType(above, "minecraft:air");
                 }
             }
         }
@@ -1446,12 +1442,12 @@ public class AncientMineManager {
                 }
                 for (int y = top; y >= bottom; y--) {
                     Block b = world.getBlock(centerX + dx, y, centerZ + dz);
-                    String m = b.getType();
+                    String m = b.getId();
                     if (m == "minecraft:bedrock" || m == "minecraft:end_portal" || m == "minecraft:end_portal_frame") {
                         continue;
                     }
                     if (!m.isAir()) {
-                        b.setType("minecraft:air", false);
+                        Pnx.setType(b, "minecraft:air");
                     }
                 }
             }
@@ -1479,7 +1475,7 @@ public class AncientMineManager {
             int dy = FLOOR_DY + 1 + t;
             for (int dx = x1; dx <= x2; dx++) {
                 Block under = w.getBlock(ox + dx, oy + dy - 1, oz + dz);
-                under.setType("minecraft:stone", false);
+                Pnx.setType(under, "minecraft:stone");
                 protectedBlocks.add(BlockKey.of(under));
                 Block step = w.getBlock(ox + dx, oy + dy, oz + dz);
                 BlockData data = Bukkit.createBlockData("minecraft:stone_stairs");
@@ -1490,15 +1486,15 @@ public class AncientMineManager {
                 protectedBlocks.add(BlockKey.of(step));
                 for (int h = 1; h <= 2; h++) {
                     Block head = w.getBlock(ox + dx, oy + dy + h, oz + dz);
-                    if (head.getType() != "minecraft:air" && (isCraterRock(head.getType())
-                            || head.getType() == "minecraft:grass_block"
-                            || head.getType() == "minecraft:dirt"
-                            || isFoliageOrTree(head.getType())
-                            || head.getType() == "minecraft:stone_bricks"
-                            || head.getType() == "minecraft:stone_brick_stairs"
-                            || head.getType() == "minecraft:stone_brick_wall"
-                            || head.getType() == "minecraft:cobblestone_stairs")) {
-                        head.setType("minecraft:air", false);
+                    if (head.getId() != "minecraft:air" && (isCraterRock(head.getId())
+                            || head.getId() == "minecraft:grass_block"
+                            || head.getId() == "minecraft:dirt"
+                            || isFoliageOrTree(head.getId())
+                            || head.getId() == "minecraft:stone_bricks"
+                            || head.getId() == "minecraft:stone_brick_stairs"
+                            || head.getId() == "minecraft:stone_brick_wall"
+                            || head.getId() == "minecraft:cobblestone_stairs")) {
+                        Pnx.setType(head, "minecraft:air");
                     }
                 }
             }
@@ -1543,15 +1539,15 @@ public class AncientMineManager {
                 int topY = rimY - drop;
                 for (int y = topY; y >= rimY - 22; y--) {
                     Block b = w.getBlock(ox + dx, y, oz + dz);
-                    String t = b.getType();
+                    String t = b.getId();
                     if (t.isAir() || t == "minecraft:cave_air" || t == "minecraft:void_air"
                             || t == "minecraft:water" || t == "minecraft:lava" || isFoliageOrTree(t)) {
                         if (y == topY) {
-                            b.setType(dist <= 22.0 ? "minecraft:grass_block" : "minecraft:dirt", false);
+                            Pnx.setType(b, dist <= 22.0 ? "minecraft:grass_block" : "minecraft:dirt");
                         } else if (y >= topY - 2) {
-                            b.setType("minecraft:dirt", false);
+                            Pnx.setType(b, "minecraft:dirt");
                         } else {
-                            b.setType("minecraft:stone", false);
+                            Pnx.setType(b, "minecraft:stone");
                         }
                     } else if (t.isSolid() && y < topY - 1) {
                         break;
@@ -1564,9 +1560,9 @@ public class AncientMineManager {
     private int surfaceRelY(Level w, int ox, int oy, int oz, int dx, int dz) {
         for (int dy = RIM_DY; dy >= FLOOR_DY; dy--) {
             Block b = w.getBlock(ox + dx, oy + dy, oz + dz);
-            if (b.getType().isSolid()) {
+            if (Pnx.isSolid(b)) {
                 Block above = w.getBlock(ox + dx, oy + dy + 1, oz + dz);
-                if (above.getType().isAir() || isFoliageOrTree(above.getType())) {
+                if (Pnx.isAir(above) || isFoliageOrTree(above.getId())) {
                     return dy;
                 }
             }
@@ -1583,7 +1579,7 @@ public class AncientMineManager {
         List<Block> exposed = new ArrayList<>();
         for (BlockKey key : new ArrayList<>(protectedBlocks)) {
             Block b = w.getBlock(key.x(), key.y(), key.z());
-            if (!isCraterRock(b.getType())) {
+            if (!isCraterRock(b.getId())) {
                 continue;
             }
             if (b.getY() < origin.getFloorY() + FLOOR_DY || b.getY() > origin.getFloorY() + RIM_DY - 1) {
@@ -1603,14 +1599,14 @@ public class AncientMineManager {
         int placed = 0;
         for (int i = 0; i < exposed.size() && placed < oreCount; i++) {
             Block b = exposed.get(i);
-            if (MineOreType.fromBlockMaterial(b.getType()) != null) {
+            if (MineOreType.fromBlockMaterial(b.getId()) != null) {
                 continue;
             }
             String ore = ores[placed % ores.length];
             if (placed % 11 == 10) {
                 ore = "minecraft:ancient_debris";
             }
-            b.setType(ore, false);
+            Pnx.setType(b, ore);
             BlockKey key = BlockKey.of(b);
             protectedBlocks.add(key);
             mineableOreSpots.add(key);
@@ -1623,10 +1619,10 @@ public class AncientMineManager {
             if (extraGeodes >= 24) {
                 break;
             }
-            if (!isCraterRock(b.getType()) && MineOreType.fromBlockMaterial(b.getType()) != null) {
+            if (!isCraterRock(b.getId()) && MineOreType.fromBlockMaterial(b.getId()) != null) {
                 continue;
             }
-            if (!b.getRelative(BlockFace.UP).getType().isAir()) {
+            if (!b.getRelative(BlockFace.UP).isAir()) {
                 continue;
             }
             if (ThreadLocalRandom.current().nextInt(8) != 0) {
@@ -1687,7 +1683,7 @@ public class AncientMineManager {
                     int y = centerY + dy;
                     int z = centerZ + dz;
                     Block b = world.getBlock(x, y, z);
-                    sec.set(x + "_" + y + "_" + z, b.getBlockData().getAsString());
+                    sec.set(x + "_" + y + "_" + z, BlockData.of(b).getAsString());
                 }
             }
         }

@@ -1,5 +1,10 @@
 package ru.geyserevent.command;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.entity.EntityLiving;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -332,7 +337,7 @@ public class RiftCommand implements CommandExecutor {
                     return true;
                 }
                 EntityLiving boss = manager.getBossEntity();
-                if (boss == null || boss.isDead()) {
+                if (boss == null || boss.isAlive() == false) {
                     sender.sendMessage(ColorUtil.color("&e┠ &cБосс не активен."));
                     return true;
                 }
@@ -705,7 +710,7 @@ public class RiftCommand implements CommandExecutor {
                     return;
                 }
                 Item inHand = player.getInventory().getItemInMainHand();
-                if (inHand == null || inHand.getType().isAir()) {
+                if (inHand == null || Pnx.isAir(inHand)) {
                     sender.sendMessage(ColorUtil.color("&e┠ &cВозьмите предмет в основную руку!"));
                     return;
                 }
@@ -735,8 +740,8 @@ public class RiftCommand implements CommandExecutor {
                 for (int i = 0; i < entries.size(); i++) {
                     BrushLootManager.BrushLootEntry entry = entries.get(i);
                     Item st = entry.item();
-                    String itemName = (st.hasItemMeta() && st.getItemMeta() != null && st.getItemMeta().hasDisplayName())
-                            ? st.getItemMeta().getDisplayName() + " &7(" + st.getId() + ")"
+                    String itemName = (ItemMeta.has(st) && ItemMeta.of(st) != null && ItemMeta.of(st).hasDisplayName())
+                            ? ItemMeta.of(st).getDisplayName() + " &7(" + st.getId() + ")"
                             : st.getId();
                     sender.sendMessage(ColorUtil.color(String.format(
                             "&e┠ &#E0C912#%d &f%s &7x%d &8— &fШанс: &#34D711%.1f%%",

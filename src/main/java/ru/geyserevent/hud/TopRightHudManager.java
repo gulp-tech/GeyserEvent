@@ -1,5 +1,7 @@
 package ru.geyserevent.hud;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.Server;
 import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;

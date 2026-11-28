@@ -1,5 +1,9 @@
 package ru.geyserevent.fishing;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -165,7 +169,7 @@ public final class FishingEventManager {
         if (entity == null) {
             return false;
         }
-        return entity.getPersistentDataContainer().has(npcKey, PersistentDataType.BYTE);
+        return PersistentDataContainer.ofEntity(entity).has(npcKey, PersistentDataType.BYTE);
     }
 
     public boolean handleNpcClick(Player player) {
@@ -179,7 +183,7 @@ public final class FishingEventManager {
         long now = System.currentTimeMillis();
         long cooldownMs = Math.max(30, plugin.getConfig().getInt("fishing.rod-cooldown-seconds", 30)) * 1000L;
         Long lastMem = rodTakeCooldown.get(player.getUniqueId());
-        Long lastPdc = player.getPersistentDataContainer().get(rodCdKey, PersistentDataType.LONG);
+        Long lastPdc = PersistentDataContainer.ofEntity(player).get(rodCdKey, PersistentDataType.LONG);
         long last = 0L;
         if (lastMem != null) {
             last = lastMem;
@@ -200,8 +204,8 @@ public final class FishingEventManager {
         Item rod = loot.createFishingRod(tier);
         player.getInventory().addItem(rod);
         rodTakeCooldown.put(player.getUniqueId(), now);
-        player.getPersistentDataContainer().set(rodCdKey, PersistentDataType.LONG, now);
-        Pnx.play(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE);
+        PersistentDataContainer.ofEntity(player).set(rodCdKey, PersistentDataType.LONG, now);
+        Pnx.play(player.getLocation(), Sound.RANDOM_SPLASH);
         player.sendMessage(ColorUtil.color("&e┠ &fРыбак выдал: " + loot.getFishingRodTitle(tier)
                 + " &7· следующая через 30 сек."));
         return true;
@@ -216,7 +220,7 @@ public final class FishingEventManager {
         BrushLootManager loot = plugin.getBrushLootManager();
         BrushTier tier = loot.getFishingRodTier(rod);
         if (tier == null) {
-            rod = player.getInventory().getItemInOffHand();
+            rod = player.getInventory().getItemInOffhand();
             tier = loot.getFishingRodTier(rod);
         }
         if (tier == null) {
@@ -226,12 +230,12 @@ public final class FishingEventManager {
             return false;
         }
         Item prize = loot.rollLootForFishing(tier);
-        if (prize == null || prize.getType().isAir()) {
+        if (prize == null || Pnx.isAir(prize)) {
             prize = Pnx.item("minecraft:cod", 1);
         }
         caught.setItem(prize);
         loot.consumeFishingRodUse(player, rod);
-        Pnx.play(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP);
+        Pnx.play(player.getLocation(), Sound.RANDOM_LEVELUP);
         return true;
     }
 
@@ -254,7 +258,7 @@ public final class FishingEventManager {
         }
         loc.setYaw(180f);
         Villager npc = (Villager) center.getLevel().spawnEntity(loc, "minecraft:villager");
-        npc.getPersistentDataContainer().set(npcKey, PersistentDataType.BYTE, (byte) 1);
+        PersistentDataContainer.ofEntity(npc).set(npcKey, PersistentDataType.BYTE, (byte) 1);
         npc.setAdult();
         npc.setProfession(Villager.Profession.FISHERMAN);
         npc.setVillagerType(Villager.Type.PLAINS);
@@ -282,7 +286,7 @@ public final class FishingEventManager {
         if (npcUuid != null) {
             Entity entity = Bukkit.getEntity(npcUuid);
             if (entity != null) {
-                entity.remove();
+                Pnx.remove(entity);
             }
             npcUuid = null;
         }
@@ -376,7 +380,7 @@ public final class FishingEventManager {
         Location base = hologramLocation();
         for (int i = 0; i < lines.length; i++) {
             Entity entity = Bukkit.getEntity(hologramIds.get(i));
-            if (!(entity instanceof ArmorStand stand) || !stand.isValid()) {
+            if (!(entity instanceof ArmorStand stand) || (stand.isClosed())) {
                 spawnHologram();
                 return;
             }
@@ -412,7 +416,7 @@ public final class FishingEventManager {
         for (UUID id : hologramIds) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
         hologramIds.clear();

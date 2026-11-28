@@ -1,5 +1,7 @@
 package ru.geyserevent.schematic;
 
+import ru.geyserevent.shim.*;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.block.Block;
@@ -272,7 +274,7 @@ public class RiftSchematicManager {
                         continue;
                     }
                     Block block = world.getBlock(bx, by, bz);
-                    String type = block.getType();
+                    String type = block.getId();
                     if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
@@ -486,7 +488,7 @@ public class RiftSchematicManager {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
-                    String type = block.getType();
+                    String type = block.getId();
                     if (type.isAir()) {
                         continue;
                     }

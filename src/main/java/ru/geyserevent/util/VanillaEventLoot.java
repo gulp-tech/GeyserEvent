@@ -1,5 +1,7 @@
 package ru.geyserevent.util;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.item.Item;
 import ru.geyserevent.pnx.Pnx;
 

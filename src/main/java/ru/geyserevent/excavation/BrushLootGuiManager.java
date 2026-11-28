@@ -1,5 +1,7 @@
 package ru.geyserevent.excavation;
 
+import ru.geyserevent.shim.*;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -217,7 +219,7 @@ public class BrushLootGuiManager {
                 )
         ));
         openLater(player, inv);
-        Pnx.play(player.getLocation(), Sound.UI_BUTTON_CLICK);
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
     }
 
     @SuppressWarnings("deprecation")
@@ -291,7 +293,7 @@ public class BrushLootGuiManager {
                 List.of("&7Удочки: " + action, "", "&eНажмите")
         ));
         openLater(player, inv);
-        Pnx.play(player.getLocation(), Sound.UI_BUTTON_CLICK);
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
     }
 
     public void openMineMenu(Player player) {
@@ -368,7 +370,7 @@ public class BrushLootGuiManager {
         ));
         inv.setItem(26, createButton("minecraft:barrier", "&cЗакрыть", List.of("&7Закрыть меню")));
         openLater(player, inv);
-        Pnx.play(player.getLocation(), Sound.UI_BUTTON_CLICK);
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
     }
 
     @SuppressWarnings("deprecation")
@@ -515,7 +517,7 @@ public class BrushLootGuiManager {
         ));
         inv.setItem(53, createButton("minecraft:barrier", "&cЗакрыть", List.of("&7Закрыть меню")));
         openLater(player, inv);
-        Pnx.play(player.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN);
+        Pnx.play(player.getLocation(), Sound.ENDERCHEST_OPEN);
     }
 
     private record FlatLootEntry(String key, String material, Item stack, int min, int max, double chance) {
@@ -597,7 +599,7 @@ public class BrushLootGuiManager {
         if (holder.kind == GuiKind.LOOT) {
             removeFlatLoot(holder, index, entry.key);
             player.sendMessage(ColorUtil.color("&cУдалён предмет из лута «" + holder.title + "»."));
-            Pnx.play(player.getLocation(), Sound.BLOCK_STONE_BREAK);
+            Pnx.play(player.getLocation(), Sound.DIG_STONE);
             openFlatLootMenu(player, holder.path, holder.title, holder.icon, holder.yamlList, holder.kind, holder.page);
             return;
         }
@@ -610,7 +612,7 @@ public class BrushLootGuiManager {
         }
         setFlatLootChance(holder, index, entry.key, chance);
         player.sendMessage(ColorUtil.color("&eШанс: " + (int) chance + "%"));
-        Pnx.play(player.getLocation(), Sound.UI_BUTTON_CLICK);
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
         openFlatLootMenu(player, holder.path, holder.title, holder.icon, holder.yamlList, holder.kind, holder.page);
     }
 
@@ -678,7 +680,7 @@ public class BrushLootGuiManager {
         }
         plugin.saveConfig();
         plugin.getPluginConfig().reload();
-        Pnx.play(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP);
+        Pnx.play(player.getLocation(), Sound.RANDOM_ORB);
         player.sendMessage(ColorUtil.color("&a# " + clickedItem.getId() + " добавлен в лут «" + holder.title + "»."));
         openFlatLootMenu(player, holder.path, holder.title, holder.icon, holder.yamlList, holder.kind, holder.page);
     }
@@ -1080,7 +1082,7 @@ public class BrushLootGuiManager {
                     return true;
                 }
                 mgr.addLootItem(tier, clickedItem.clone(), 25.0, category);
-                Pnx.play(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP);
+                Pnx.play(player.getLocation(), Sound.RANDOM_ORB);
                 openTierMenu(player, tier, category, kind, tierHolder.getPage());
                 return true;
             }
@@ -1109,7 +1111,7 @@ public class BrushLootGuiManager {
                 }
                 if (slot == 52) {
                     mgr.clearLoot(tier, category);
-                    Pnx.play(player.getLocation(), Sound.ENTITY_GENERIC_EXPLODE);
+                    Pnx.play(player.getLocation(), Sound.RANDOM_EXPLODE);
                     player.sendMessage(ColorUtil.color("&cЛут этой редкости очищен."));
                     openTierMenu(player, tier, category, kind, 0);
                     return true;
@@ -1117,13 +1119,13 @@ public class BrushLootGuiManager {
             } else {
                 if (slot == 47) {
                     mgr.setTierWeight(tier, mgr.getTierWeight(tier, category) - 5.0, category);
-                    Pnx.play(player.getLocation(), Sound.UI_BUTTON_CLICK);
+                    Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
                     openTierMenu(player, tier, category, kind, page);
                     return true;
                 }
                 if (slot == 49) {
                     mgr.setTierWeight(tier, mgr.getTierWeight(tier, category) + 5.0, category);
-                    Pnx.play(player.getLocation(), Sound.UI_BUTTON_CLICK);
+                    Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
                     openTierMenu(player, tier, category, kind, page);
                     return true;
                 }
@@ -1139,7 +1141,7 @@ public class BrushLootGuiManager {
                 BrushLootManager.BrushLootEntry entry = entries.get(index);
                 if (kind == GuiKind.LOOT) {
                     mgr.removeLootItem(tier, index + 1, category);
-                    Pnx.play(player.getLocation(), Sound.ENTITY_ITEM_BREAK);
+                    Pnx.play(player.getLocation(), Sound.RANDOM_BREAK);
                     player.sendMessage(ColorUtil.color("&cПредмет убран из лута."));
                     openTierMenu(player, tier, category, kind, page);
                     return true;
@@ -1151,7 +1153,7 @@ public class BrushLootGuiManager {
                     next += 5.0;
                 }
                 mgr.updateLootEntryChance(tier, index, next, category);
-                Pnx.play(player.getLocation(), Sound.UI_BUTTON_CLICK);
+                Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
                 openTierMenu(player, tier, category, kind, page);
             }
             return true;

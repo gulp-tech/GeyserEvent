@@ -1,5 +1,10 @@
 package ru.geyserevent.skibidi;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.entity.EntityLiving;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -167,7 +172,7 @@ public final class SkibidiToiletManager {
     public Location getToiletLocation() {
         for (UUID id : toiletIds) {
             Entity entity = Bukkit.getEntity(id);
-            if (entity != null && entity.isValid() && !entity.isDead()) {
+            if (entity != null && (!entity.isClosed()) && !entity.isAlive() == false) {
                 return entity.getLocation();
             }
         }
@@ -190,7 +195,7 @@ public final class SkibidiToiletManager {
         if (toiletIds.contains(entity.getUniqueId())) {
             return true;
         }
-        return entity.getPersistentDataContainer().has(toiletKey, PersistentDataType.BYTE);
+        return PersistentDataContainer.ofEntity(entity).has(toiletKey, PersistentDataType.BYTE);
     }
 
     public boolean isProtectedBlock(Location loc) {
@@ -223,7 +228,7 @@ public final class SkibidiToiletManager {
         if (bigToiletUuid != null && bigToiletUuid.equals(entity.getUniqueId())) {
             return true;
         }
-        Byte tag = entity.getPersistentDataContainer().get(toiletKey, PersistentDataType.BYTE);
+        Byte tag = PersistentDataContainer.ofEntity(entity).get(toiletKey, PersistentDataType.BYTE);
         return tag != null && tag == (byte) 2;
     }
 
@@ -291,7 +296,7 @@ public final class SkibidiToiletManager {
         }
         if (bigToiletUuid != null) {
             Entity existing = Bukkit.getEntity(bigToiletUuid);
-            if (existing != null && existing.isValid() && !existing.isDead()) {
+            if (existing != null && (!existing.isClosed()) && !existing.isAlive() == false) {
                 return;
             }
         }
@@ -320,9 +325,9 @@ public final class SkibidiToiletManager {
             spawned.setAware(true);
             spawned.setCollidable(false);
             spawned.setInvulnerable(false);
-            spawned.getPersistentDataContainer().set(toiletKey, PersistentDataType.BYTE, big ? (byte) 2 : (byte) 1);
+            PersistentDataContainer.ofEntity(spawned).set(toiletKey, PersistentDataType.BYTE, big ? (byte) 2 : (byte) 1);
         });
-        if (ravager == null || !ravager.isValid()) {
+        if (ravager == null || (ravager.isClosed())) {
             return null;
         }
         ravager.setSilent(true);
@@ -396,7 +401,7 @@ public final class SkibidiToiletManager {
                 }
                 for (UUID id : new ArrayList<>(toiletIds)) {
                     Entity entity = Bukkit.getEntity(id);
-                    if (entity instanceof EntityLiving living && !living.isDead()) {
+                    if (entity instanceof EntityLiving living && !living.isAlive() == false) {
                         suppressJump(living);
                     }
                 }
@@ -410,13 +415,13 @@ public final class SkibidiToiletManager {
             living.setJumping(false);
         } catch (Throwable ignored) {
         }
-        Vector velocity = living.getVelocity();
+        Vector3 velocity = living.getVelocity();
         if (living.isOnGround() && velocity.getY() > 0) {
             velocity.setY(0);
-            living.setVelocity(velocity);
+            Pnx.velocity(living, velocity);
         } else if (!living.isOnGround() && velocity.getY() > 0.12) {
             velocity.setY(0);
-            living.setVelocity(velocity);
+            Pnx.velocity(living, velocity);
         }
     }
 
@@ -424,8 +429,8 @@ public final class SkibidiToiletManager {
         Iterator<UUID> it = toiletIds.iterator();
         while (it.hasNext()) {
             Entity entity = Bukkit.getEntity(it.next());
-            if (entity == null || !entity.isValid() || entity.isDead()) {
-                it.remove();
+            if (entity == null || (entity.isClosed()) || entity.isAlive() == false) {
+                Pnx.remove(it);
             }
         }
     }
@@ -437,7 +442,7 @@ public final class SkibidiToiletManager {
         Level world = center.getLevel();
         for (UUID id : new ArrayList<>(toiletIds)) {
             Entity entity = Bukkit.getEntity(id);
-            if (!(entity instanceof EntityLiving living) || living.isDead()) {
+            if (!(entity instanceof EntityLiving living) || living.isAlive() == false) {
                 continue;
             }
             Location loc = living.getLocation();
@@ -462,7 +467,7 @@ public final class SkibidiToiletManager {
                 }
             }
             living.setCollidable(false);
-            if (living instanceof Mob mob && (mob.getTarget() == null || mob.getTarget().isDead())) {
+            if (living instanceof Mob mob && (mob.getTarget() == null || mob.getTarget().isAlive() == false)) {
                 acquireTarget(living);
             }
         }
@@ -475,7 +480,7 @@ public final class SkibidiToiletManager {
         Player best = null;
         double bestDist = 40 * 40;
         for (Player player : toilet.getLevel().getPlayers()) {
-            if (!plugin.getBedrockService().canParticipate(player) || player.isDead()) {
+            if (!plugin.getBedrockService().canParticipate(player) || player.isAlive() == false) {
                 continue;
             }
             double dist = player.getLocation().distanceSquared(toilet.getLocation());
@@ -585,7 +590,7 @@ public final class SkibidiToiletManager {
         Location base = hologramLocation();
         for (int i = 0; i < lines.length; i++) {
             Entity entity = Bukkit.getEntity(hologramIds.get(i));
-            if (!(entity instanceof ArmorStand stand) || !stand.isValid()) {
+            if (!(entity instanceof ArmorStand stand) || (stand.isClosed())) {
                 spawnHologram();
                 return;
             }
@@ -624,7 +629,7 @@ public final class SkibidiToiletManager {
         for (UUID id : hologramIds) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
         hologramIds.clear();
@@ -634,7 +639,7 @@ public final class SkibidiToiletManager {
         for (UUID id : toiletIds) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
         toiletIds.clear();
@@ -670,7 +675,7 @@ public final class SkibidiToiletManager {
         int n = 0;
         for (UUID id : toiletIds) {
             Entity entity = Bukkit.getEntity(id);
-            if (entity != null && entity.isValid() && !entity.isDead()) {
+            if (entity != null && (!entity.isClosed()) && !entity.isAlive() == false) {
                 n++;
             }
         }
@@ -708,20 +713,20 @@ public final class SkibidiToiletManager {
                 continue;
             }
             Block ground = world.getBlock(x, y, z);
-            if (!ground.getType().isSolid()) {
+            if (!Pnx.isSolid(ground)) {
                 y = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
                 ground = world.getBlock(x, y, z);
             }
-            if (!ground.getType().isSolid()) {
+            if (!Pnx.isSolid(ground)) {
                 continue;
             }
             Location loc = Pnx.loc(world, x + 0.5, y + 1.0, z + 0.5);
-            Block feet = loc.getBlock();
+            Block feet = loc.getLevelBlock();
             Block head = loc.clone().add(0, 1, 0).getBlock();
             if (feet.isLiquid() && head.isLiquid()) {
                 continue;
             }
-            if (!feet.getType().isAir() && feet.getType().isSolid()) {
+            if (!Pnx.isAir(feet) && Pnx.isSolid(feet)) {
                 loc.setY(y + 1.5);
             }
             return loc;

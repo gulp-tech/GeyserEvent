@@ -1,5 +1,7 @@
 package ru.geyserevent.pnx;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.Player;
 import org.powernukkitx.Server;
 import org.powernukkitx.block.Block;
@@ -83,7 +85,71 @@ public final class Pnx {
     }
 
     public static boolean isAir(Block block) {
-        return block == null || isAir(block.getId());
+        return block == null || block.isAir() || isAir(block.getId());
+    }
+
+    public static boolean isSolid(Block block) {
+        return block != null && block.isSolid();
+    }
+
+    public static void setType(Block block, String id) {
+        if (block == null || block.getLevel() == null) {
+            return;
+        }
+        block.getLevel().setBlock(block, Block.get(id(id)), true, true);
+    }
+
+    public static boolean alive(Entity entity) {
+        return entity != null && entity.isAlive() && !entity.isClosed();
+    }
+
+    public static void remove(Entity entity) {
+        if (entity != null && !entity.isClosed()) {
+            entity.close();
+        }
+    }
+
+    public static void damage(Entity entity, double amount) {
+        if (entity != null) {
+            entity.attack((float) amount);
+        }
+    }
+
+    public static void velocity(Entity entity, Vector3 vector) {
+        if (entity != null && vector != null) {
+            entity.setMotion(vector);
+        }
+    }
+
+    public static Vector3 direction(Location location) {
+        if (location == null) {
+            return new Vector3(0, 0, 1);
+        }
+        double yaw = Math.toRadians(location.getYaw());
+        return new Vector3(-Math.sin(yaw), 0, Math.cos(yaw));
+    }
+
+    public static void removeEffect(EntityLiving entity, String name) {
+        if (entity == null) {
+            return;
+        }
+        Effect effect = Effect.get(id(name));
+        if (effect != null) {
+            entity.removeEffect(effect.getId());
+        }
+    }
+
+    public static void actionBar(Player player, String message) {
+        if (player != null && message != null) {
+            player.sendActionBar(message);
+        }
+    }
+
+    public static void sound(Location location, String bukkitSound) {
+        if (location == null || bukkitSound == null) {
+            return;
+        }
+        play(location, bukkitSound.toLowerCase(Locale.ROOT).replace("entity_", "mob.").replace("block_", "block.").replace(' ', '_').replace('_', '.'));
     }
 
     public static boolean idEq(String a, String b) {

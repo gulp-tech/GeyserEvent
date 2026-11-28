@@ -1,5 +1,7 @@
 package ru.geyserevent.hook;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.Server;
 import org.powernukkitx.plugin.service.RegisteredServiceProvider;
 import ru.geyserevent.GeyserEventPlugin;

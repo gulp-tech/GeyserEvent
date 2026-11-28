@@ -1,5 +1,7 @@
 package ru.geyserevent;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.command.PluginCommand;
 import org.powernukkitx.plugin.PluginBase;
 import ru.geyserevent.command.GiftCommand;
@@ -265,9 +267,9 @@ public final class GeyserEventPlugin extends PluginBase {
     }
 
     private void bindCommand(String name, org.powernukkitx.command.CommandExecutor executor) {
-        PluginCommand<?> command = getPluginCommand(name);
-        if (command != null) {
-            command.setExecutor(executor);
+        org.powernukkitx.command.PluginIdentifiableCommand command = getCommand(name);
+        if (command instanceof org.powernukkitx.command.PluginCommand pluginCommand) {
+            pluginCommand.setExecutor(executor);
         }
     }
 }

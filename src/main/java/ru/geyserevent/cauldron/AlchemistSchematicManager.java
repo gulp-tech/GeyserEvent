@@ -1,5 +1,8 @@
 package ru.geyserevent.cauldron;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.level.Level;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.level.Location;
@@ -521,7 +524,7 @@ public class AlchemistSchematicManager {
             return fallback;
         }
         String clean = name.replace("minecraft:", "").trim().toUpperCase();
-        String mat = String.matchMaterial(clean);
+        String mat = Materials.match(clean);
         if (mat != null && mat.isBlock()) {
             return mat;
         }
@@ -544,7 +547,7 @@ public class AlchemistSchematicManager {
         int oz = origin.getFloorZ();
 
         Block originBlock = world.getBlock(ox, oy, oz);
-        if (originBlock.getType().isAir() && !world.getBlock(ox, oy - 1, oz).getType().isAir()) {
+        if (Pnx.isAir(originBlock) && !world.getBlock(ox, oy - 1, oz).isAir()) {
             oy = oy - 1;
         }
 
@@ -558,12 +561,12 @@ public class AlchemistSchematicManager {
                 }
                 for (int dy = 1; dy <= 10; dy++) {
                     Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
-                    String type = b.getType();
+                    String type = b.getId();
                     if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
                     recordBlockIfNotSaved(b);
-                    b.setType("minecraft:air", false);
+                    Pnx.setType(b, "minecraft:air");
                 }
             }
         }
@@ -578,14 +581,14 @@ public class AlchemistSchematicManager {
                 Block under1 = world.getBlock(ox + entry.dx(), oy - 1, oz + entry.dz());
                 recordBlockIfNotSaved(under1);
                 if (entry.material() == "minecraft:purple_stained_glass" || entry.material() == "minecraft:magenta_stained_glass") {
-                    under1.setType(froglight, false);
+                    Pnx.setType(under1, froglight);
                 } else {
-                    under1.setType(deepslateBricks, false);
+                    Pnx.setType(under1, deepslateBricks);
                 }
 
                 Block under2 = world.getBlock(ox + entry.dx(), oy - 2, oz + entry.dz());
                 recordBlockIfNotSaved(under2);
-                under2.setType(polishedDeepslate, false);
+                Pnx.setType(under2, polishedDeepslate);
             }
         }
 
@@ -661,11 +664,11 @@ public class AlchemistSchematicManager {
                 case EPIC -> resolveMaterial("AMETHYST_CLUSTER", "minecraft:sea_lantern");
                 case LEGENDARY -> resolveMaterial("CRIMSON_FUNGUS", "minecraft:end_rod");
             };
-            block.setType(nodeMat, false);
+            Pnx.setType(block, nodeMat);
             activeReagentNodes.put(key, tier);
 
             Location effectLoc = loc.clone().add(0.5, 0.5, 0.5);
-            Pnx.play(effectLoc, Sound.BLOCK_AMETHYST_BLOCK_CHIME);
+            Pnx.play(effectLoc, Sound.CHIME_AMETHYST_BLOCK);
             Pnx.particle(null);
             return true;
         }
@@ -718,7 +721,7 @@ public class AlchemistSchematicManager {
         );
         BrushTier tier = activeReagentNodes.remove(key);
         if (tier != null) {
-            nodeBlock.setType("minecraft:air", false);
+            Pnx.setType(nodeBlock, "minecraft:air");
         }
         return tier;
     }
@@ -775,12 +778,12 @@ public class AlchemistSchematicManager {
 
     private void placeSchematicBlock(Level world, int bx, int by, int bz, String mat) {
         Block block = world.getBlock(bx, by, bz);
-        if (block.getType() != mat) {
+        if (block.getId() != mat) {
             recordBlockIfNotSaved(block);
-            block.setType(mat, false);
+            Pnx.setType(block, mat);
         }
 
-        if (block.getBlockData() instanceof Leaves leaves) {
+        if (BlockData.of(block) instanceof Leaves leaves) {
             leaves.setPersistent(true);
             block.setBlockData(leaves, false);
         }
@@ -799,7 +802,7 @@ public class AlchemistSchematicManager {
                     block.getX(),
                     block.getY(),
                     block.getZ(),
-                    block.getBlockData().clone()
+                    BlockData.of(block).clone()
             ));
         }
     }

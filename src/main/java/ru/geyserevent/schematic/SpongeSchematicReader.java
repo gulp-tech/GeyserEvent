@@ -1,5 +1,7 @@
 package ru.geyserevent.schematic;
 
+import ru.geyserevent.shim.*;
+
 import ru.geyserevent.pnx.Pnx;
 
 import java.io.BufferedInputStream;

@@ -1,5 +1,9 @@
 package ru.geyserevent.excavation;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.ConfigSection;
+import org.powernukkitx.level.Level;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -344,7 +348,7 @@ public class BeachSchematicManager {
             return "minecraft:sand";
         }
         String clean = name.replace("minecraft:", "").trim().toUpperCase();
-        String mat = String.matchMaterial(clean);
+        String mat = Materials.match(clean);
         if (mat != null && mat.isBlock()) {
             return mat;
         }
@@ -371,7 +375,7 @@ public class BeachSchematicManager {
 
         // Опускаем уровень до твёрдой поверхности, если команда вызвана в воздухе над блоком
         Block originBlock = world.getBlock(ox, oy, oz);
-        if (originBlock.getType().isAir() && !world.getBlock(ox, oy - 1, oz).getType().isAir()) {
+        if (Pnx.isAir(originBlock) && !world.getBlock(ox, oy - 1, oz).isAir()) {
             oy = oy - 1;
         }
 
@@ -383,12 +387,12 @@ public class BeachSchematicManager {
                 }
                 for (int dy = 1; dy <= 10; dy++) {
                     Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
-                    String type = b.getType();
+                    String type = b.getId();
                     if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
                     recordBlockIfNotSaved(b);
-                    b.setType("minecraft:air", false);
+                    Pnx.setType(b, "minecraft:air");
                 }
             }
         }
@@ -401,11 +405,11 @@ public class BeachSchematicManager {
             if (entry.dy() == 0) {
                 Block under1 = world.getBlock(ox + entry.dx(), oy - 1, oz + entry.dz());
                 recordBlockIfNotSaved(under1);
-                under1.setType("minecraft:sandstone", false);
+                Pnx.setType(under1, "minecraft:sandstone");
 
                 Block under2 = world.getBlock(ox + entry.dx(), oy - 2, oz + entry.dz());
                 recordBlockIfNotSaved(under2);
-                under2.setType("minecraft:sandstone", false);
+                Pnx.setType(under2, "minecraft:sandstone");
             }
         }
 
@@ -430,12 +434,12 @@ public class BeachSchematicManager {
 
     private void placeSchematicBlock(Level world, int bx, int by, int bz, String mat) {
         Block block = world.getBlock(bx, by, bz);
-        if (block.getType() != mat) {
+        if (block.getId() != mat) {
             recordBlockIfNotSaved(block);
-            block.setType(mat, false);
+            Pnx.setType(block, mat);
         }
 
-        if (block.getBlockData() instanceof Leaves leaves) {
+        if (BlockData.of(block) instanceof Leaves leaves) {
             leaves.setPersistent(true);
             block.setBlockData(leaves, false);
         }
@@ -458,7 +462,7 @@ public class BeachSchematicManager {
                     block.getX(),
                     block.getY(),
                     block.getZ(),
-                    block.getBlockData().clone()
+                    BlockData.of(block).clone()
             ));
         }
     }
@@ -479,7 +483,7 @@ public class BeachSchematicManager {
         if (block == null || excavatableBlocks.isEmpty()) {
             return false;
         }
-        String mat = block.getType();
+        String mat = block.getId();
         if (mat != "minecraft:suspicious_sand" && mat != "minecraft:sand") {
             return false;
         }
@@ -504,15 +508,15 @@ public class BeachSchematicManager {
         int z = block.getZ();
         BlockPosKey key = new BlockPosKey(world.getName(), x, y, z);
 
-        block.setType("minecraft:smooth_sandstone", false);
+        Pnx.setType(block, "minecraft:smooth_sandstone");
 
         Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
             if (!excavatableBlocks.contains(key)) {
                 return;
             }
             Block target = world.getBlock(x, (int) y, z);
-            String suspSand = String.matchMaterial("SUSPICIOUS_SAND");
-            target.setType(suspSand != null ? suspSand : "minecraft:sand", false);
+            String suspSand = Materials.match("SUSPICIOUS_SAND");
+            Pnx.setType(target, suspSand != null ? suspSand : "minecraft:sand");
         }, 20L * 10L);
     }
 

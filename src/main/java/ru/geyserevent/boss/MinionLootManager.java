@@ -1,5 +1,7 @@
 package ru.geyserevent.boss;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.entity.EntityLiving;
 import org.powernukkitx.event.entity.EntityDeathEvent;
 import org.powernukkitx.item.Item;

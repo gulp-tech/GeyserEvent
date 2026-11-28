@@ -1,5 +1,10 @@
 package ru.geyserevent.wind;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.entity.EntityLiving;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -328,7 +333,7 @@ public final class GravityHoardManager {
         double cy = center.getFloorY();
         double cz = center.getZ();
         long now = System.currentTimeMillis();
-        Sound whoosh = sound("ENTITY_WIND_CHARGE_WIND_BURST", Sound.ENTITY_PLAYER_ATTACK_SWEEP);
+        Sound whoosh = sound("ENTITY_WIND_CHARGE_WIND_BURST", Sound.GAME_PLAYER_ATTACK_STRONG);
         for (Player player : world.getPlayers()) {
             if (player.getGamemode() == Player.SPECTATOR
                     || player.getGamemode() == Player.CREATIVE) {
@@ -350,7 +355,7 @@ public final class GravityHoardManager {
                 continue;
             }
             ejectCooldown.put(player.getUniqueId(), now + 400L);
-            Vector dir;
+            Vector3 dir;
             if (distSq < 0.05) {
                 dir = new Vector3(random.nextGaussian(), 0, random.nextGaussian());
             } else {
@@ -360,9 +365,9 @@ public final class GravityHoardManager {
                 dir = new Vector3(1, 0, 0);
             }
             dir.normalize().multiply(0.72).setY(0.22);
-            player.setVelocity(dir);
+            Pnx.velocity(player, dir);
             Pnx.play(loc, whoosh);
-            Pnx.play(loc, Sound.BLOCK_LAVA_EXTINGUISH);
+            Pnx.play(loc, Sound.RANDOM_FIZZ);
         }
         if (ejectCooldown.size() > 32) {
             ejectCooldown.entrySet().removeIf(e -> e.getValue() < now);
@@ -381,7 +386,7 @@ public final class GravityHoardManager {
         if (chestLocation == null) {
             return;
         }
-        if (chestLocation.getBlock().getType() != "minecraft:ender_chest") {
+        if (chestLocation.getLevelBlock().getType() != "minecraft:ender_chest") {
             placeEnderChestBlock();
         }
     }
@@ -390,8 +395,8 @@ public final class GravityHoardManager {
         Level world = chestLocation.getLevel();
         Location fx = chestLocation.clone().add(0.5, 0.55, 0.5);
         float pitch = (float) (0.55 + progress * 1.1);
-        Pnx.play(fx, Sound.BLOCK_ENDER_CHEST_CLOSE) progress * 0.45f, pitch);
-        Pnx.play(fx, Sound.BLOCK_STONE_HIT) progress * 0.4f, 0.45f);
+        Pnx.play(fx, Sound.ENDERCHEST_CLOSED) progress * 0.45f, pitch);
+        Pnx.play(fx, Sound.HIT_STONE) progress * 0.4f, 0.45f);
         Pnx.particle(null);
         Pnx.particle(null);
         Pnx.particle(null);
@@ -401,11 +406,11 @@ public final class GravityHoardManager {
         if (center == null) {
             return;
         }
-        Block block = center.getBlock().getRelative(0, 1, 0);
+        Block block = center.getLevelBlock().getRelative(0, 1, 0);
         this.chestLocation = block.getLocation();
         placeEnderChestBlock();
         Level world = block.getLevel();
-        Pnx.play(block.getLocation(), Sound.BLOCK_ENDER_CHEST_CLOSE);
+        Pnx.play(block.getLocation(), Sound.ENDERCHEST_CLOSED);
         Pnx.particle(null);
     }
 
@@ -413,14 +418,14 @@ public final class GravityHoardManager {
         if (chestLocation == null) {
             return;
         }
-        Block block = chestLocation.getBlock();
+        Block block = chestLocation.getLevelBlock();
         Object data =
                 (Object) "minecraft:ender_chest".createBlockData();
         data.setFacing(BlockFace.SOUTH);
         block.setBlockData(data, false);
         markProtected(block);
         if (block.getState() instanceof Object state) {
-            state.getPersistentDataContainer().set(chestKey, PersistentDataType.BYTE, (byte) 1);
+            PersistentDataContainer.ofEntity(state).set(chestKey, PersistentDataType.BYTE, (byte) 1);
             state.update(true, false);
         }
     }
@@ -444,8 +449,8 @@ public final class GravityHoardManager {
             if (chestLocation != null && chestLocation.getLevel() != null) {
                 Level world = chestLocation.getLevel();
                 Location fx = chestLocation.clone().add(0, (int) 0.4, 0);
-                Pnx.play(fx, Sound.ENTITY_GENERIC_EXPLODE);
-                Pnx.play(fx, Sound.BLOCK_LAVA_POP);
+                Pnx.play(fx, Sound.RANDOM_EXPLODE);
+                Pnx.play(fx, Sound.LIQUID_LAVA_POP);
                 Pnx.particle(null);
             }
         }, 4L);
@@ -491,7 +496,7 @@ public final class GravityHoardManager {
         if (chestLocation == null) {
             return;
         }
-        BlockState state = chestLocation.getBlock().getState();
+        BlockState state = chestLocation.getLevelBlock().getState();
         if (state instanceof Lidded lid && !lid.isOpen()) {
             lid.open();
         }
@@ -501,7 +506,7 @@ public final class GravityHoardManager {
         if (chestLocation == null) {
             return;
         }
-        BlockState state = chestLocation.getBlock().getState();
+        BlockState state = chestLocation.getLevelBlock().getState();
         if (state instanceof Lidded lid && lid.isOpen()) {
             lid.close();
         }
@@ -521,7 +526,7 @@ public final class GravityHoardManager {
             if (player.getLocation().distanceSquared(origin) > radiusSq) {
                 continue;
             }
-            Vector dir = player.getLocation().toVector().subtract(origin.toVector());
+            Vector3 dir = player.getLocation().toVector().subtract(origin);
             dir.setY(0);
             if (dir.lengthSquared() < 0.04) {
                 dir = new Vector3(random.nextGaussian(), 0, random.nextGaussian());
@@ -531,7 +536,7 @@ public final class GravityHoardManager {
                 dir = new Vector3(1, 0, 0);
             }
             dir.normalize().multiply(1.75).setY(0.48);
-            player.setVelocity(dir);
+            Pnx.velocity(player, dir);
         }
     }
 
@@ -588,7 +593,7 @@ public final class GravityHoardManager {
         eruptWaves++;
         Level world = chestLocation.getLevel();
         Location mouth = chestLocation.clone().add(0, 0.35, 0);
-        Pnx.play(mouth, Sound.BLOCK_LAVA_POP) * 0.4f);
+        Pnx.play(mouth, Sound.LIQUID_LAVA_POP) * 0.4f);
         Pnx.particle(null);
         int throwsCount = 1 + random.nextInt(2);
         for (int i = 0; i < throwsCount; i++) {
@@ -598,7 +603,7 @@ public final class GravityHoardManager {
             }
             org.powernukkitx.entity.item.EntityItem dropped = Pnx.drop(mouth, stack);
             dropped.setPickupDelay(12);
-            dropped.setVelocity(new Vector3(
+            Pnx.velocity(dropped, new Vector3(
                     (random.nextDouble() - 0.5) * 0.55,
                     0.72 + random.nextDouble() * 0.4,
                     (random.nextDouble() - 0.5) * 0.55
@@ -652,12 +657,12 @@ public final class GravityHoardManager {
                 }
                 for (int dy = 1; dy <= CONE_HEIGHT + 2; dy++) {
                     Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
-                    String type = block.getType();
+                    String type = block.getId();
                     if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
                     saveOnce(block);
-                    block.setType("minecraft:air", false);
+                    Pnx.setType(block, "minecraft:air");
                 }
 
                 double t = Math.max(0.0, 1.0 - dist / (r + 0.2));
@@ -719,9 +724,9 @@ public final class GravityHoardManager {
 
     private void setProtected(Level world, int x, int y, int z, String material) {
         Block block = world.getBlock(x, y, z);
-        if (block.getType() != material) {
+        if (block.getId() != material) {
             saveOnce(block);
-            block.setType(material, false);
+            Pnx.setType(block, material);
         }
         markProtected(block);
     }
@@ -734,7 +739,7 @@ public final class GravityHoardManager {
                     block.getX(),
                     block.getY(),
                     block.getZ(),
-                    block.getBlockData().clone()
+                    BlockData.of(block).clone()
             ));
         }
     }
@@ -750,7 +755,7 @@ public final class GravityHoardManager {
                 continue;
             }
             Block block = saved.world().getBlock(saved.x(), saved.y(), saved.z());
-            if (!block.getBlockData().matches(saved.data())) {
+            if (!BlockData.of(block).matches(saved.data())) {
                 block.setBlockData(saved.data(), false);
             }
         }
@@ -760,7 +765,7 @@ public final class GravityHoardManager {
     }
 
     private static String mat(String name, String fallback) {
-        String material = String.matchMaterial(name);
+        String material = Materials.match(name);
         return material != null ? material : fallback;
     }
 
@@ -816,7 +821,7 @@ public final class GravityHoardManager {
     private boolean hologramsAlive() {
         for (UUID id : hologramIds) {
             Entity entity = Bukkit.getEntity(id);
-            if (entity == null || !entity.isValid()) {
+            if (entity == null || (entity.isClosed())) {
                 return false;
             }
         }
@@ -844,7 +849,7 @@ public final class GravityHoardManager {
         for (UUID id : hologramIds) {
             Entity entity = Bukkit.getEntity(id);
             if (entity != null) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
         hologramIds.clear();

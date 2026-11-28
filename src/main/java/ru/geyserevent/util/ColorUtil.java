@@ -1,5 +1,7 @@
 package ru.geyserevent.util;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.Player;
 import org.powernukkitx.level.Position;
 import org.powernukkitx.math.Vector3;

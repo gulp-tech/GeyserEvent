@@ -1,5 +1,8 @@
 package ru.geyserevent.excavation;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.item.Item;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -8,7 +11,7 @@ import org.powernukkitx.item.enchantment.Enchantment;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.entity.item.EntityItem;
 import org.powernukkitx.Player;
-import org.powernukkitx.inventory.PlayerInventory;
+import org.powernukkitx.inventory.HumanInventory;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.util.ColorUtil;
 import ru.geyserevent.util.VanillaEventLoot;
@@ -160,12 +163,12 @@ public class BrushLootManager {
         for (Map<?, ?> map : rawList) {
             double chance = toDouble(map.get("chance"), 25.0);
             Object serializedStack = map.get("item");
-            if (serializedStack instanceof Item stack && !stack.getType().isAir()) {
+            if (serializedStack instanceof Item stack && !Pnx.isAir(stack)) {
                 entries.add(new BrushLootEntry(stack.clone(), chance));
                 continue;
             }
             String matName = String.valueOf(map.get("material"));
-            String mat = String.matchMaterial(matName);
+            String mat = Materials.match(matName);
             if (mat != null && !mat.isAir()) {
                 int amount = Math.max(1, toInt(map.get("amount"), 1));
                 Item stack = Pnx.item(mat, amount);
@@ -254,7 +257,7 @@ public class BrushLootManager {
     }
 
     private void addStack(List<BrushLootEntry> list, String material, int amount, double chance) {
-        String mat = String.matchMaterial(material);
+        String mat = Materials.match(material);
         if (mat == null || mat.isAir()) {
             return;
         }
@@ -268,7 +271,7 @@ public class BrushLootManager {
     }
 
     private void addGear(List<BrushLootEntry> list, String material, double chance, Object... enchPairs) {
-        String mat = String.matchMaterial(material);
+        String mat = Materials.match(material);
         if (mat == null || mat.isAir()) {
             return;
         }
@@ -390,12 +393,12 @@ public class BrushLootManager {
      */
     @SuppressWarnings("deprecation")
     public Item createBrushItem(BrushTier tier) {
-        String mat = String.matchMaterial("BRUSH");
+        String mat = Materials.match("BRUSH");
         if (mat == null) {
             mat = "minecraft:feather";
         }
         Item stack = Pnx.item(mat, 1);
-        ItemMeta meta = stack.getItemMeta();
+        ItemMeta meta = ItemMeta.of(stack);
         if (meta != null) {
             int uses = brushUses.getOrDefault(tier, tier.getDefaultUses());
             String title = plugin.getConfig().getString(
@@ -419,10 +422,10 @@ public class BrushLootManager {
                 meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
             }
 
-            PersistentDataContainer pdc = meta.getPersistentDataContainer();
+            PersistentDataContainer pdc = PersistentDataContainer.ofEntity(meta);
             pdc.set(tierKey, PersistentDataType.STRING, tier.name());
             pdc.set(usesKey, PersistentDataType.INTEGER, uses);
-            stack.setItemMeta(meta);
+            meta.apply();
         }
         return stack;
     }
@@ -440,7 +443,7 @@ public class BrushLootManager {
         String title = getReagentDisplayName(tier);
 
         Item stack = Pnx.item(mat, 1);
-        ItemMeta meta = stack.getItemMeta();
+        ItemMeta meta = ItemMeta.of(stack);
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color(title));
             List<String> lore = List.of(
@@ -456,11 +459,11 @@ public class BrushLootManager {
             }
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ATTRIBUTES);
 
-            PersistentDataContainer pdc = meta.getPersistentDataContainer();
+            PersistentDataContainer pdc = PersistentDataContainer.ofEntity(meta);
             pdc.set(tierKey, PersistentDataType.STRING, tier.name());
             pdc.set(reagentKey, PersistentDataType.BYTE, (byte) 1);
             pdc.set(usesKey, PersistentDataType.INTEGER, 1);
-            stack.setItemMeta(meta);
+            meta.apply();
         }
         return stack;
     }
@@ -473,7 +476,7 @@ public class BrushLootManager {
         String mat = switch (tier) {
             case COMMON -> "minecraft:quartz";
             case EPIC -> {
-                String echo = String.matchMaterial("ECHO_SHARD");
+                String echo = Materials.match("ECHO_SHARD");
                 yield echo != null ? echo : "minecraft:prismarine_shard";
             }
             case LEGENDARY -> "minecraft:magma_cream";
@@ -481,7 +484,7 @@ public class BrushLootManager {
         String title = getGeodeDisplayName(tier);
 
         Item stack = Pnx.item(mat, 1);
-        ItemMeta meta = stack.getItemMeta();
+        ItemMeta meta = ItemMeta.of(stack);
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color(title));
             List<String> lore = List.of(
@@ -497,11 +500,11 @@ public class BrushLootManager {
             }
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_ATTRIBUTES);
 
-            PersistentDataContainer pdc = meta.getPersistentDataContainer();
+            PersistentDataContainer pdc = PersistentDataContainer.ofEntity(meta);
             pdc.set(tierKey, PersistentDataType.STRING, tier.name());
             pdc.set(geodeKey, PersistentDataType.BYTE, (byte) 1);
             pdc.set(usesKey, PersistentDataType.INTEGER, 1);
-            stack.setItemMeta(meta);
+            meta.apply();
         }
         return stack;
     }
@@ -561,7 +564,7 @@ public class BrushLootManager {
     @SuppressWarnings("deprecation")
     public Item createFishingRod(BrushTier tier) {
         Item stack = Pnx.item("minecraft:fishing_rod", 1);
-        ItemMeta meta = stack.getItemMeta();
+        ItemMeta meta = ItemMeta.of(stack);
         if (meta != null) {
             int uses = fishingUses.getOrDefault(tier, tier.getDefaultUses() + 2);
             String title = plugin.getConfig().getString(
@@ -576,17 +579,17 @@ public class BrushLootManager {
                     ColorUtil.color("&7Поклёвка: " + fishingBiteLabel(tier)),
                     ColorUtil.color("&8Ловите в пруду ивента")
             ));
-            PersistentDataContainer pdc = meta.getPersistentDataContainer();
+            PersistentDataContainer pdc = PersistentDataContainer.ofEntity(meta);
             pdc.set(fishingKey, PersistentDataType.STRING, tier.name());
             pdc.set(fishingUsesKey, PersistentDataType.INTEGER, uses);
             try {
                 meta.setCustomModelData(fishingRodCustomModelData(tier));
             } catch (Throwable ignored) {
             }
-            meta.addEnchant(Enchantment.LURE, lure, true);
-            meta.addEnchant(Enchantment.LUCK_OF_THE_SEA, lure, true);
+            meta.addEnchant(Enchantment.getEnchantment("lure"), lure, true);
+            meta.addEnchant(Enchantment.getEnchantment("luck_of_the_sea"), lure, true);
             meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-            stack.setItemMeta(meta);
+            meta.apply();
         }
         return stack;
     }
@@ -608,18 +611,18 @@ public class BrushLootManager {
     }
 
     public boolean isFishingRod(Item item) {
-        if (item == null || item.getType() != "minecraft:fishing_rod" || !item.hasItemMeta()) {
+        if (item == null || item.getId() != "minecraft:fishing_rod" || !ItemMeta.has(item)) {
             return false;
         }
-        ItemMeta meta = item.getItemMeta();
-        return meta != null && meta.getPersistentDataContainer().has(fishingKey, PersistentDataType.STRING);
+        ItemMeta meta = ItemMeta.of(item);
+        return meta != null && PersistentDataContainer.ofEntity(meta).has(fishingKey, PersistentDataType.STRING);
     }
 
     public BrushTier getFishingRodTier(Item item) {
         if (!isFishingRod(item)) {
             return null;
         }
-        String raw = item.getItemMeta().getPersistentDataContainer().get(fishingKey, PersistentDataType.STRING);
+        String raw = ItemMeta.of(item).getPersistentDataContainer().get(fishingKey, PersistentDataType.STRING);
         if (raw == null) {
             return null;
         }
@@ -635,17 +638,17 @@ public class BrushLootManager {
             return 0;
         }
         int count = 0;
-        PlayerInventory inv = player.getInventory();
+        HumanInventory inv = player.getInventory();
         for (Item item : inv.getStorageContents()) {
             if (isFishingRod(item)) {
                 count += item.getCount();
             }
         }
-        if (isFishingRod(inv.getItemInOffHand())) {
-            count += inv.getItemInOffHand().getCount();
+        if (isFishingRod(inv.getItemInOffhand())) {
+            count += inv.getItemInOffhand().getCount();
         }
-        if (isFishingRod(player.getItemOnCursor())) {
-            count += player.getItemOnCursor().getCount();
+        if (isFishingRod(player.getCursorInventory().getItem())) {
+            count += player.getCursorInventory().getItem().getCount();
         }
         return count;
     }
@@ -655,7 +658,7 @@ public class BrushLootManager {
             return false;
         }
         boolean removed = false;
-        PlayerInventory inv = player.getInventory();
+        HumanInventory inv = player.getInventory();
         Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (isFishingRod(contents[i])) {
@@ -663,11 +666,11 @@ public class BrushLootManager {
                 removed = true;
             }
         }
-        if (isFishingRod(inv.getItemInOffHand())) {
+        if (isFishingRod(inv.getItemInOffhand())) {
             inv.setItemInOffHand(null);
             removed = true;
         }
-        if (isFishingRod(player.getItemOnCursor())) {
+        if (isFishingRod(player.getCursorInventory().getItem())) {
             player.setItemOnCursor(null);
             removed = true;
         }
@@ -682,19 +685,19 @@ public class BrushLootManager {
 
     @SuppressWarnings("deprecation")
     public void consumeFishingRodUse(Player player, Item rod) {
-        if (rod == null || !rod.hasItemMeta()) {
+        if (rod == null || !ItemMeta.has(rod)) {
             return;
         }
-        ItemMeta meta = rod.getItemMeta();
+        ItemMeta meta = ItemMeta.of(rod);
         if (meta == null) {
             return;
         }
-        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        PersistentDataContainer pdc = PersistentDataContainer.ofEntity(meta);
         int remaining = pdc.getOrDefault(fishingUsesKey, PersistentDataType.INTEGER, 1) - 1;
         BrushTier tier = getFishingRodTier(rod);
         if (remaining <= 0) {
             rod.setCount(rod.getCount() - 1);
-            Pnx.play(player.getLocation(), Sound.ENTITY_ITEM_BREAK);
+            Pnx.play(player.getLocation(), Sound.RANDOM_BREAK);
         } else {
             pdc.set(fishingUsesKey, PersistentDataType.INTEGER, remaining);
             if (tier != null) {
@@ -704,7 +707,7 @@ public class BrushLootManager {
                         ColorUtil.color("&8Ловите в пруду ивента")
                 ));
             }
-            rod.setItemMeta(meta);
+            meta.apply();
         }
     }
 
@@ -731,19 +734,19 @@ public class BrushLootManager {
     }
 
     public boolean isReagentItem(Item item) {
-        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+        if (item == null || Pnx.isAir(item) || !ItemMeta.has(item)) {
             return false;
         }
-        ItemMeta meta = item.getItemMeta();
-        return meta != null && meta.getPersistentDataContainer().has(reagentKey, PersistentDataType.BYTE);
+        ItemMeta meta = ItemMeta.of(item);
+        return meta != null && PersistentDataContainer.ofEntity(meta).has(reagentKey, PersistentDataType.BYTE);
     }
 
     public boolean isGeodeItem(Item item) {
-        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+        if (item == null || Pnx.isAir(item) || !ItemMeta.has(item)) {
             return false;
         }
-        ItemMeta meta = item.getItemMeta();
-        return meta != null && meta.getPersistentDataContainer().has(geodeKey, PersistentDataType.BYTE);
+        ItemMeta meta = ItemMeta.of(item);
+        return meta != null && PersistentDataContainer.ofEntity(meta).has(geodeKey, PersistentDataType.BYTE);
     }
 
     public BrushTier getGeodeTier(Item item) {
@@ -762,14 +765,14 @@ public class BrushLootManager {
                 return true;
             }
         }
-        return isReagentItem(player.getInventory().getItemInOffHand());
+        return isReagentItem(player.getInventory().getItemInOffhand());
     }
 
     public BrushTier findAndConsumeReagent(Player player) {
         if (player == null) {
             return null;
         }
-        PlayerInventory inv = player.getInventory();
+        HumanInventory inv = player.getInventory();
 
         Item main = inv.getItemInMainHand();
         if (isReagentItem(main)) {
@@ -778,7 +781,7 @@ public class BrushLootManager {
             return tier;
         }
 
-        Item off = inv.getItemInOffHand();
+        Item off = inv.getItemInOffhand();
         if (isReagentItem(off)) {
             BrushTier tier = getBrushTier(off);
             off.setCount(off.getCount() - 1);
@@ -807,14 +810,14 @@ public class BrushLootManager {
      * Определяет редкость кисточки, реагента или древней жеоды (или null, если это обычный предмет).
      */
     public BrushTier getBrushTier(Item item) {
-        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+        if (item == null || Pnx.isAir(item) || !ItemMeta.has(item)) {
             return null;
         }
-        ItemMeta meta = item.getItemMeta();
+        ItemMeta meta = ItemMeta.of(item);
         if (meta == null) {
             return null;
         }
-        String raw = meta.getPersistentDataContainer().get(tierKey, PersistentDataType.STRING);
+        String raw = PersistentDataContainer.ofEntity(meta).get(tierKey, PersistentDataType.STRING);
         if (raw == null) {
             return null;
         }
@@ -840,17 +843,17 @@ public class BrushLootManager {
             return 0;
         }
         int count = 0;
-        PlayerInventory inv = player.getInventory();
+        HumanInventory inv = player.getInventory();
         for (Item item : inv.getStorageContents()) {
             if (getBrushTier(item) != null) {
                 count += item.getCount();
             }
         }
-        Item off = inv.getItemInOffHand();
+        Item off = inv.getItemInOffhand();
         if (getBrushTier(off) != null) {
             count += off.getCount();
         }
-        Item cursor = player.getItemOnCursor();
+        Item cursor = player.getCursorInventory().getItem();
         if (getBrushTier(cursor) != null) {
             count += cursor.getCount();
         }
@@ -869,7 +872,7 @@ public class BrushLootManager {
             return false;
         }
         boolean removed = false;
-        PlayerInventory inv = player.getInventory();
+        HumanInventory inv = player.getInventory();
         Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (isTemporaryEventItem(contents[i])) {
@@ -877,11 +880,11 @@ public class BrushLootManager {
                 removed = true;
             }
         }
-        if (isTemporaryEventItem(inv.getItemInOffHand())) {
+        if (isTemporaryEventItem(inv.getItemInOffhand())) {
             inv.setItemInOffHand(null);
             removed = true;
         }
-        if (isTemporaryEventItem(player.getItemOnCursor())) {
+        if (isTemporaryEventItem(player.getCursorInventory().getItem())) {
             player.setItemOnCursor(null);
             removed = true;
         }
@@ -896,7 +899,7 @@ public class BrushLootManager {
             return false;
         }
         boolean removed = false;
-        PlayerInventory inv = player.getInventory();
+        HumanInventory inv = player.getInventory();
         Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (isGeodeItem(contents[i])) {
@@ -904,11 +907,11 @@ public class BrushLootManager {
                 removed = true;
             }
         }
-        if (isGeodeItem(inv.getItemInOffHand())) {
+        if (isGeodeItem(inv.getItemInOffhand())) {
             inv.setItemInOffHand(null);
             removed = true;
         }
-        if (isGeodeItem(player.getItemOnCursor())) {
+        if (isGeodeItem(player.getCursorInventory().getItem())) {
             player.setItemOnCursor(null);
             removed = true;
         }
@@ -923,7 +926,7 @@ public class BrushLootManager {
             return false;
         }
         boolean removed = false;
-        PlayerInventory inv = player.getInventory();
+        HumanInventory inv = player.getInventory();
         Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (getBrushTier(contents[i]) != null) {
@@ -931,11 +934,11 @@ public class BrushLootManager {
                 removed = true;
             }
         }
-        if (getBrushTier(inv.getItemInOffHand()) != null) {
+        if (getBrushTier(inv.getItemInOffhand()) != null) {
             inv.setItemInOffHand(null);
             removed = true;
         }
-        if (getBrushTier(player.getItemOnCursor()) != null) {
+        if (getBrushTier(player.getCursorInventory().getItem()) != null) {
             player.setItemOnCursor(null);
             removed = true;
         }
@@ -959,20 +962,20 @@ public class BrushLootManager {
 
     @SuppressWarnings("deprecation")
     public void consumeBrushUse(Player player, Item brush) {
-        if (brush == null || !brush.hasItemMeta()) {
+        if (brush == null || !ItemMeta.has(brush)) {
             return;
         }
-        ItemMeta meta = brush.getItemMeta();
+        ItemMeta meta = ItemMeta.of(brush);
         if (meta == null) {
             return;
         }
-        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        PersistentDataContainer pdc = PersistentDataContainer.ofEntity(meta);
         int remaining = pdc.getOrDefault(usesKey, PersistentDataType.INTEGER, 1) - 1;
         BrushTier tier = getBrushTier(brush);
 
         if (remaining <= 0) {
             brush.setCount(brush.getCount() - 1);
-            Pnx.play(player.getLocation(), Sound.ENTITY_ITEM_BREAK);
+            Pnx.play(player.getLocation(), Sound.RANDOM_BREAK);
         } else {
             pdc.set(usesKey, PersistentDataType.INTEGER, remaining);
             if (tier != null) {
@@ -982,7 +985,7 @@ public class BrushLootManager {
                         ColorUtil.color("&8Нажмите по песку на пляже")
                 ));
             }
-            brush.setItemMeta(meta);
+            meta.apply();
         }
     }
 

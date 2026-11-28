@@ -1,5 +1,10 @@
 package ru.geyserevent.boss;
 
+import ru.geyserevent.shim.*;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.entity.EntityLiving;
+
 import ru.geyserevent.pnx.Pnx;
 
 import org.powernukkitx.Server;
@@ -37,7 +42,7 @@ public class BossAbilityController {
     }
 
     public void castNextRotationAbility(EntityLiving boss) {
-        if (boss == null || boss.isDead() || !boss.isValid()) {
+        if (boss == null || boss.isAlive() == false || (boss.isClosed())) {
             return;
         }
         PluginConfig cfg = plugin.getPluginConfig();
@@ -61,7 +66,7 @@ public class BossAbilityController {
     }
 
     public int executeAbility(EntityLiving boss, BossAbilityType type) {
-        if (boss == null || boss.isDead() || !boss.isValid()) {
+        if (boss == null || boss.isAlive() == false || (boss.isClosed())) {
             return 0;
         }
         return switch (type) {
@@ -89,8 +94,8 @@ public class BossAbilityController {
         }
 
         boss.swingMainHand();
-        Pnx.play(bossLoc, Sound.ENTITY_PIGLIN_BRUTE_ANGRY);
-        Pnx.play(bossLoc, Sound.BLOCK_CHAIN_BREAK);
+        Pnx.play(bossLoc, Sound.MOB_PIGLIN_BRUTE_ANGRY);
+        Pnx.play(bossLoc, Sound.DIG_CHAIN);
         // FPS-оптимизация (v1.20.3): 22 -> 12 частиц
         Pnx.particle(null);
 
@@ -103,19 +108,19 @@ public class BossAbilityController {
             Location playerLoc = target.getLocation();
             drawParticleLineForPlayer(target, bossLoc.clone().add(0, 1.3, 0), playerLoc.clone().add(0, 1.0, 0), Particle.SOUL_FIRE_FLAME, 0.7);
 
-            Vector toBoss = bossLoc.toVector().subtract(playerLoc.toVector());
+            Vector3 toBoss = bossLoc.subtract(playerLoc);
             toBoss.setY(0);
             if (toBoss.lengthSquared() > 0.01) {
                 toBoss.normalize().multiply(horizStrength);
             }
             toBoss.setY(vertBoost);
-            target.setVelocity(toBoss);
+            Pnx.velocity(target, toBoss);
 
             if (damage > 0) {
-                target.damage(damage);
+                Pnx.damage(target, damage);
             }
             if (slowTicks > 0) {
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slowTicks, 1, false, false, true));
+                Pnx.addEffect(target, "SLOWNESS".toLowerCase(), slowTicks, 1);
             }
             Pnx.play(playerLoc, Sound.ITEM_TRIDENT_RIPTIDE_3);
             sendActionBar(target, "§6§l⚡ §eБосс притянул вас к себе!");
@@ -141,8 +146,8 @@ public class BossAbilityController {
         }
 
         boss.swingMainHand();
-        Pnx.play(bossLoc, Sound.ENTITY_GENERIC_EXPLODE);
-        Pnx.play(bossLoc, Sound.ENTITY_PIGLIN_BRUTE_ANGRY);
+        Pnx.play(bossLoc, Sound.RANDOM_EXPLODE);
+        Pnx.play(bossLoc, Sound.MOB_PIGLIN_BRUTE_ANGRY);
 
         spawnShockwaveRing(bossLoc.clone().add(0, 0.3, 0), Math.min(cfg.getAbilityRadius(), 15.0));
 
@@ -152,7 +157,7 @@ public class BossAbilityController {
 
         for (Player target : targets) {
             Location playerLoc = target.getLocation();
-            Vector fromBoss = playerLoc.toVector().subtract(bossLoc.toVector());
+            Vector3 fromBoss = playerLoc.subtract(bossLoc);
             fromBoss.setY(0);
             if (fromBoss.lengthSquared() < 0.01) {
                 fromBoss = new Vector3(
@@ -162,10 +167,10 @@ public class BossAbilityController {
                 );
             }
             fromBoss.normalize().multiply(horizStrength).setY(vertBoost);
-            target.setVelocity(fromBoss);
+            Pnx.velocity(target, fromBoss);
 
             if (damage > 0) {
-                target.damage(damage);
+                Pnx.damage(target, damage);
             }
             Pnx.particle(null);
             sendActionBar(target, "§c§l✦ §eУдарная волна отбросила вас!");
@@ -192,7 +197,7 @@ public class BossAbilityController {
 
         boss.swingMainHand();
 
-        Vector lookDir = bossLoc.getDirection().setY(0);
+        Vector3 lookDir = Pnx.direction(bossLoc).setY(0);
         if (lookDir.lengthSquared() < 0.01) {
             lookDir = new Vector3(0, 0, 1);
         } else {
@@ -201,15 +206,15 @@ public class BossAbilityController {
 
         Location gatherPoint = bossLoc.clone().add(lookDir.multiply(cfg.getGatherDistanceInFront()));
         gatherPoint.setY(bossLoc.getY());
-        if (gatherPoint.getBlock().getType().isSolid()) {
+        if (gatherPoint.getLevelBlock().isSolid()) {
             gatherPoint.add(0, 1.0, 0);
-            if (gatherPoint.getBlock().getType().isSolid()) {
+            if (gatherPoint.getLevelBlock().isSolid()) {
                 gatherPoint = bossLoc.clone().add(0, 0.2, 0);
             }
         }
 
-        Pnx.play(gatherPoint, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE);
-        Pnx.play(gatherPoint, Sound.ENTITY_ENDERMAN_TELEPORT);
+        Pnx.play(gatherPoint, Sound.RESPAWN_ANCHOR_CHARGE);
+        Pnx.play(gatherPoint, Sound.MOB_ENDERMEN_PORTAL);
         // FPS-оптимизация (v1.20.3): 40 -> 20, 20 -> 10
         Pnx.particle(null);
         Pnx.particle(null);
@@ -226,15 +231,15 @@ public class BossAbilityController {
             destination.setPitch(oldLoc.getPitch());
 
             target.teleport(destination);
-            target.setVelocity(new Vector3(0, -0.15, 0));
+            Pnx.velocity(target, new Vector3(0, -0.15, 0));
 
             if (damage > 0) {
-                target.damage(damage);
+                Pnx.damage(target, damage);
             }
             if (slowTicks > 0) {
-                target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slowTicks, 2, false, false, true));
+                Pnx.addEffect(target, "SLOWNESS".toLowerCase(), slowTicks, 2);
             }
-            Pnx.play(destination, Sound.BLOCK_RESPAWN_ANCHOR_SET_SPAWN);
+            Pnx.play(destination, Sound.RESPAWN_ANCHOR_SET_SPAWN);
             sendActionBar(target, "§d§l✦ §fБосс стянул всех в одну точку!");
         }
 
@@ -252,7 +257,7 @@ public class BossAbilityController {
      */
     public int summonMinions(EntityLiving boss, boolean force) {
         PluginConfig cfg = plugin.getPluginConfig();
-        if (!cfg.isMinionsEnabled() || boss == null || boss.isDead()) {
+        if (!cfg.isMinionsEnabled() || boss == null || boss.isAlive() == false) {
             return 0;
         }
 
@@ -296,8 +301,8 @@ public class BossAbilityController {
         }
 
         if (spawned > 0) {
-            Pnx.play(bossLoc, Sound.BLOCK_PORTAL_TRAVEL);
-            Pnx.play(bossLoc, Sound.ENTITY_PIGLIN_BRUTE_ANGRY);
+            Pnx.play(bossLoc, Sound.PORTAL_TRAVEL);
+            Pnx.play(bossLoc, Sound.MOB_PIGLIN_BRUTE_ANGRY);
         }
 
         return spawned;
@@ -321,9 +326,9 @@ public class BossAbilityController {
     private void configureMinion(EntityLiving minion, List<Player> nearbyPlayers, double health,
                                  double damage, double scale, String nameFormat, String weapon,
                                  NamespacedKey extraTag) {
-        minion.getPersistentDataContainer().set(minionKey, PersistentDataType.BYTE, (byte) 1);
+        PersistentDataContainer.ofEntity(minion).set(minionKey, PersistentDataType.BYTE, (byte) 1);
         if (extraTag != null) {
-            minion.getPersistentDataContainer().set(extraTag, PersistentDataType.BYTE, (byte) 1);
+            PersistentDataContainer.ofEntity(minion).set(extraTag, PersistentDataType.BYTE, (byte) 1);
         }
         minion.setRemoveWhenFarAway(false);
         minion.setNameTagVisible(true);
@@ -346,10 +351,10 @@ public class BossAbilityController {
         EntityEquipment equip = minion.getEquipment();
         if (equip != null && weapon != null && weapon != "minecraft:air") {
             Item item = Pnx.item(weapon);
-            ItemMeta meta = item.getItemMeta();
+            ItemMeta meta = ItemMeta.of(item);
             if (meta != null) {
                 meta.setUnbreakable(true);
-                item.setItemMeta(meta);
+                meta.apply();
             }
             equip.setItemInMainHand(item);
             equip.setItemInMainHandDropChance(0.0f);
@@ -380,7 +385,7 @@ public class BossAbilityController {
         if (weapon == null || weapon == "minecraft:air") {
             disarmIllager(minion);
             Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
-                if (minion.isValid() && !minion.isDead()) {
+                if ((!minion.isClosed()) && !minion.isAlive() == false) {
                     disarmIllager(minion);
                 }
             }, (int) 1L);
@@ -419,7 +424,7 @@ public class BossAbilityController {
     }
 
     public void updateMinionName(EntityLiving minion) {
-        if (minion == null || minion.isDead()) {
+        if (minion == null || minion.isAlive() == false) {
             return;
         }
         String raw = plugin.getPluginConfig().getMinionName()
@@ -431,7 +436,7 @@ public class BossAbilityController {
         if (entity == null) {
             return false;
         }
-        return entity.getPersistentDataContainer().has(minionKey, PersistentDataType.BYTE);
+        return PersistentDataContainer.ofEntity(entity).has(minionKey, PersistentDataType.BYTE);
     }
 
     public void cleanupDeadMinions() {
@@ -439,8 +444,8 @@ public class BossAbilityController {
         while (it.hasNext()) {
             UUID uuid = it.next();
             Entity entity = Bukkit.getEntity(uuid);
-            if (entity == null || entity.isDead() || !entity.isValid()) {
-                it.remove();
+            if (entity == null || entity.isAlive() == false || (entity.isClosed())) {
+                Pnx.remove(it);
             }
         }
     }
@@ -448,8 +453,8 @@ public class BossAbilityController {
     public void removeAllMinions() {
         for (UUID uuid : activeMinions) {
             Entity entity = Bukkit.getEntity(uuid);
-            if (entity != null && entity.isValid()) {
-                entity.remove();
+            if (entity != null && (!entity.isClosed())) {
+                Pnx.remove(entity);
             }
         }
         activeMinions.clear();
@@ -468,7 +473,7 @@ public class BossAbilityController {
         }
         double radiusSq = radius * radius;
         for (Player player : world.getPlayers()) {
-            if (player.isDead() || !player.isValid()) {
+            if (player.isAlive() == false || (player.isClosed())) {
                 continue;
             }
             GameMode gm = player.getGamemode();
@@ -496,12 +501,12 @@ public class BossAbilityController {
         if (!plugin.getPluginConfig().isNpcsIgnoreInvisibility()) {
             return;
         }
-        if (boss == null || boss.isDead() || !boss.isValid()) {
+        if (boss == null || boss.isAlive() == false || (boss.isClosed())) {
             return;
         }
 
         // Сам Босс тоже не должен становиться невидимым (сплэш/остаточные зелья)
-        boss.removePotionEffect(PotionEffectType.INVISIBILITY);
+        Pnx.removeEffect(boss, "INVISIBILITY".toLowerCase());
 
         if (activeMinions.isEmpty()) {
             ensureMobTarget(boss, boss.getLocation(), Math.max(
@@ -521,10 +526,10 @@ public class BossAbilityController {
 
         for (UUID uuid : activeMinions) {
             Entity entity = Bukkit.getEntity(uuid);
-            if (!(entity instanceof EntityLiving minion) || minion.isDead() || !minion.isValid()) {
+            if (!(entity instanceof EntityLiving minion) || minion.isAlive() == false || (minion.isClosed())) {
                 continue;
             }
-            minion.removePotionEffect(PotionEffectType.INVISIBILITY);
+            Pnx.removeEffect(minion, "INVISIBILITY".toLowerCase());
             if (!candidates.isEmpty()) {
                 ensureMobTarget(minion, candidates);
             }
@@ -540,7 +545,7 @@ public class BossAbilityController {
             return;
         }
         EntityLiving current = bukkitMob.getTarget();
-        if (current != null && current.isValid() && !current.isDead() && current instanceof Player) {
+        if (current != null && (!current.isClosed()) && !current.isAlive() == false && current instanceof Player) {
             // У моба уже есть живая цель-игрок (даже если он невидим — бей его!)
             return;
         }
@@ -568,7 +573,7 @@ public class BossAbilityController {
             return;
         }
         EntityLiving current = bukkitMob.getTarget();
-        if (current != null && current.isValid() && !current.isDead() && current instanceof Player) {
+        if (current != null && (!current.isClosed()) && !current.isAlive() == false && current instanceof Player) {
             return;
         }
         List<Player> players = getTargetPlayersInRadius(center, radius);
@@ -588,7 +593,7 @@ public class BossAbilityController {
         if (distance <= 0.1) {
             return;
         }
-        Vector dir = end.toVector().subtract(start.toVector()).normalize().multiply(step);
+        Vector3 dir = end.subtract(start).normalize().multiply(step);
         Location cur = start.clone();
         int steps = (int) Math.min(40, distance / step);
         for (int i = 0; i < steps; i++) {
@@ -610,7 +615,7 @@ public class BossAbilityController {
         if (distance <= 0.1) {
             return;
         }
-        Vector dir = end.toVector().subtract(start.toVector()).normalize().multiply(step);
+        Vector3 dir = end.subtract(start).normalize().multiply(step);
         Location cur = start.clone();
         // FPS-оптимизация: максимум 12 точек на линию (вместо 40)
         int steps = (int) Math.min(12, distance / step);
@@ -641,7 +646,7 @@ public class BossAbilityController {
     @SuppressWarnings("deprecation")
     private void sendActionBar(Player player, String message) {
         try {
-            player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(message));
+            Pnx.actionBar(player, message);
         } catch (Throwable ignored) {
         }
     }
@@ -680,7 +685,7 @@ public class BossAbilityController {
 
     public static Item createBossAxe(PluginConfig cfg) {
         Item item = new Item(cfg.getBossWeaponMaterial());
-        ItemMeta meta = item.getItemMeta();
+        ItemMeta meta = ItemMeta.of(item);
         if (meta != null) {
             meta.setDisplayName(cfg.getBossWeaponName());
             meta.setUnbreakable(true);
@@ -691,7 +696,7 @@ public class BossAbilityController {
                 }
                 meta.addItemFlags(ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_UNBREAKABLE, ItemFlag.HIDE_ATTRIBUTES);
             }
-            item.setItemMeta(meta);
+            meta.apply();
         }
         return item;
     }

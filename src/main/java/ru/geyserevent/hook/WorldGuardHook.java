@@ -1,5 +1,7 @@
 package ru.geyserevent.hook;
 
+import ru.geyserevent.shim.*;
+
 import org.powernukkitx.level.Level;
 import org.powernukkitx.level.Location;
 
