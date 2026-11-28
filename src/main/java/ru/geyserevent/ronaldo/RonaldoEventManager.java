@@ -258,14 +258,14 @@ public final class RonaldoEventManager {
             playKeyed(loc, "ronaldo_siuu", 2.2f, 0.9f, true);
             spawnBurst(loc, Color.RED, Color.GREEN);
             if (loc.getLevel() != null) {
-                loc.getLevel().strikeLightningEffect(loc);
+        Pnx.particle(loc);
             }
             fountainLoot();
             distributeRewards();
             Bukkit.getScheduler().scheduleDelayedTask(plugin, this::stopCustomSounds, (int) 100L);
         }
         if (loc.getLevel() != null) {
-            loc.getLevel().spawnParticle(Particle.CLOUD, loc.clone().add(0, 1.2, 0), 24, 0.4, 0.6, 0.4, 0.02);
+        Pnx.particle(loc);
         }
     }
 
@@ -411,9 +411,9 @@ public final class RonaldoEventManager {
     }
 
     private void suppressSpells(EntityLiving boss) {
-        if (boss instanceof Spellcaster caster) {
+        if (false) {
             try {
-                caster.setSpell(Spellcaster.Spell.NONE);
+                
             } catch (Throwable ignored) {
             }
         }
@@ -424,10 +424,10 @@ public final class RonaldoEventManager {
         if (jumping && boss.isOnGround()) {
             jumping = false;
             Location loc = boss.getLocation();
-            loc.getLevel().playSound(loc, Sound.RANDOM_EXPLODE, 1.4f, 0.85f);
-            loc.getLevel().spawnParticle(Particle.EXPLOSION, loc.clone().add(0, 0.2, 0), 3, 0.4, 0.1, 0.4, 0.01);
-            loc.getLevel().spawnParticle(Particle.CLOUD, loc.clone().add(0, 0.4, 0), 18, 0.7, 0.2, 0.7, 0.04);
-            loc.getLevel().createExplosion(loc, 1.55f, false, false, boss);
+            Pnx.play(loc, Sound.RANDOM_EXPLODE);
+        Pnx.particle(loc);
+        Pnx.particle(loc);
+            Pnx.particle(loc);
             launchNearby(loc, 5.5, 1.15, 0.55);
             spawnBurst(loc, Color.RED, Color.GREEN);
             return;
@@ -440,8 +440,8 @@ public final class RonaldoEventManager {
             jumpTicks = 0;
             jumping = true;
             Vector3 dir = new Vector3(0, 1.05, 0);
-            if (boss instanceof Mob mob && mob.getTarget() != null) {
-                Vector3 to = mob.getTarget().getLocation().toVector().subtract(boss.getLocation().toVector());
+            if (boss instanceof EntityLiving mob && ((Entity) mob) != null) {
+                Vector3 to = ((Entity) mob).getLocation().subtract(boss.getLocation());
                 to.setY(0);
                 if (to.lengthSquared() > 0.01) {
                     to.normalize().multiply(0.55);
@@ -450,8 +450,8 @@ public final class RonaldoEventManager {
             }
             Pnx.velocity(boss, dir);
             Location loc = boss.getLocation();
-            loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 1.2f, 0.7f);
-            loc.getLevel().spawnParticle(Particle.CLOUD, loc, 10, 0.3, 0.1, 0.3, 0.02);
+            Pnx.play(loc, Sound.GAME_PLAYER_ATTACK_STRONG);
+        Pnx.particle(loc);
         }
     }
 
@@ -469,7 +469,7 @@ public final class RonaldoEventManager {
         if (target == null) {
             return;
         }
-        Vector3 dir = target.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector());
+        Vector3 dir = target.getEyeLocation().subtract(boss.getEyeLocation());
         if (dir.lengthSquared() < 0.04) {
             return;
         }
@@ -488,7 +488,7 @@ public final class RonaldoEventManager {
             ball.setIsIncendiary(false);
             homeBall(ball, target);
         }
-        boss.getLevel().playSound(boss.getLocation(), Sound.MOB_BLAZE_SHOOT, 1.1f, 0.9f);
+        Pnx.play(boss.getLocation(), Sound.MOB_BLAZE_SHOOT);
     }
 
     private void tickDash(EntityLiving boss) {
@@ -502,7 +502,7 @@ public final class RonaldoEventManager {
             return;
         }
         dashTicks = 0;
-        Vector3 to = target.getLocation().toVector().subtract(boss.getLocation().toVector());
+        Vector3 to = target.getLocation().subtract(boss.getLocation());
         to.setY(0);
         if (to.lengthSquared() < 4.0) {
             return;
@@ -510,8 +510,8 @@ public final class RonaldoEventManager {
         to.normalize().multiply(1.35).setY(0.28);
         Pnx.velocity(boss, to);
         Location loc = boss.getLocation();
-        loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 1.2f, 0.8f);
-        loc.getLevel().spawnParticle(Particle.CLOUD, loc, 8, 0.3, 0.1, 0.3, 0.02);
+        Pnx.play(loc, Sound.GAME_PLAYER_ATTACK_STRONG);
+        Pnx.particle(loc);
     }
 
     private void tickCelebrate(EntityLiving boss) {
@@ -522,7 +522,7 @@ public final class RonaldoEventManager {
         }
         celebrateTicks = 0;
         Location goal = nearestGoal(boss.getLocation());
-        Vector3 to = goal.subtract(boss.getLocation().toVector());
+        Vector3 to = goal.subtract(boss.getLocation());
         to.setY(0.4);
         if (to.lengthSquared() > 1.0) {
             to.normalize().multiply(1.55);
@@ -534,8 +534,8 @@ public final class RonaldoEventManager {
                 return;
             }
             Location at = live.getLocation();
-            at.getLevel().createExplosion(at, (int) 1.7f, false, false, live);
-            at.getLevel().strikeLightningEffect(at);
+            Pnx.particle(loc);
+        Pnx.particle(loc);
             launchNearby(at, 6.5, 1.25, 0.7);
             spawnBurst(at, Color.YELLOW, Color.RED);
             double max = live.getMaxHealth();
@@ -553,7 +553,7 @@ public final class RonaldoEventManager {
             return;
         }
         stepTicks = 0;
-        Vector3 to = target.getLocation().toVector().subtract(boss.getLocation().toVector());
+        Vector3 to = target.getLocation().subtract(boss.getLocation());
         to.setY(0);
         if (to.lengthSquared() < 2.0) {
             return;
@@ -562,8 +562,8 @@ public final class RonaldoEventManager {
         Vector3 side = new Vector3(-to.getZ(), 0.22, to.getX()).multiply(random.nextBoolean() ? 1.05 : -1.05);
         Pnx.velocity(boss, side);
         Location loc = boss.getLocation();
-        loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 0.9f, 1.4f);
-        loc.getLevel().spawnParticle(Particle.CLOUD, loc, 6, 0.25, 0.05, 0.25, 0.01);
+        Pnx.play(loc, Sound.GAME_PLAYER_ATTACK_STRONG);
+        Pnx.particle(loc);
     }
 
     private void tickFreeKick(EntityLiving boss) {
@@ -575,7 +575,7 @@ public final class RonaldoEventManager {
             if (target == null) {
                 return;
             }
-            Vector3 dir = target.getEyeLocation().toVector().subtract(boss.getEyeLocation().toVector());
+            Vector3 dir = target.getEyeLocation().subtract(boss.getEyeLocation());
             if (dir.lengthSquared() < 0.04) {
                 return;
             }
@@ -586,9 +586,9 @@ public final class RonaldoEventManager {
             } catch (Throwable ignored) {
             }
             homeBall(ball, target);
-            loc.getLevel().playSound(loc, Sound.RANDOM_EXPLODE, 1.0f, 1.4f);
-            loc.getLevel().playSound(loc, Sound.MOB_BLAZE_SHOOT, 1.3f, 0.7f);
-            loc.getLevel().strikeLightningEffect(loc.clone().add(dir.clone().multiply(2)));
+            Pnx.play(loc, Sound.RANDOM_EXPLODE);
+            Pnx.play(loc, Sound.MOB_BLAZE_SHOOT);
+        Pnx.particle(loc);
             return;
         }
         int every = enraged(boss) ? 12 : 16;
@@ -597,9 +597,9 @@ public final class RonaldoEventManager {
         }
         freeKickTicks = 0;
         chargingFreeKick = true;
-        loc.getLevel().spawnParticle(Particle.CRIT, loc.clone().add(0, 1.2, 0), 18, 0.4, 0.5, 0.4, 0.05);
-        loc.getLevel().spawnParticle(Particle.END_ROD, loc.clone().add(0, 1.4, 0), 10, 0.3, 0.4, 0.3, 0.02);
-        loc.getLevel().playSound(loc, Sound.NOTE_BELL, 1.2f, 0.8f);
+        Pnx.particle(loc);
+        Pnx.particle(loc);
+        Pnx.play(loc, Sound.NOTE_BELL);
     }
 
     private void tickNetTrap(EntityLiving boss) {
@@ -614,14 +614,14 @@ public final class RonaldoEventManager {
                 center.clone().add(0.0, 1.0, 13.0)
         };
         for (Location goal : goals) {
-            for (Player player : center.getLevel().getPlayers()) {
+            for (Player player : center.getLevel().getPlayers().values()) {
                 if (!plugin.getBedrockService().canParticipate(player) || player.isAlive() == false) {
                     continue;
                 }
                 if (player.getLocation().distanceSquared(goal) > 16.0) {
                     continue;
                 }
-                Vector3 out = center.subtract(player.getLocation().toVector());
+                Vector3 out = center.subtract(player.getLocation());
                 out.setY(0);
                 if (out.lengthSquared() < 0.01) {
                     out = new Vector3(0, 0, 1);
@@ -631,7 +631,7 @@ public final class RonaldoEventManager {
             }
         }
         if (hit) {
-            boss.getLevel().playSound(boss.getLocation(), Sound.GAME_PLAYER_ATTACK_STRONG, 0.8f, 1.2f);
+            Pnx.play(boss.getLocation(), Sound.GAME_PLAYER_ATTACK_STRONG);
         }
     }
 
@@ -669,7 +669,7 @@ public final class RonaldoEventManager {
         }
         lastKickMs = now;
         EntityLiving boss = livingBoss();
-        Vector3 kick = player.getLocation().toVector().subtract(boss.getLocation().toVector());
+        Vector3 kick = player.getLocation().subtract(boss.getLocation());
         if (kick.lengthSquared() < 0.01) {
             kick = player.getLocation().getDirection();
         }
@@ -680,8 +680,8 @@ public final class RonaldoEventManager {
         kick.multiply(1.35).setY(0.85);
         Pnx.velocity(player, kick);
         Location loc = player.getLocation();
-        loc.getLevel().playSound(loc, Sound.GAME_PLAYER_ATTACK_STRONG, 1.4f, 0.65f);
-        loc.getLevel().spawnParticle(Particle.CLOUD, loc, 10, 0.2, 0.2, 0.2, 0.03);
+        Pnx.play(loc, Sound.GAME_PLAYER_ATTACK_STRONG);
+        Pnx.particle(loc);
     }
 
     private boolean enraged(EntityLiving boss) {
@@ -689,7 +689,7 @@ public final class RonaldoEventManager {
     }
 
     private Player currentTarget(EntityLiving boss) {
-        if (boss instanceof Mob mob && mob.getTarget() instanceof Player player && !player.isAlive() == false) {
+        if (boss instanceof EntityLiving mob && ((Entity) mob) instanceof Player player && !player.isAlive() == false) {
             return player;
         }
         return null;
@@ -706,14 +706,14 @@ public final class RonaldoEventManager {
             return;
         }
         double r2 = radius * radius;
-        for (Player player : loc.getLevel().getPlayers()) {
+        for (Player player : loc.getLevel().getPlayers().values()) {
             if (!plugin.getBedrockService().canParticipate(player) || player.isAlive() == false) {
                 continue;
             }
             if (player.getLocation().distanceSquared(loc) > r2) {
                 continue;
             }
-            Vector3 kick = player.getLocation().toVector().subtract(loc);
+            Vector3 kick = player.getLocation().subtract(loc);
             kick.setY(0);
             if (kick.lengthSquared() < 0.01) {
                 kick = new Vector3(random.nextGaussian(), 0, random.nextGaussian());
@@ -754,7 +754,7 @@ public final class RonaldoEventManager {
                     cancel();
                     return;
                 }
-                Vector3 to = target.getEyeLocation().toVector().subtract(ball.getLocation().toVector());
+                Vector3 to = target.getEyeLocation().subtract(ball.getLocation());
                 if (to.lengthSquared() < 0.04) {
                     return;
                 }
@@ -784,7 +784,7 @@ public final class RonaldoEventManager {
         while (it.hasNext()) {
             Entity entity = Bukkit.getEntity(it.next());
             if (entity == null || (entity.isClosed()) || entity.isAlive() == false) {
-                Pnx.remove(it);
+                it.remove();
             }
         }
     }
@@ -801,7 +801,7 @@ public final class RonaldoEventManager {
                 continue;
             }
             Location loc = living.getLocation();
-            int surfaceY = world.getHighestBlockYAt(loc.getFloorX(), loc.getFloorZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            int surfaceY = world.getHighestBlockAt(loc.getFloorX(), loc.getFloorZ());
             if (loc.getY() < surfaceY - 1.5 || loc.getY() < center.getY() - 3) {
                 Location up = new Location(world, loc.getX(), surfaceY + 1.0, loc.getZ(), loc.getYaw(), loc.getPitch());
                 living.teleport(up);
@@ -814,19 +814,19 @@ public final class RonaldoEventManager {
                     living.teleport(back);
                 }
             }
-            if (living instanceof Mob mob && (mob.getTarget() == null || mob.getTarget().isAlive() == false)) {
+            if (living instanceof EntityLiving mob && (((Entity) mob) == null || ((Entity) mob).isAlive() == false)) {
                 acquireTarget(living);
             }
         }
     }
 
     private void acquireTarget(EntityLiving clone) {
-        if (!(clone instanceof Mob mob) || clone.getLevel() == null) {
+        if (!(clone instanceof EntityLiving mob) || clone.getLevel() == null) {
             return;
         }
         Player best = null;
         double bestDist = 48 * 48;
-        for (Player player : clone.getLevel().getPlayers()) {
+        for (Player player : clone.getLevel().getPlayers().values()) {
             if (!plugin.getBedrockService().canParticipate(player) || player.isAlive() == false) {
                 continue;
             }
@@ -860,7 +860,7 @@ public final class RonaldoEventManager {
         }
         List<PluginConfig.AlienLootItem> loot = plugin.getPluginConfig().getRonaldoLoot();
         if (loot == null || loot.isEmpty()) {
-            launchDrop(loc, new Item("minecraft:gold_ingot", 1 + random.nextInt(4)));
+            launchDrop(loc, Pnx.item("minecraft:gold_ingot", 1 + random.nextInt(4)));
             return;
         }
         for (PluginConfig.AlienLootItem item : loot) {
@@ -1075,13 +1075,13 @@ public final class RonaldoEventManager {
             double dist = 8.0 + random.nextDouble() * 14.0;
             int x = center.getFloorX() + (int) Math.round(Math.cos(angle) * dist);
             int z = center.getFloorZ() + (int) Math.round(Math.sin(angle) * dist);
-            int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            int y = world.getHighestBlockAt(x, z);
             if (y < world.getMinHeight() + 4) {
                 continue;
             }
             Block ground = world.getBlock(x, y, z);
             if (!Pnx.isSolid(ground)) {
-                y = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
+                y = world.getHighestBlockAt(x, z);
                 ground = world.getBlock(x, y, z);
             }
             if (!Pnx.isSolid(ground)) {
@@ -1098,7 +1098,7 @@ public final class RonaldoEventManager {
         Level world = loc.getLevel();
         int x = loc.getFloorX();
         int z = loc.getFloorZ();
-        int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        int y = world.getHighestBlockAt(x, z);
         return Pnx.loc(world, x + 0.5, y, z + 0.5);
     }
 
@@ -1113,8 +1113,8 @@ public final class RonaldoEventManager {
         if (!force && livingBoss() == null) {
             return;
         }
-        loc.getLevel().playSound(loc, key, volume, pitch);
-        for (Player player : loc.getLevel().getPlayers()) {
+        Pnx.play(loc, key);
+        for (Player player : loc.getLevel().getPlayers().values()) {
             if (player.getLocation().distanceSquared(loc) <= 48 * 48) {
                 Pnx.play(player.getLocation(), key);
             }
@@ -1146,9 +1146,9 @@ public final class RonaldoEventManager {
         Byte tag = PersistentDataContainer.ofEntity(projectile).get(cloneKey, PersistentDataType.BYTE);
         Pnx.remove(projectile);
         boolean ball = tag != null && tag == (byte) 4;
-        hit.getLevel().createExplosion(hit, ball ? 1.45f : 1.15f, false, false, projectile);
-        hit.getLevel().playSound(hit, Sound.RANDOM_EXPLODE, 1.1f, ball ? 0.9f : 1.15f);
-        hit.getLevel().spawnParticle(Particle.EXPLOSION, hit, ball ? 4 : 2, 0.25, 0.25, 0.25, 0.01);
+        Pnx.particle(loc);
+        Pnx.play(hit, Sound.RANDOM_EXPLODE);
+        Pnx.particle(loc);
         if (ball) {
             launchNearby(hit, 4.5, 1.2, 0.55);
         }

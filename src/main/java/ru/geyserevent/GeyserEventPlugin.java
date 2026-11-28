@@ -95,42 +95,58 @@ public final class GeyserEventPlugin extends PluginBase {
         this.summonAltarManager = new SummonAltarManager(this);
 
         this.gravityHoardManager = new GravityHoardManager(this);
-        this.skibidiToiletManager = new SkibidiToiletManager(this);
-        this.ronaldoEventManager = new RonaldoEventManager(this);
-        this.fishingEventManager = new FishingEventManager(this);
-        this.newYearEventManager = new NewYearEventManager(this);
+        this.skibidiToiletManager = boot("SkibidiToilet", () -> new SkibidiToiletManager(this));
+        this.ronaldoEventManager = boot("Ronaldo", () -> new RonaldoEventManager(this));
+        this.fishingEventManager = boot("Fishing", () -> new FishingEventManager(this));
+        this.newYearEventManager = boot("NewYear", () -> new NewYearEventManager(this));
 
         // 5. Регистрация слушателей событий
-        getServer().getPluginManager().registerEvents(new RiftEventListener(this), this);
+        try {
+            getServer().getPluginManager().registerEvents(new RiftEventListener(this), this);
+        } catch (Throwable t) {
+            getLogger().error("GeyserEvent: слушатель не зарегистрирован: " + t.getMessage());
+        }
 
-        bindCommand("event", new EventPlayerCommand(this));
-        RiftCommand adminExecutor = new RiftCommand(this);
-        bindCommand("rift", adminExecutor);
-        bindCommand("cauldronmenu", adminExecutor);
-        bindCommand("minemenu", adminExecutor);
-        bindCommand("klad", new KladCommand(this));
-        bindCommand("skibidi", new SkibidiCommand(this));
-        bindCommand("ronaldo", new RonaldoCommand(this));
-        bindCommand("fishing", new FishingCommand(this));
-        bindCommand("newyear", new NewYearCommand(this));
-        bindCommand("gifts", new GiftCommand(this));
+        bindCommand("event", boot("EventPlayerCommand", () -> new EventPlayerCommand(this)));
+        RiftCommand adminExecutor = boot("RiftCommand", () -> new RiftCommand(this));
+        if (adminExecutor != null) {
+            bindCommand("rift", adminExecutor);
+            bindCommand("cauldronmenu", adminExecutor);
+            bindCommand("minemenu", adminExecutor);
+        }
+        bindCommand("klad", boot("KladCommand", () -> new KladCommand(this)));
+        bindCommand("skibidi", boot("SkibidiCommand", () -> new SkibidiCommand(this)));
+        bindCommand("ronaldo", boot("RonaldoCommand", () -> new RonaldoCommand(this)));
+        bindCommand("fishing", boot("FishingCommand", () -> new FishingCommand(this)));
+        bindCommand("newyear", boot("NewYearCommand", () -> new NewYearCommand(this)));
+        bindCommand("gifts", boot("GiftCommand", () -> new GiftCommand(this)));
 
         getServer().getScheduler().scheduleDelayedTask(this, () -> {
-            if (this.ancientMineManager != null) {
-                this.ancientMineManager.initializePermanentMine();
-            }
-            if (this.skibidiToiletManager != null) {
-                this.skibidiToiletManager.cleanupOrphanSchematic();
-            }
-            if (this.ronaldoEventManager != null) {
-                this.ronaldoEventManager.cleanupOrphanSchematic();
-            }
-            if (this.fishingEventManager != null) {
-                this.fishingEventManager.cleanupOrphanSchematic();
-            }
-            if (this.newYearEventManager != null) {
-                this.newYearEventManager.cleanupOrphanSchematic();
-            }
+            runSafe("ancient-mine", () -> {
+                if (this.ancientMineManager != null) {
+                    this.ancientMineManager.initializePermanentMine();
+                }
+            });
+            runSafe("skibidi-cleanup", () -> {
+                if (this.skibidiToiletManager != null) {
+                    this.skibidiToiletManager.cleanupOrphanSchematic();
+                }
+            });
+            runSafe("ronaldo-cleanup", () -> {
+                if (this.ronaldoEventManager != null) {
+                    this.ronaldoEventManager.cleanupOrphanSchematic();
+                }
+            });
+            runSafe("fishing-cleanup", () -> {
+                if (this.fishingEventManager != null) {
+                    this.fishingEventManager.cleanupOrphanSchematic();
+                }
+            });
+            runSafe("newyear-cleanup", () -> {
+                if (this.newYearEventManager != null) {
+                    this.newYearEventManager.cleanupOrphanSchematic();
+                }
+            });
         }, 20);
 
         getLogger().info("==================================================");
@@ -268,9 +284,29 @@ public final class GeyserEventPlugin extends PluginBase {
     }
 
     private void bindCommand(String name, org.powernukkitx.command.CommandExecutor executor) {
+        if (executor == null) {
+            return;
+        }
         org.powernukkitx.command.PluginIdentifiableCommand command = getCommand(name);
         if (command instanceof org.powernukkitx.command.PluginCommand pluginCommand) {
             pluginCommand.setExecutor(executor);
+        }
+    }
+
+    private <T> T boot(String name, java.util.function.Supplier<T> make) {
+        try {
+            return make.get();
+        } catch (Throwable t) {
+            getLogger().error("GeyserEvent: " + name + " не поднялся: " + t.getMessage());
+            return null;
+        }
+    }
+
+    private void runSafe(String name, Runnable task) {
+        try {
+            task.run();
+        } catch (Throwable t) {
+            getLogger().error("GeyserEvent: " + name + ": " + t.getMessage());
         }
     }
 }
