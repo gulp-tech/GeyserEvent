@@ -24,6 +24,16 @@ public final class PersistentDataContainer {
         return new PersistentDataContainer(null, entity);
     }
 
+    /** Bukkit code passed ItemMeta here; NBT lives on the item. */
+    public static PersistentDataContainer ofEntity(ItemMeta meta) {
+        return ofItem(meta == null ? null : meta.getItem());
+    }
+
+    public <T> T getOrDefault(NamespacedKey key, PersistentDataType<T> type, T def) {
+        T value = get(key, type);
+        return value != null ? value : def;
+    }
+
     private CompoundTag nbt(boolean create) {
         if (item != null) {
             if (Pnx.isAir(item)) {
