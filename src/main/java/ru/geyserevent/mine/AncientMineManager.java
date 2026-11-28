@@ -988,7 +988,7 @@ public class AncientMineManager {
 
         try {
             yml.save(schematicFile);
-        } catch (IOException e) {
+        } catch (Throwable e) {
             plugin.getLogger().severe("Не удалось сохранить ancient_mine.schem.yml: " + e.getMessage());
         }
     }

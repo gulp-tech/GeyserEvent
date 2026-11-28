@@ -24,6 +24,14 @@ public final class BlockData implements Cloneable {
         return id;
     }
 
+    public String getAsString() {
+        return id;
+    }
+
+    public void apply(org.powernukkitx.block.Block block) {
+        Pnx.setType(block, id);
+    }
+
     public void apply(org.powernukkitx.level.Location location) {
         Pnx.setBlock(location, id);
     }

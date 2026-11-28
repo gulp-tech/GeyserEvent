@@ -506,13 +506,13 @@ public class AlchemistSchematicManager {
             m.put("x", entry.dx());
             m.put("y", entry.dy());
             m.put("z", entry.dz());
-            m.put("material", entry.material().name());
+            m.put("material", entry.material());
             blockList.add(m);
         }
         yaml.set("blocks", blockList);
         try {
             yaml.save(file);
-        } catch (IOException ignored) {
+        } catch (Throwable ignored) {
         }
     }
 
@@ -526,7 +526,7 @@ public class AlchemistSchematicManager {
         }
         String clean = name.replace("minecraft:", "").trim().toUpperCase();
         String mat = Materials.match(clean);
-        if (mat != null && mat.isBlock()) {
+        if (mat != null && !Pnx.isAir(mat)) {
             return mat;
         }
         return fallback;
@@ -601,7 +601,7 @@ public class AlchemistSchematicManager {
                     || mat == "minecraft:soul_lantern"
                     || mat == "minecraft:torch"
                     || mat == "minecraft:brewing_stand"
-                    || mat.name().contains("AMETHYST_CLUSTER")) {
+                    || mat.contains("amethyst_cluster")) {
                 deferredDecorations.add(entry);
                 continue;
             }
@@ -764,7 +764,7 @@ public class AlchemistSchematicManager {
         for (Map.Entry<BlockPosKey, BrushTier> entry : activeReagentNodes.entrySet()) {
             BlockPosKey pos = entry.getKey();
             BrushTier tier = entry.getValue();
-            Location pLoc = new Location(w, pos.x() + 0.5, pos.y() + 0.55, pos.z() + 0.5);
+            Location pLoc = Pnx.loc(w, pos.x() + 0.5, pos.y() + 0.55, pos.z() + 0.5);
 
             switch (tier) {
                 case COMMON -> Pnx.particle(null);
@@ -784,10 +784,7 @@ public class AlchemistSchematicManager {
             Pnx.setType(block, mat);
         }
 
-        if (BlockData.of(block) instanceof Leaves leaves) {
-            leaves.setPersistent(true);
-            block.setBlockData(leaves, false);
-        }
+        // Leaf persistence is a Java-edition flag; Bedrock ignores it.
     }
 
     private void recordBlockIfNotSaved(Block block) {
@@ -837,7 +834,7 @@ public class AlchemistSchematicManager {
         for (int i = activePasteHistory.size() - 1; i >= 0; i--) {
             SavedBlock saved = activePasteHistory.get(i);
             Block block = saved.world().getBlock(saved.x(), saved.y(), saved.z());
-            block.setBlockData(saved.originalData(), false);
+            saved.originalData().apply(block);
         }
         activePasteHistory.clear();
         activeArenaBlocks.clear();

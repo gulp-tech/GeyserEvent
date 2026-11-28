@@ -370,14 +370,14 @@ public class RiftSchematicManager {
             row.put("x", saved.x());
             row.put("y", saved.y());
             row.put("z", saved.z());
-            row.put("data", saved.blockData().getAsString());
+            row.put("data", saved.blockId());
             list.add(row);
         }
         yaml.set("blocks", list);
         try {
             file.getParentFile().mkdirs();
             yaml.save(file);
-        } catch (IOException ex) {
+        } catch (Throwable ex) {
             plugin.getLogger().warning("Не удалось сохранить откат схемы: " + ex.getMessage());
         }
     }
@@ -496,7 +496,7 @@ public class RiftSchematicManager {
                     entry.put("x", dx);
                     entry.put("y", dy);
                     entry.put("z", dz);
-                    entry.put("material", type.name());
+                    entry.put("material", type);
                     serializedBlocks.add(entry);
                     loadedBlocks.add(new RelativeBlock(dx, dy, dz, type));
                 }

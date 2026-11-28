@@ -334,13 +334,13 @@ public class BeachSchematicManager {
             m.put("x", entry.dx());
             m.put("y", entry.dy());
             m.put("z", entry.dz());
-            m.put("material", entry.material().name());
+            m.put("material", entry.material());
             blockList.add(m);
         }
         yaml.set("blocks", blockList);
         try {
             yaml.save(file);
-        } catch (IOException ignored) {
+        } catch (Throwable ignored) {
         }
     }
 
@@ -350,7 +350,7 @@ public class BeachSchematicManager {
         }
         String clean = name.replace("minecraft:", "").trim().toUpperCase();
         String mat = Materials.match(clean);
-        if (mat != null && mat.isBlock()) {
+        if (mat != null && !Pnx.isAir(mat)) {
             return mat;
         }
         if ("SUSPICIOUS_SAND".equals(clean)) {
@@ -440,10 +440,7 @@ public class BeachSchematicManager {
             Pnx.setType(block, mat);
         }
 
-        if (BlockData.of(block) instanceof Leaves leaves) {
-            leaves.setPersistent(true);
-            block.setBlockData(leaves, false);
-        }
+        // Leaf persistence is a Java-edition flag; Bedrock ignores it.
 
         if (mat == "minecraft:suspicious_sand" || mat == "minecraft:sand") {
             excavatableBlocks.add(new BlockPosKey(world.getName(), bx, by, bz));
@@ -534,7 +531,7 @@ public class BeachSchematicManager {
         for (int i = activePasteHistory.size() - 1; i >= 0; i--) {
             SavedBlock saved = activePasteHistory.get(i);
             Block block = saved.world().getBlock(saved.x(), saved.y(), saved.z());
-            block.setBlockData(saved.originalData(), false);
+            saved.originalData().apply(block);
         }
         activePasteHistory.clear();
         activeArenaBlocks.clear();
