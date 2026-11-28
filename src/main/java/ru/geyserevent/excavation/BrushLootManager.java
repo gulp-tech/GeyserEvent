@@ -1,22 +1,14 @@
 package ru.geyserevent.excavation;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
-import org.bukkit.Sound;
-import org.bukkit.World;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.Item;
-import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemFlag;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataContainer;
-import org.bukkit.persistence.PersistentDataType;
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Sound;
+import org.powernukkitx.item.enchantment.Enchantment;
+import org.powernukkitx.entity.Entity;
+import org.powernukkitx.entity.item.EntityItem;
+import org.powernukkitx.Player;
+import org.powernukkitx.inventory.PlayerInventory;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.util.ColorUtil;
 import ru.geyserevent.util.VanillaEventLoot;
@@ -56,7 +48,7 @@ public class BrushLootManager {
         }
     }
 
-    public record BrushLootEntry(ItemStack item, double chance) {
+    public record BrushLootEntry(Item item, double chance) {
     }
 
     private final GeyserEventPlugin plugin;
@@ -168,15 +160,15 @@ public class BrushLootManager {
         for (Map<?, ?> map : rawList) {
             double chance = toDouble(map.get("chance"), 25.0);
             Object serializedStack = map.get("item");
-            if (serializedStack instanceof ItemStack stack && !stack.getType().isAir()) {
+            if (serializedStack instanceof Item stack && !stack.getType().isAir()) {
                 entries.add(new BrushLootEntry(stack.clone(), chance));
                 continue;
             }
             String matName = String.valueOf(map.get("material"));
-            Material mat = Material.matchMaterial(matName);
+            String mat = String.matchMaterial(matName);
             if (mat != null && !mat.isAir()) {
                 int amount = Math.max(1, toInt(map.get("amount"), 1));
-                ItemStack stack = new ItemStack(mat, amount);
+                Item stack = Pnx.item(mat, amount);
                 Object nameObj = map.get("name");
                 Object loreObj = map.get("lore");
                 List<String> lore = new ArrayList<>();
@@ -262,21 +254,21 @@ public class BrushLootManager {
     }
 
     private void addStack(List<BrushLootEntry> list, String material, int amount, double chance) {
-        Material mat = Material.matchMaterial(material);
+        String mat = String.matchMaterial(material);
         if (mat == null || mat.isAir()) {
             return;
         }
-        String sign = VanillaEventLoot.signature(new ItemStack(mat, Math.max(1, amount)));
+        String sign = VanillaEventLoot.signature(new Item(mat, Math.max(1, amount)));
         for (BrushLootEntry existing : list) {
             if (sign.equals(VanillaEventLoot.signature(existing.item()))) {
                 return;
             }
         }
-        list.add(new BrushLootEntry(new ItemStack(mat, Math.max(1, amount)), chance));
+        list.add(new BrushLootEntry(new Item(mat, Math.max(1, amount)), chance));
     }
 
     private void addGear(List<BrushLootEntry> list, String material, double chance, Object... enchPairs) {
-        Material mat = Material.matchMaterial(material);
+        String mat = String.matchMaterial(material);
         if (mat == null || mat.isAir()) {
             return;
         }
@@ -286,7 +278,7 @@ public class BrushLootManager {
                 enchants.put(key, level);
             }
         }
-        ItemStack stack = ru.geyserevent.util.LootStacks.build(mat, 1, null, List.of(), enchants);
+        Item stack = ru.geyserevent.util.LootStacks.build(mat, 1, null, List.of(), enchants);
         list.add(new BrushLootEntry(stack, chance));
     }
 
@@ -397,12 +389,12 @@ public class BrushLootManager {
      * Создаёт предмет кисточки указанной редкости для ивента «Пляжные Раскопки».
      */
     @SuppressWarnings("deprecation")
-    public ItemStack createBrushItem(BrushTier tier) {
-        Material mat = Material.matchMaterial("BRUSH");
+    public Item createBrushItem(BrushTier tier) {
+        String mat = String.matchMaterial("BRUSH");
         if (mat == null) {
-            mat = Material.FEATHER;
+            mat = "minecraft:feather";
         }
-        ItemStack stack = new ItemStack(mat, 1);
+        Item stack = Pnx.item(mat, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             int uses = brushUses.getOrDefault(tier, tier.getDefaultUses());
@@ -439,15 +431,15 @@ public class BrushLootManager {
      * Создаёт нестабильный Алхимический Реагент указанной редкости для ивента «Котёл Алхимика».
      */
     @SuppressWarnings("deprecation")
-    public ItemStack createReagentItem(BrushTier tier) {
-        Material mat = switch (tier) {
-            case COMMON -> Material.SLIME_BALL;
-            case EPIC -> Material.AMETHYST_SHARD;
-            case LEGENDARY -> Material.BLAZE_POWDER;
+    public Item createReagentItem(BrushTier tier) {
+        String mat = switch (tier) {
+            case COMMON -> "minecraft:slime_ball";
+            case EPIC -> "minecraft:amethyst_shard";
+            case LEGENDARY -> "minecraft:blaze_powder";
         };
         String title = getReagentDisplayName(tier);
 
-        ItemStack stack = new ItemStack(mat, 1);
+        Item stack = Pnx.item(mat, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color(title));
@@ -477,18 +469,18 @@ public class BrushLootManager {
      * Создаёт Древнюю Жеоду указанной редкости для постоянного ивента «Шахта Древних».
      */
     @SuppressWarnings("deprecation")
-    public ItemStack createGeodeItem(BrushTier tier) {
-        Material mat = switch (tier) {
-            case COMMON -> Material.QUARTZ;
+    public Item createGeodeItem(BrushTier tier) {
+        String mat = switch (tier) {
+            case COMMON -> "minecraft:quartz";
             case EPIC -> {
-                Material echo = Material.matchMaterial("ECHO_SHARD");
-                yield echo != null ? echo : Material.PRISMARINE_SHARD;
+                String echo = String.matchMaterial("ECHO_SHARD");
+                yield echo != null ? echo : "minecraft:prismarine_shard";
             }
-            case LEGENDARY -> Material.MAGMA_CREAM;
+            case LEGENDARY -> "minecraft:magma_cream";
         };
         String title = getGeodeDisplayName(tier);
 
-        ItemStack stack = new ItemStack(mat, 1);
+        Item stack = Pnx.item(mat, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color(title));
@@ -567,8 +559,8 @@ public class BrushLootManager {
      * Ванильная удочка + PDC. Модель не подменяется: обычная удочка без метки остаётся ванильной.
      */
     @SuppressWarnings("deprecation")
-    public ItemStack createFishingRod(BrushTier tier) {
-        ItemStack stack = new ItemStack(Material.FISHING_ROD, 1);
+    public Item createFishingRod(BrushTier tier) {
+        Item stack = Pnx.item("minecraft:fishing_rod", 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             int uses = fishingUses.getOrDefault(tier, tier.getDefaultUses() + 2);
@@ -615,15 +607,15 @@ public class BrushLootManager {
         };
     }
 
-    public boolean isFishingRod(ItemStack item) {
-        if (item == null || item.getType() != Material.FISHING_ROD || !item.hasItemMeta()) {
+    public boolean isFishingRod(Item item) {
+        if (item == null || item.getType() != "minecraft:fishing_rod" || !item.hasItemMeta()) {
             return false;
         }
         ItemMeta meta = item.getItemMeta();
         return meta != null && meta.getPersistentDataContainer().has(fishingKey, PersistentDataType.STRING);
     }
 
-    public BrushTier getFishingRodTier(ItemStack item) {
+    public BrushTier getFishingRodTier(Item item) {
         if (!isFishingRod(item)) {
             return null;
         }
@@ -644,16 +636,16 @@ public class BrushLootManager {
         }
         int count = 0;
         PlayerInventory inv = player.getInventory();
-        for (ItemStack item : inv.getStorageContents()) {
+        for (Item item : inv.getStorageContents()) {
             if (isFishingRod(item)) {
-                count += item.getAmount();
+                count += item.getCount();
             }
         }
         if (isFishingRod(inv.getItemInOffHand())) {
-            count += inv.getItemInOffHand().getAmount();
+            count += inv.getItemInOffHand().getCount();
         }
         if (isFishingRod(player.getItemOnCursor())) {
-            count += player.getItemOnCursor().getAmount();
+            count += player.getItemOnCursor().getCount();
         }
         return count;
     }
@@ -664,7 +656,7 @@ public class BrushLootManager {
         }
         boolean removed = false;
         PlayerInventory inv = player.getInventory();
-        ItemStack[] contents = inv.getContents();
+        Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (isFishingRod(contents[i])) {
                 inv.setItem(i, null);
@@ -683,13 +675,13 @@ public class BrushLootManager {
     }
 
     public void removeAllFishingRodsFromOnlinePlayers() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : Pnx.players()) {
             removeAllFishingRods(player);
         }
     }
 
     @SuppressWarnings("deprecation")
-    public void consumeFishingRodUse(Player player, ItemStack rod) {
+    public void consumeFishingRodUse(Player player, Item rod) {
         if (rod == null || !rod.hasItemMeta()) {
             return;
         }
@@ -701,8 +693,8 @@ public class BrushLootManager {
         int remaining = pdc.getOrDefault(fishingUsesKey, PersistentDataType.INTEGER, 1) - 1;
         BrushTier tier = getFishingRodTier(rod);
         if (remaining <= 0) {
-            rod.setAmount(rod.getAmount() - 1);
-            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 1.0f);
+            rod.setCount(rod.getCount() - 1);
+            Pnx.play(player.getLocation(), Sound.ENTITY_ITEM_BREAK);
         } else {
             pdc.set(fishingUsesKey, PersistentDataType.INTEGER, remaining);
             if (tier != null) {
@@ -716,7 +708,7 @@ public class BrushLootManager {
         }
     }
 
-    public ItemStack rollLootForFishing(BrushTier tier) {
+    public Item rollLootForFishing(BrushTier tier) {
         return rollLootFromList(fishingLootByTier.get(tier));
     }
 
@@ -726,19 +718,19 @@ public class BrushLootManager {
             list.add(new BrushLootEntry(entry.item().clone(), entry.chance()));
         }
         if (tier == BrushTier.COMMON) {
-            list.add(new BrushLootEntry(new ItemStack(Material.COD, 8), 30.0));
-            list.add(new BrushLootEntry(new ItemStack(Material.SALMON, 6), 25.0));
+            list.add(new BrushLootEntry(Pnx.item("minecraft:cod", 8), 30.0));
+            list.add(new BrushLootEntry(Pnx.item("minecraft:salmon", 6), 25.0));
         } else if (tier == BrushTier.EPIC) {
-            list.add(new BrushLootEntry(new ItemStack(Material.NAUTILUS_SHELL, 1), 14.0));
-            list.add(new BrushLootEntry(new ItemStack(Material.PRISMARINE_CRYSTALS, 8), 22.0));
+            list.add(new BrushLootEntry(Pnx.item("minecraft:nautilus_shell", 1), 14.0));
+            list.add(new BrushLootEntry(Pnx.item("minecraft:prismarine_crystals", 8), 22.0));
         } else {
-            list.add(new BrushLootEntry(new ItemStack(Material.HEART_OF_THE_SEA, 1), 12.0));
-            list.add(new BrushLootEntry(new ItemStack(Material.TRIDENT, 1), 8.0));
+            list.add(new BrushLootEntry(Pnx.item("minecraft:heart_of_the_sea", 1), 12.0));
+            list.add(new BrushLootEntry(Pnx.item("minecraft:trident", 1), 8.0));
         }
         return list;
     }
 
-    public boolean isReagentItem(ItemStack item) {
+    public boolean isReagentItem(Item item) {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;
         }
@@ -746,7 +738,7 @@ public class BrushLootManager {
         return meta != null && meta.getPersistentDataContainer().has(reagentKey, PersistentDataType.BYTE);
     }
 
-    public boolean isGeodeItem(ItemStack item) {
+    public boolean isGeodeItem(Item item) {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return false;
         }
@@ -754,7 +746,7 @@ public class BrushLootManager {
         return meta != null && meta.getPersistentDataContainer().has(geodeKey, PersistentDataType.BYTE);
     }
 
-    public BrushTier getGeodeTier(ItemStack item) {
+    public BrushTier getGeodeTier(Item item) {
         if (!isGeodeItem(item)) {
             return null;
         }
@@ -765,7 +757,7 @@ public class BrushLootManager {
         if (player == null) {
             return false;
         }
-        for (ItemStack item : player.getInventory().getStorageContents()) {
+        for (Item item : player.getInventory().getStorageContents()) {
             if (isReagentItem(item)) {
                 return true;
             }
@@ -779,30 +771,30 @@ public class BrushLootManager {
         }
         PlayerInventory inv = player.getInventory();
 
-        ItemStack main = inv.getItemInMainHand();
+        Item main = inv.getItemInMainHand();
         if (isReagentItem(main)) {
             BrushTier tier = getBrushTier(main);
-            main.setAmount(main.getAmount() - 1);
+            main.setCount(main.getCount() - 1);
             return tier;
         }
 
-        ItemStack off = inv.getItemInOffHand();
+        Item off = inv.getItemInOffHand();
         if (isReagentItem(off)) {
             BrushTier tier = getBrushTier(off);
-            off.setAmount(off.getAmount() - 1);
+            off.setCount(off.getCount() - 1);
             return tier;
         }
 
         BrushTier[] priority = {BrushTier.LEGENDARY, BrushTier.EPIC, BrushTier.COMMON};
-        ItemStack[] contents = inv.getStorageContents();
+        Item[] contents = inv.getStorageContents();
         for (BrushTier targetTier : priority) {
             for (int i = 0; i < contents.length; i++) {
-                ItemStack st = contents[i];
+                Item st = contents[i];
                 if (isReagentItem(st) && getBrushTier(st) == targetTier) {
-                    if (st.getAmount() <= 1) {
+                    if (st.getCount() <= 1) {
                         inv.setItem(i, null);
                     } else {
-                        st.setAmount(st.getAmount() - 1);
+                        st.setCount(st.getCount() - 1);
                     }
                     return targetTier;
                 }
@@ -814,7 +806,7 @@ public class BrushLootManager {
     /**
      * Определяет редкость кисточки, реагента или древней жеоды (или null, если это обычный предмет).
      */
-    public BrushTier getBrushTier(ItemStack item) {
+    public BrushTier getBrushTier(Item item) {
         if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
             return null;
         }
@@ -836,7 +828,7 @@ public class BrushLootManager {
     /**
      * Проверяет, относится ли предмет к временному ивенту (Кисточка или Реагент, но не Жеода Шахты).
      */
-    public boolean isTemporaryEventItem(ItemStack item) {
+    public boolean isTemporaryEventItem(Item item) {
         return (getBrushTier(item) != null && !isGeodeItem(item)) || isFishingRod(item);
     }
 
@@ -849,18 +841,18 @@ public class BrushLootManager {
         }
         int count = 0;
         PlayerInventory inv = player.getInventory();
-        for (ItemStack item : inv.getStorageContents()) {
+        for (Item item : inv.getStorageContents()) {
             if (getBrushTier(item) != null) {
-                count += item.getAmount();
+                count += item.getCount();
             }
         }
-        ItemStack off = inv.getItemInOffHand();
+        Item off = inv.getItemInOffHand();
         if (getBrushTier(off) != null) {
-            count += off.getAmount();
+            count += off.getCount();
         }
-        ItemStack cursor = player.getItemOnCursor();
+        Item cursor = player.getItemOnCursor();
         if (getBrushTier(cursor) != null) {
-            count += cursor.getAmount();
+            count += cursor.getCount();
         }
         return count;
     }
@@ -878,7 +870,7 @@ public class BrushLootManager {
         }
         boolean removed = false;
         PlayerInventory inv = player.getInventory();
-        ItemStack[] contents = inv.getContents();
+        Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (isTemporaryEventItem(contents[i])) {
                 inv.setItem(i, null);
@@ -905,7 +897,7 @@ public class BrushLootManager {
         }
         boolean removed = false;
         PlayerInventory inv = player.getInventory();
-        ItemStack[] contents = inv.getContents();
+        Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (isGeodeItem(contents[i])) {
                 inv.setItem(i, null);
@@ -932,7 +924,7 @@ public class BrushLootManager {
         }
         boolean removed = false;
         PlayerInventory inv = player.getInventory();
-        ItemStack[] contents = inv.getContents();
+        Item[] contents = inv.getContents();
         for (int i = 0; i < contents.length; i++) {
             if (getBrushTier(contents[i]) != null) {
                 inv.setItem(i, null);
@@ -960,13 +952,13 @@ public class BrushLootManager {
      * и так проверяется каждые полсекунды.</p>
      */
     public void removeAllEventBrushesFromOnlinePlayers() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : Pnx.players()) {
             removeAllTemporaryEventItems(player);
         }
     }
 
     @SuppressWarnings("deprecation")
-    public void consumeBrushUse(Player player, ItemStack brush) {
+    public void consumeBrushUse(Player player, Item brush) {
         if (brush == null || !brush.hasItemMeta()) {
             return;
         }
@@ -979,8 +971,8 @@ public class BrushLootManager {
         BrushTier tier = getBrushTier(brush);
 
         if (remaining <= 0) {
-            brush.setAmount(brush.getAmount() - 1);
-            player.playSound(player.getLocation(), Sound.ENTITY_ITEM_BREAK, 1.0f, 1.0f);
+            brush.setCount(brush.getCount() - 1);
+            Pnx.play(player.getLocation(), Sound.ENTITY_ITEM_BREAK);
         } else {
             pdc.set(usesKey, PersistentDataType.INTEGER, remaining);
             if (tier != null) {
@@ -994,21 +986,21 @@ public class BrushLootManager {
         }
     }
 
-    public ItemStack rollLootForBrush(BrushTier tier) {
+    public Item rollLootForBrush(BrushTier tier) {
         return rollLootFromList(lootByTier.get(tier));
     }
 
-    public ItemStack rollLootForCauldron(BrushTier tier) {
+    public Item rollLootForCauldron(BrushTier tier) {
         return rollLootFromList(cauldronLootByTier.get(tier));
     }
 
-    public ItemStack rollLootForMine(BrushTier tier) {
+    public Item rollLootForMine(BrushTier tier) {
         return rollLootFromList(mineLootByTier.get(tier));
     }
 
-    private ItemStack rollLootFromList(List<BrushLootEntry> list) {
+    private Item rollLootFromList(List<BrushLootEntry> list) {
         if (list == null || list.isEmpty()) {
-            return new ItemStack(Material.GOLD_INGOT, 2);
+            return Pnx.item("minecraft:gold_ingot", 2);
         }
 
         double totalWeight = 0.0;
@@ -1027,15 +1019,15 @@ public class BrushLootManager {
         return list.get(0).item().clone();
     }
 
-    public void addLootItem(BrushTier tier, ItemStack item, double chance) {
+    public void addLootItem(BrushTier tier, Item item, double chance) {
         addLootItem(tier, item, chance, LootCategory.EXCAVATION);
     }
 
-    public void addLootItem(BrushTier tier, ItemStack item, double chance, boolean cauldron) {
+    public void addLootItem(BrushTier tier, Item item, double chance, boolean cauldron) {
         addLootItem(tier, item, chance, cauldron ? LootCategory.CAULDRON : LootCategory.EXCAVATION);
     }
 
-    public void addLootItem(BrushTier tier, ItemStack item, double chance, LootCategory category) {
+    public void addLootItem(BrushTier tier, Item item, double chance, LootCategory category) {
         List<BrushLootEntry> list = getLootMap(category).computeIfAbsent(tier, k -> new ArrayList<>());
         list.add(new BrushLootEntry(item.clone(), Math.max(0.5, chance)));
         saveTierLootToConfig(tier, list, category);
@@ -1133,8 +1125,8 @@ public class BrushLootManager {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("chance", e.chance());
             if (!e.item().hasItemMeta()) {
-                map.put("material", e.item().getType().name());
-                map.put("amount", e.item().getAmount());
+                map.put("material", e.item().getId());
+                map.put("amount", e.item().getCount());
             } else {
                 map.put("item", e.item());
             }

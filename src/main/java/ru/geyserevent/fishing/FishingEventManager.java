@@ -1,28 +1,17 @@
 package ru.geyserevent.fishing;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
-import org.bukkit.HeightMap;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Sound;
-import org.bukkit.World;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Item;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.Villager;
-import org.bukkit.event.player.PlayerFishEvent;
-import org.bukkit.inventory.EntityEquipment;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.plugin.Plugin;
-import org.bukkit.scheduler.BukkitRunnable;
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.level.Sound;
+import org.powernukkitx.entity.item.EntityArmorStand;
+import org.powernukkitx.entity.Entity;
+import org.powernukkitx.entity.item.EntityItem;
+import org.powernukkitx.Player;
+import org.powernukkitx.entity.EntityLiving;
+import org.powernukkitx.event.player.PlayerFishEvent;
+import org.powernukkitx.plugin.Plugin;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.boss.BossAbilityController;
 import ru.geyserevent.excavation.BrushLootManager;
@@ -61,7 +50,7 @@ public final class FishingEventManager {
     private long eventEndEpochSeconds;
     private String openedAtClock = "--:--";
     private BossBar bossBar;
-    private BukkitRunnable tickTask;
+    private NukkitRunnable tickTask;
     private UUID npcUuid;
     private String activeWarpName;
     private final Map<UUID, Long> rodTakeCooldown = new ConcurrentHashMap<>();
@@ -75,7 +64,7 @@ public final class FishingEventManager {
     }
 
     public boolean startEvent(Location targetCenter, Integer durationSecondsOverride) {
-        if (targetCenter == null || targetCenter.getWorld() == null) {
+        if (targetCenter == null || targetCenter.getLevel() == null) {
             return false;
         }
         if (!plugin.getConfig().getBoolean("fishing.enabled", true)) {
@@ -208,11 +197,11 @@ public final class FishingEventManager {
             return true;
         }
         BrushTier tier = loot.rollRandomFishingRodTier();
-        ItemStack rod = loot.createFishingRod(tier);
+        Item rod = loot.createFishingRod(tier);
         player.getInventory().addItem(rod);
         rodTakeCooldown.put(player.getUniqueId(), now);
         player.getPersistentDataContainer().set(rodCdKey, PersistentDataType.LONG, now);
-        player.playSound(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE, 1.0f, 1.15f);
+        Pnx.play(player.getLocation(), Sound.ENTITY_FISHING_BOBBER_RETRIEVE);
         player.sendMessage(ColorUtil.color("&e┠ &fРыбак выдал: " + loot.getFishingRodTitle(tier)
                 + " &7· следующая через 30 сек."));
         return true;
@@ -223,7 +212,7 @@ public final class FishingEventManager {
             return false;
         }
         Player player = event.getPlayer();
-        ItemStack rod = player.getInventory().getItemInMainHand();
+        Item rod = player.getInventory().getItemInMainHand();
         BrushLootManager loot = plugin.getBrushLootManager();
         BrushTier tier = loot.getFishingRodTier(rod);
         if (tier == null) {
@@ -236,13 +225,13 @@ public final class FishingEventManager {
         if (!(event.getCaught() instanceof Item caught)) {
             return false;
         }
-        ItemStack prize = loot.rollLootForFishing(tier);
+        Item prize = loot.rollLootForFishing(tier);
         if (prize == null || prize.getType().isAir()) {
-            prize = new ItemStack(Material.COD, 1);
+            prize = Pnx.item("minecraft:cod", 1);
         }
-        caught.setItemStack(prize);
+        caught.setItem(prize);
         loot.consumeFishingRodUse(player, rod);
-        player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 0.35f, 1.6f);
+        Pnx.play(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP);
         return true;
     }
 
@@ -256,7 +245,7 @@ public final class FishingEventManager {
     }
 
     private void spawnNpc() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
         Location loc = schematicManager.getBossSpawnLocation();
@@ -264,7 +253,7 @@ public final class FishingEventManager {
             loc = center.clone().add(0.5, 1.0, 9.5);
         }
         loc.setYaw(180f);
-        Villager npc = (Villager) center.getWorld().spawnEntity(loc, EntityType.VILLAGER);
+        Villager npc = (Villager) center.getLevel().spawnEntity(loc, "minecraft:villager");
         npc.getPersistentDataContainer().set(npcKey, PersistentDataType.BYTE, (byte) 1);
         npc.setAdult();
         npc.setProfession(Villager.Profession.FISHERMAN);
@@ -277,13 +266,13 @@ public final class FishingEventManager {
         npc.setRemoveWhenFarAway(false);
         npc.setPersistent(false);
         npc.setCanPickupItems(false);
-        npc.setCustomNameVisible(true);
-        npc.setCustomName(ColorUtil.color("&b&lРыбак"));
+        npc.setNameTagVisible(true);
+        npc.setNameTag(ColorUtil.color("&b&lРыбак"));
         npc.setGlowing(false);
         BossAbilityController.applyEntityScale(npc, 1.0);
         EntityEquipment equip = npc.getEquipment();
         if (equip != null) {
-            equip.setItemInMainHand(new ItemStack(Material.FISHING_ROD, 1));
+            equip.setItemInMainHand(Pnx.item("minecraft:fishing_rod", 1));
             equip.setItemInMainHandDropChance(0.0f);
         }
         this.npcUuid = npc.getUniqueId();
@@ -303,7 +292,7 @@ public final class FishingEventManager {
         if (tickTask != null) {
             tickTask.cancel();
         }
-        tickTask = new BukkitRunnable() {
+        tickTask = new NukkitRunnable() {
             @Override
             public void run() {
                 if (!active) {
@@ -311,7 +300,7 @@ public final class FishingEventManager {
                     return;
                 }
                 if (getSecondsRemaining() <= 0) {
-                    Bukkit.broadcastMessage(ColorUtil.color("&e┼ &bРыбалка окончена."));
+                    Pnx.broadcast(ColorUtil.color("&e┼ &bРыбалка окончена."));
                     stopEvent();
                     return;
                 }
@@ -319,7 +308,7 @@ public final class FishingEventManager {
                 refreshBossBar();
                 stripFarPlayers();
                 if (bossBar != null) {
-                    for (Player player : Bukkit.getOnlinePlayers()) {
+                    for (Player player : Pnx.players()) {
                         if (plugin.getBedrockService().canParticipate(player) || player.isOp()) {
                             bossBar.addPlayer(player);
                         } else {
@@ -338,7 +327,7 @@ public final class FishingEventManager {
         }
         double max = (ARENA_RADIUS + 8) * (ARENA_RADIUS + 8);
         BrushLootManager loot = plugin.getBrushLootManager();
-        for (Player player : center.getWorld().getPlayers()) {
+        for (Player player : center.getLevel().getPlayers()) {
             if (loot.countPlayerFishingRods(player) <= 0) {
                 continue;
             }
@@ -352,7 +341,7 @@ public final class FishingEventManager {
 
     private void spawnHologram() {
         removeHologram();
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
         Location base = hologramLocation();
@@ -361,7 +350,7 @@ public final class FishingEventManager {
         for (int i = 0; i < lines.length; i++) {
             Location loc = base.clone().add(0, -0.28 * i, 0);
             final String line = lines[i];
-            ArmorStand stand = center.getWorld().spawn(loc, ArmorStand.class, s -> {
+            ArmorStand stand = center.getLevel().spawn(loc, ArmorStand.class, s -> {
                 s.setPersistent(false);
                 s.setGravity(false);
                 s.setInvulnerable(true);
@@ -370,8 +359,8 @@ public final class FishingEventManager {
                 s.setArms(false);
                 s.setSmall(true);
                 s.setCollidable(false);
-                s.setCustomNameVisible(true);
-                s.setCustomName(line);
+                s.setNameTagVisible(true);
+                s.setNameTag(line);
                 s.setSilent(true);
             });
             hologramIds.add(stand.getUniqueId());
@@ -391,7 +380,7 @@ public final class FishingEventManager {
                 spawnHologram();
                 return;
             }
-            stand.setCustomName(lines[i]);
+            stand.setNameTag(lines[i]);
             if (base != null) {
                 Location home = base.clone().add(0, -0.28 * i, 0);
                 if (stand.getLocation().distanceSquared(home) > 0.25) {
@@ -405,12 +394,12 @@ public final class FishingEventManager {
         if (center == null) {
             return null;
         }
-        return new Location(center.getWorld(), center.getX(), center.getY() + 2.8, center.getZ());
+        return new Location(center.getLevel(), center.getX(), center.getY() + 2.8, center.getZ());
     }
 
     private String[] hologramLines() {
         String coords = center == null ? "—"
-                : center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ();
+                : center.getFloorX() + " " + center.getFloorY() + " " + center.getFloorZ();
         return new String[]{
                 ColorUtil.color("&b&lРыбалка"),
                 ColorUtil.color("&7Возьмите удочку у рыбака"),
@@ -452,19 +441,19 @@ public final class FishingEventManager {
         if (center == null) {
             return;
         }
-        Bukkit.broadcastMessage(ColorUtil.color("&e┼ &bРыбалка на пруду!"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ()));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fЛокатор: &#34D711/event gps"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &7Возьмите удочку у рыбака в будке."));
+        Pnx.broadcast(ColorUtil.color("&e┼ &bРыбалка на пруду!"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
+                + center.getFloorX() + " " + center.getFloorY() + " " + center.getFloorZ()));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fЛокатор: &#34D711/event gps"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &7Возьмите удочку у рыбака в будке."));
     }
 
     private Location snapToSurface(Location loc) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return loc;
         }
-        World world = loc.getWorld();
-        int y = world.getHighestBlockYAt(loc.getBlockX(), loc.getBlockZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        Level world = loc.getLevel();
+        int y = world.getHighestBlockYAt(loc.getFloorX(), loc.getFloorZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
         Location snapped = loc.clone();
         snapped.setY(y);
         return snapped;
@@ -549,12 +538,12 @@ public final class FishingEventManager {
     }
 
     private void setChunksForceLoaded(Location loc, boolean loaded) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return;
         }
-        World world = loc.getWorld();
-        int cx = loc.getBlockX() >> 4;
-        int cz = loc.getBlockZ() >> 4;
+        Level world = loc.getLevel();
+        int cx = loc.getFloorX() >> 4;
+        int cz = loc.getFloorZ() >> 4;
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
                 Chunk chunk = world.getChunkAt(cx + dx, cz + dz);

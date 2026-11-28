@@ -1,29 +1,15 @@
 package ru.geyserevent.skibidi;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
-import org.bukkit.HeightMap;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.Item;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Mob;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.Ravager;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.Vector;
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.entity.item.EntityArmorStand;
+import org.powernukkitx.entity.Entity;
+import org.powernukkitx.entity.item.EntityItem;
+import org.powernukkitx.Player;
+import org.powernukkitx.math.Vector3;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.boss.BossAbilityController;
 import ru.geyserevent.config.PluginConfig;
@@ -69,8 +55,8 @@ public final class SkibidiToiletManager {
     private int waveNumber;
     private int ambientTicks;
     private BossBar bossBar;
-    private BukkitRunnable tickTask;
-    private BukkitRunnable jumpTask;
+    private NukkitRunnable tickTask;
+    private NukkitRunnable jumpTask;
     private final List<UUID> hologramIds = new ArrayList<>();
     private UUID bigToiletUuid;
     private Location toiletHome;
@@ -88,7 +74,7 @@ public final class SkibidiToiletManager {
             plugin.getLogger().warning("Ивент «Шкибиди Туалет» временно выключен в коде.");
             return false;
         }
-        if (targetCenter == null || targetCenter.getWorld() == null) {
+        if (targetCenter == null || targetCenter.getLevel() == null) {
             return false;
         }
         if (plugin.getRiftManager() != null && plugin.getRiftManager().isActive()) {
@@ -211,7 +197,7 @@ public final class SkibidiToiletManager {
         return active && schematicManager.isProtectedBlock(loc);
     }
 
-    public void handleToiletDeath(LivingEntity entity) {
+    public void handleToiletDeath(EntityLiving entity) {
         if (entity == null) {
             return;
         }
@@ -225,8 +211,8 @@ public final class SkibidiToiletManager {
         dropLoot(loc);
         grantKillLevels(entity, big);
         playCustomSound(loc, "skibidi_death", 1.6f, 1.0f);
-        if (loc.getWorld() != null) {
-            loc.getWorld().spawnParticle(Particle.CLOUD, loc.clone().add(0, 1.2, 0), 28, 0.5, 0.6, 0.5, 0.04);
+        if (loc.getLevel() != null) {
+            loc.getLevel().spawnParticle(Particle.CLOUD, loc.clone().add(0, 1.2, 0), 28, 0.5, 0.6, 0.5, 0.04);
         }
     }
 
@@ -260,7 +246,7 @@ public final class SkibidiToiletManager {
         return new File(plugin.getDataFolder(), "skibidi-restore.yml");
     }
 
-    private void grantKillLevels(LivingEntity entity, boolean big) {
+    private void grantKillLevels(EntityLiving entity, boolean big) {
         Player killer = entity.getKiller();
         if (killer == null) {
             return;
@@ -272,7 +258,7 @@ public final class SkibidiToiletManager {
     }
 
     private void spawnWave() {
-        if (!active || center == null || center.getWorld() == null) {
+        if (!active || center == null || center.getLevel() == null) {
             return;
         }
         int min = Math.max(1, plugin.getConfig().getInt("skibidi.wave-min", 2));
@@ -286,14 +272,14 @@ public final class SkibidiToiletManager {
             if (loc == null) {
                 continue;
             }
-            LivingEntity toilet = spawnToilet(loc, false);
+            EntityLiving toilet = spawnToilet(loc, false);
             if (toilet != null) {
                 toiletIds.add(toilet.getUniqueId());
                 spawned++;
             }
         }
         playCustomSound(center, "skibidi_boss", 2.2f, 0.85f);
-        Bukkit.broadcastMessage(ColorUtil.color("&e┼ &f&lШкибиди Туалет &f— волна &#E0C912#" + waveNumber
+        Pnx.broadcast(ColorUtil.color("&e┼ &f&lШкибиди Туалет &f— волна &#E0C912#" + waveNumber
                 + " &f(туалетов: &#E0C912" + spawned + "&f)"));
         refreshHologram();
         refreshBossBar();
@@ -309,15 +295,15 @@ public final class SkibidiToiletManager {
                 return;
             }
         }
-        LivingEntity big = spawnToilet(toiletHome, true);
+        EntityLiving big = spawnToilet(toiletHome, true);
         if (big != null) {
             toiletIds.add(big.getUniqueId());
             bigToiletUuid = big.getUniqueId();
         }
     }
 
-    private LivingEntity spawnToilet(Location loc, boolean big) {
-        World world = loc.getWorld();
+    private EntityLiving spawnToilet(Location loc, boolean big) {
+        Level world = loc.getLevel();
         if (world == null) {
             return null;
         }
@@ -327,8 +313,8 @@ public final class SkibidiToiletManager {
             spawned.setRemoveWhenFarAway(false);
             spawned.setPersistent(false);
             spawned.setCanPickupItems(false);
-            spawned.setCustomNameVisible(true);
-            spawned.setCustomName(ColorUtil.color(big ? "&6&lБольшой Шкибиди Туалет" : "&f&lШкибиди Туалет"));
+            spawned.setNameTagVisible(true);
+            spawned.setNameTag(ColorUtil.color(big ? "&6&lБольшой Шкибиди Туалет" : "&f&lШкибиди Туалет"));
             spawned.setGravity(true);
             spawned.setAI(true);
             spawned.setAware(true);
@@ -367,7 +353,7 @@ public final class SkibidiToiletManager {
     }
 
     private void startTickLoop() {
-        tickTask = new BukkitRunnable() {
+        tickTask = new NukkitRunnable() {
             @Override
             public void run() {
                 if (!active) {
@@ -375,7 +361,7 @@ public final class SkibidiToiletManager {
                     return;
                 }
                 if (getSecondsRemaining() <= 0) {
-                    Bukkit.broadcastMessage(ColorUtil.color("&e┼ &fШкибиди Туалет &cуехал."));
+                    Pnx.broadcast(ColorUtil.color("&e┼ &fШкибиди Туалет &cуехал."));
                     stopEvent();
                     return;
                 }
@@ -401,7 +387,7 @@ public final class SkibidiToiletManager {
         if (jumpTask != null) {
             jumpTask.cancel();
         }
-        jumpTask = new BukkitRunnable() {
+        jumpTask = new NukkitRunnable() {
             @Override
             public void run() {
                 if (!active) {
@@ -410,7 +396,7 @@ public final class SkibidiToiletManager {
                 }
                 for (UUID id : new ArrayList<>(toiletIds)) {
                     Entity entity = Bukkit.getEntity(id);
-                    if (entity instanceof LivingEntity living && !living.isDead()) {
+                    if (entity instanceof EntityLiving living && !living.isDead()) {
                         suppressJump(living);
                     }
                 }
@@ -419,7 +405,7 @@ public final class SkibidiToiletManager {
         jumpTask.runTaskTimer(plugin, 1L, 1L);
     }
 
-    private void suppressJump(LivingEntity living) {
+    private void suppressJump(EntityLiving living) {
         try {
             living.setJumping(false);
         } catch (Throwable ignored) {
@@ -445,13 +431,13 @@ public final class SkibidiToiletManager {
     }
 
     private void keepToiletsOnSurface() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
-        World world = center.getWorld();
+        Level world = center.getLevel();
         for (UUID id : new ArrayList<>(toiletIds)) {
             Entity entity = Bukkit.getEntity(id);
-            if (!(entity instanceof LivingEntity living) || living.isDead()) {
+            if (!(entity instanceof EntityLiving living) || living.isDead()) {
                 continue;
             }
             Location loc = living.getLocation();
@@ -462,7 +448,7 @@ public final class SkibidiToiletManager {
                     loc = toiletHome;
                 }
             } else {
-                int surfaceY = world.getHighestBlockYAt(loc.getBlockX(), loc.getBlockZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+                int surfaceY = world.getHighestBlockYAt(loc.getFloorX(), loc.getFloorZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
                 if (loc.getY() < surfaceY - 1.5 || loc.getY() < center.getY() - 3) {
                     Location up = new Location(world, loc.getX(), surfaceY + 1.0, loc.getZ(), loc.getYaw(), loc.getPitch());
                     living.teleport(up);
@@ -482,13 +468,13 @@ public final class SkibidiToiletManager {
         }
     }
 
-    private void acquireTarget(LivingEntity toilet) {
-        if (!(toilet instanceof Mob mob) || toilet.getWorld() == null) {
+    private void acquireTarget(EntityLiving toilet) {
+        if (!(toilet instanceof Mob mob) || toilet.getLevel() == null) {
             return;
         }
         Player best = null;
         double bestDist = 40 * 40;
-        for (Player player : toilet.getWorld().getPlayers()) {
+        for (Player player : toilet.getLevel().getPlayers()) {
             if (!plugin.getBedrockService().canParticipate(player) || player.isDead()) {
                 continue;
             }
@@ -521,12 +507,12 @@ public final class SkibidiToiletManager {
     }
 
     private void dropLoot(Location loc) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return;
         }
         List<PluginConfig.AlienLootItem> loot = plugin.getPluginConfig().getSkibidiLoot();
         if (loot == null || loot.isEmpty()) {
-            loc.getWorld().dropItemNaturally(loc, new ItemStack(Material.IRON_INGOT, 1 + random.nextInt(3)));
+            loc.getLevel().dropItemNaturally(loc, new Item("minecraft:iron_ingot", 1 + random.nextInt(3)));
             return;
         }
         for (PluginConfig.AlienLootItem item : loot) {
@@ -539,14 +525,14 @@ public final class SkibidiToiletManager {
             int min = Math.max(1, item.minAmount());
             int max = Math.max(min, item.maxAmount());
             int amount = min + random.nextInt(max - min + 1);
-            ItemStack stack = ru.geyserevent.util.LootStacks.fromAlien(item, amount);
-            Item dropped = loc.getWorld().dropItemNaturally(loc, stack);
+            Item stack = ru.geyserevent.util.LootStacks.fromAlien(item, amount);
+            Item dropped = loc.getLevel().dropItemNaturally(loc, stack);
             dropped.setPickupDelay(5);
         }
     }
 
     private Location bigToiletSpawnLocation() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return null;
         }
         Location loc = snapToSurface(center.clone().add(0, 0, -12));
@@ -558,7 +544,7 @@ public final class SkibidiToiletManager {
 
     private void spawnHologram() {
         removeHologram();
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
         Location base = hologramLocation();
@@ -570,7 +556,7 @@ public final class SkibidiToiletManager {
         for (int i = 0; i < lines.length; i++) {
             Location loc = base.clone().add(0, -0.28 * i, 0);
             final String line = lines[i];
-            ArmorStand stand = center.getWorld().spawn(loc, ArmorStand.class, s -> {
+            ArmorStand stand = center.getLevel().spawn(loc, ArmorStand.class, s -> {
                 s.setPersistent(false);
                 s.setGravity(false);
                 s.setInvulnerable(true);
@@ -579,8 +565,8 @@ public final class SkibidiToiletManager {
                 s.setArms(false);
                 s.setSmall(true);
                 s.setCollidable(false);
-                s.setCustomNameVisible(true);
-                s.setCustomName(line);
+                s.setNameTagVisible(true);
+                s.setNameTag(line);
                 s.setSilent(true);
             });
             hologramIds.add(stand.getUniqueId());
@@ -603,8 +589,8 @@ public final class SkibidiToiletManager {
                 spawnHologram();
                 return;
             }
-            stand.setCustomName(lines[i]);
-            stand.setCustomNameVisible(true);
+            stand.setNameTag(lines[i]);
+            stand.setNameTagVisible(true);
             stand.setInvisible(true);
             stand.setGravity(false);
             if (base != null) {
@@ -620,7 +606,7 @@ public final class SkibidiToiletManager {
         if (center == null) {
             return null;
         }
-        return new Location(center.getWorld(), center.getX(), center.getY() + 2.8, center.getZ());
+        return new Location(center.getLevel(), center.getX(), center.getY() + 2.8, center.getZ());
     }
 
     private String[] hologramLines() {
@@ -673,7 +659,7 @@ public final class SkibidiToiletManager {
         bossBar.setTitle(ColorUtil.color("&f&lШкибиди Туалет &8| &eволна &#E0C912"
                 + ColorUtil.formatDuration(Math.max(0, secondsToNextWave))
                 + " &8| &fживых &#E0C912" + aliveToiletCount()));
-        for (Player player : Bukkit.getOnlinePlayers()) {
+        for (Player player : Pnx.players()) {
             if (plugin.getBedrockService().canParticipate(player)) {
                 bossBar.addPlayer(player);
             }
@@ -695,41 +681,41 @@ public final class SkibidiToiletManager {
         if (center == null) {
             return;
         }
-        Bukkit.broadcastMessage(ColorUtil.color("&e┼ &f&lШкибиди Туалет &fприехал на карту!"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fВолны каждые &#E0C9125 мин&f: &#E0C9122–5 туалетов"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fМалые: урон &#E0C91230&f, &#E0C91230 ур."));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fБольшой: урон &#E0C91240&f, &#E0C91250 ур."));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ()));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fЛокатор: &#34D711/event gps"));
+        Pnx.broadcast(ColorUtil.color("&e┼ &f&lШкибиди Туалет &fприехал на карту!"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fВолны каждые &#E0C9125 мин&f: &#E0C9122–5 туалетов"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fМалые: урон &#E0C91230&f, &#E0C91230 ур."));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fБольшой: урон &#E0C91240&f, &#E0C91250 ур."));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
+                + center.getFloorX() + " " + center.getFloorY() + " " + center.getFloorZ()));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fЛокатор: &#34D711/event gps"));
     }
 
     private Location randomSurfaceSpawn() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return null;
         }
-        World world = center.getWorld();
+        Level world = center.getLevel();
         for (int attempt = 0; attempt < 28; attempt++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
             double dist = 14.0 + random.nextDouble() * 7.0;
-            int x = center.getBlockX() + (int) Math.round(Math.cos(angle) * dist);
-            int z = center.getBlockZ() + (int) Math.round(Math.sin(angle) * dist);
+            int x = center.getFloorX() + (int) Math.round(Math.cos(angle) * dist);
+            int z = center.getFloorZ() + (int) Math.round(Math.sin(angle) * dist);
             int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
             if (y < world.getMinHeight() + 4) {
                 continue;
             }
-            if (y < center.getBlockY() - 2) {
+            if (y < center.getFloorY() - 2) {
                 continue;
             }
-            Block ground = world.getBlockAt(x, y, z);
+            Block ground = world.getBlock(x, y, z);
             if (!ground.getType().isSolid()) {
                 y = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
-                ground = world.getBlockAt(x, y, z);
+                ground = world.getBlock(x, y, z);
             }
             if (!ground.getType().isSolid()) {
                 continue;
             }
-            Location loc = new Location(world, x + 0.5, y + 1.0, z + 0.5);
+            Location loc = Pnx.loc(world, x + 0.5, y + 1.0, z + 0.5);
             Block feet = loc.getBlock();
             Block head = loc.clone().add(0, 1, 0).getBlock();
             if (feet.isLiquid() && head.isLiquid()) {
@@ -746,11 +732,11 @@ public final class SkibidiToiletManager {
     }
 
     private Location snapToSurface(Location loc) {
-        World world = loc.getWorld();
-        int x = loc.getBlockX();
-        int z = loc.getBlockZ();
+        Level world = loc.getLevel();
+        int x = loc.getFloorX();
+        int z = loc.getFloorZ();
         int y = world.getHighestBlockYAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES);
-        return new Location(world, x + 0.5, y, z + 0.5);
+        return Pnx.loc(world, x + 0.5, y, z + 0.5);
     }
 
     private boolean isLegacySpitConfig() {
@@ -773,19 +759,19 @@ public final class SkibidiToiletManager {
     }
 
     private void playCustomSound(Location loc, String key, float volume, float pitch) {
-        if (loc == null || loc.getWorld() == null || key == null) {
+        if (loc == null || loc.getLevel() == null || key == null) {
             return;
         }
-        loc.getWorld().playSound(loc, key, volume, pitch);
+        loc.getLevel().playSound(loc, key, volume, pitch);
     }
 
     private void setChunksForceLoaded(Location loc, boolean loaded) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return;
         }
-        World world = loc.getWorld();
-        int cx = loc.getBlockX() >> 4;
-        int cz = loc.getBlockZ() >> 4;
+        Level world = loc.getLevel();
+        int cx = loc.getFloorX() >> 4;
+        int cz = loc.getFloorZ() >> 4;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 Chunk chunk = world.getChunkAt(cx + dx, cz + dz);

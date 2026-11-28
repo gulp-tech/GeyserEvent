@@ -1,7 +1,7 @@
 package ru.geyserevent.hud;
 
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
+import org.powernukkitx.Server;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.config.PluginConfig;
 import ru.geyserevent.hook.BedrockService;

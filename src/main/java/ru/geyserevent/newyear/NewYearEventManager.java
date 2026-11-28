@@ -1,40 +1,19 @@
 package ru.geyserevent.newyear;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Color;
-import org.bukkit.HeightMap;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
-import org.bukkit.Sound;
-import org.bukkit.SoundCategory;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
-import org.bukkit.block.Lidded;
-import org.bukkit.block.TileState;
-import org.bukkit.block.data.Directional;
-import org.bukkit.boss.BarColor;
-import org.bukkit.boss.BarStyle;
-import org.bukkit.boss.BossBar;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.Item;
-import org.bukkit.entity.Player;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemFlag;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.PlayerInventory;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.inventory.meta.LeatherArmorMeta;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.util.Vector;
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.level.Sound;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.math.BlockFace;
+import org.powernukkitx.entity.item.EntityArmorStand;
+import org.powernukkitx.entity.Entity;
+import org.powernukkitx.entity.item.EntityItem;
+import org.powernukkitx.Player;
+import org.powernukkitx.inventory.fake.FakeInventory;
+import org.powernukkitx.inventory.PlayerInventory;
+import org.powernukkitx.math.Vector3;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.config.PluginConfig;
 import ru.geyserevent.schematic.RiftSchematicManager;
@@ -81,7 +60,7 @@ public final class NewYearEventManager {
     private long unlockAtEpoch;
     private long eventEndEpochSeconds;
     private BossBar bossBar;
-    private BukkitRunnable tickTask;
+    private NukkitRunnable tickTask;
     private UUID santaUuid;
     private int scatterTick;
 
@@ -104,7 +83,7 @@ public final class NewYearEventManager {
     }
 
     public boolean startEvent(Location targetCenter, Integer durationSecondsOverride) {
-        if (targetCenter == null || targetCenter.getWorld() == null) {
+        if (targetCenter == null || targetCenter.getLevel() == null) {
             return false;
         }
         if (!plugin.getConfig().getBoolean("newyear.enabled", true)) {
@@ -214,7 +193,7 @@ public final class NewYearEventManager {
         return (int) Math.max(0, eventEndEpochSeconds - System.currentTimeMillis() / 1000L);
     }
 
-    public boolean isGift(ItemStack stack) {
+    public boolean isGift(Item stack) {
         if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
             return false;
         }
@@ -235,7 +214,7 @@ public final class NewYearEventManager {
             return false;
         }
         PlayerInventory inv = player.getInventory();
-        for (ItemStack stack : inv.getContents()) {
+        for (Item stack : inv.getContents()) {
             if (isGift(stack)) {
                 return true;
             }
@@ -243,7 +222,7 @@ public final class NewYearEventManager {
         return isGift(player.getItemOnCursor());
     }
 
-    public String giftRarity(ItemStack stack) {
+    public String giftRarity(Item stack) {
         if (!isGift(stack)) {
             return null;
         }
@@ -251,12 +230,12 @@ public final class NewYearEventManager {
                 .getOrDefault(rarityKey, PersistentDataType.STRING, "common");
     }
 
-    public boolean isSpentGift(ItemStack stack) {
+    public boolean isSpentGift(Item stack) {
         String id = giftId(stack);
         return id != null && spentGiftIds.contains(id);
     }
 
-    private String giftId(ItemStack stack) {
+    private String giftId(Item stack) {
         if (!isGift(stack)) {
             return null;
         }
@@ -269,7 +248,7 @@ public final class NewYearEventManager {
         }
         PlayerInventory inv = player.getInventory();
         for (int i = 0; i < inv.getSize(); i++) {
-            ItemStack stack = inv.getItem(i);
+            Item stack = inv.getItem(i);
             if (isSpentGift(stack)) {
                 inv.setItem(i, null);
             } else {
@@ -283,7 +262,7 @@ public final class NewYearEventManager {
         }
     }
 
-    public void stampGiftId(ItemStack stack) {
+    public void stampGiftId(Item stack) {
         if (!isGift(stack) || giftId(stack) != null) {
             return;
         }
@@ -299,7 +278,7 @@ public final class NewYearEventManager {
         if (tickTask != null) {
             tickTask.cancel();
         }
-        tickTask = new BukkitRunnable() {
+        tickTask = new NukkitRunnable() {
             @Override
             public void run() {
                 if (!active) {
@@ -307,7 +286,7 @@ public final class NewYearEventManager {
                     return;
                 }
                 if (getSecondsRemaining() <= 0) {
-                    Bukkit.broadcastMessage(ColorUtil.color("&e┼ &cКарета Санты улетела."));
+                    Pnx.broadcast(ColorUtil.color("&e┼ &cКарета Санты улетела."));
                     stopEvent();
                     return;
                 }
@@ -326,7 +305,7 @@ public final class NewYearEventManager {
                 refreshHologram();
                 refreshBossBar();
                 if (bossBar != null) {
-                    for (Player player : Bukkit.getOnlinePlayers()) {
+                    for (Player player : Pnx.players()) {
                         if (plugin.getBedrockService().canParticipate(player) || player.isOp()) {
                             bossBar.addPlayer(player);
                         } else {
@@ -346,22 +325,22 @@ public final class NewYearEventManager {
         unlocked = true;
         scatterTick = 0;
         openGiftShulker();
-        Bukkit.broadcastMessage(ColorUtil.color("&e┼ &cШалкер Санты открылся — лови подарки!"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fРаздача 3 минуты. Обмен: &#E0C912/gifts"));
+        Pnx.broadcast(ColorUtil.color("&e┼ &cШалкер Санты открылся — лови подарки!"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fРаздача 3 минуты. Обмен: &#E0C912/gifts"));
         Location mouth = sackLocation();
-        if (mouth != null && mouth.getWorld() != null) {
-            World world = mouth.getWorld();
-            world.playSound(mouth, Sound.BLOCK_SHULKER_BOX_OPEN, 1.1f, 0.85f);
-            world.playSound(mouth, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 0.7f, 1.15f);
-            world.playSound(mouth, Sound.ENTITY_PLAYER_LEVELUP, 0.45f, 1.4f);
+        if (mouth != null && mouth.getLevel() != null) {
+            Level world = mouth.getLevel();
+            Pnx.play(mouth, Sound.BLOCK_SHULKER_BOX_OPEN);
+            Pnx.play(mouth, Sound.ENTITY_FIREWORK_ROCKET_BLAST);
+            Pnx.play(mouth, Sound.ENTITY_PLAYER_LEVELUP);
             world.spawnParticle(Particle.CLOUD, mouth, 8, 0.2, 0.25, 0.2, 0.02);
         }
         int burst = 6;
         for (int i = 0; i < burst; i++) {
             final int idx = i;
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
                 if (active && unlocked) {
-                    launchGift(idx / (double) burst * Math.PI * 2.0, 0.16, 1.05);
+                    launchGift(idx / (double) burst * Math.PI * 2.0, (int) 0.16, 1.05);
                 }
             }, i * 3L);
         }
@@ -380,28 +359,28 @@ public final class NewYearEventManager {
                     0.92 + ThreadLocalRandom.current().nextDouble() * 0.22);
         }
         Location mouth = sackLocation();
-        if (mouth != null && mouth.getWorld() != null) {
-            mouth.getWorld().playSound(mouth, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.55f, 1.35f);
-            mouth.getWorld().playSound(mouth, Sound.ENTITY_ITEM_PICKUP, 0.35f, 0.6f);
+        if (mouth != null && mouth.getLevel() != null) {
+            mouth.getLevel().playSound(mouth, Sound.BLOCK_NOTE_BLOCK_CHIME, 0.55f, 1.35f);
+            mouth.getLevel().playSound(mouth, Sound.ENTITY_ITEM_PICKUP, 0.35f, 0.6f);
         }
     }
 
     private void launchGift(double angle, double speed, double up) {
         Location mouth = sackLocation();
-        if (mouth == null || mouth.getWorld() == null) {
+        if (mouth == null || mouth.getLevel() == null) {
             return;
         }
         if (countGroundGifts() >= 12) {
             return;
         }
-        ItemStack gift = createGift(rollRarity());
-        Item dropped = mouth.getWorld().dropItem(mouth, gift);
+        Item gift = createGift(rollRarity());
+        Item dropped = mouth.getLevel().dropItem(mouth, gift);
         dropped.setPickupDelay(16);
         dropped.setGlowing(true);
-        dropped.setCustomName(gift.getItemMeta() != null ? gift.getItemMeta().getDisplayName() : null);
-        dropped.setCustomNameVisible(true);
-        dropped.setVelocity(new Vector(Math.cos(angle) * speed, up, Math.sin(angle) * speed));
-        mouth.getWorld().spawnParticle(Particle.CLOUD, mouth, 3, 0.08, 0.12, 0.08, 0.01);
+        dropped.setNameTag(gift.getItemMeta() != null ? gift.getItemMeta().getDisplayName() : null);
+        dropped.setNameTagVisible(true);
+        dropped.setVelocity(new Vector3(Math.cos(angle) * speed, up, Math.sin(angle) * speed));
+        mouth.getLevel().spawnParticle(Particle.CLOUD, mouth, 3, 0.08, 0.12, 0.08, 0.01);
     }
 
     private Location sackLocation() {
@@ -423,8 +402,8 @@ public final class NewYearEventManager {
         if (block == null || !active) {
             return false;
         }
-        Material type = block.getType();
-        if (type != Material.RED_SHULKER_BOX && !type.name().endsWith("SHULKER_BOX")) {
+        String type = block.getType();
+        if (type != "minecraft:red_shulker_box" && !type.name().endsWith("SHULKER_BOX")) {
             return false;
         }
         Location expected = shulkerBlockLocation();
@@ -452,27 +431,27 @@ public final class NewYearEventManager {
     }
 
     private boolean sameBlock(Location a, Location b) {
-        return a.getWorld() != null && a.getWorld().equals(b.getWorld())
-                && a.getBlockX() == b.getBlockX()
-                && a.getBlockY() == b.getBlockY()
-                && a.getBlockZ() == b.getBlockZ();
+        return a.getLevel() != null && a.getLevel().equals(b.getLevel())
+                && a.getFloorX() == b.getFloorX()
+                && a.getFloorY() == b.getFloorY()
+                && a.getFloorZ() == b.getFloorZ();
     }
 
     private void placeGiftShulker() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
         Block found = null;
         Block fallback = null;
-        World world = center.getWorld();
-        int cx = center.getBlockX();
-        int cy = center.getBlockY();
-        int cz = center.getBlockZ();
+        Level world = center.getLevel();
+        int cx = center.getFloorX();
+        int cy = center.getFloorY();
+        int cz = center.getFloorZ();
         for (int dx = -18; dx <= 18; dx++) {
             for (int dy = 0; dy <= 12; dy++) {
                 for (int dz = -18; dz <= 18; dz++) {
-                    Block block = world.getBlockAt(cx + dx, cy + dy, cz + dz);
-                    if (block.getType() != Material.RED_SHULKER_BOX) {
+                    Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
+                    if (block.getType() != "minecraft:red_shulker_box") {
                         continue;
                     }
                     if (fallback == null) {
@@ -499,7 +478,7 @@ public final class NewYearEventManager {
             return;
         }
         this.shulkerLocation = found.getLocation();
-        if (found.getState() instanceof org.bukkit.block.ShulkerBox box) {
+        if (found.getState() instanceof Object box) {
             box.getInventory().clear();
             box.getPersistentDataContainer().set(shulkerKey, PersistentDataType.BYTE, (byte) 1);
             box.update(true, false);
@@ -508,24 +487,24 @@ public final class NewYearEventManager {
     }
 
     private void emptySchematicContainers() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
-        World world = center.getWorld();
-        int cx = center.getBlockX();
-        int cy = center.getBlockY();
-        int cz = center.getBlockZ();
+        Level world = center.getLevel();
+        int cx = center.getFloorX();
+        int cy = center.getFloorY();
+        int cz = center.getFloorZ();
         for (int dx = -20; dx <= 20; dx++) {
             for (int dy = 0; dy <= 12; dy++) {
                 for (int dz = -24; dz <= 24; dz++) {
-                    Block block = world.getBlockAt(cx + dx, cy + dy, cz + dz);
+                    Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
                     if (!schematicManager.isProtectedBlock(block.getLocation())) {
                         continue;
                     }
-                    if (block.getState() instanceof org.bukkit.block.ShulkerBox box) {
+                    if (block.getState() instanceof Object box) {
                         box.getInventory().clear();
                         box.update(true, false);
-                    } else if (block.getState() instanceof org.bukkit.block.Chest chest) {
+                    } else if (block.getState() instanceof Object chest) {
                         chest.getInventory().clear();
                         chest.update(true, false);
                     }
@@ -536,7 +515,7 @@ public final class NewYearEventManager {
 
     private void ensureGiftShulker() {
         Location loc = shulkerBlockLocation();
-        if (loc == null || loc.getBlock().getType() != Material.RED_SHULKER_BOX) {
+        if (loc == null || loc.getBlock().getType() != "minecraft:red_shulker_box") {
             placeGiftShulker();
             if (unlocked) {
                 openGiftShulker();
@@ -549,7 +528,7 @@ public final class NewYearEventManager {
         if (loc == null) {
             return;
         }
-        org.bukkit.block.BlockState state = loc.getBlock().getState();
+        Object state = loc.getBlock().getState();
         if (state instanceof Lidded lid) {
             lid.open();
             state.update(true, false);
@@ -558,10 +537,10 @@ public final class NewYearEventManager {
 
     private void shulkerFx() {
         Location mouth = sackLocation();
-        if (mouth == null || mouth.getWorld() == null) {
+        if (mouth == null || mouth.getLevel() == null) {
             return;
         }
-        World world = mouth.getWorld();
+        Level world = mouth.getLevel();
         if (!unlocked) {
             world.spawnParticle(Particle.END_ROD, mouth, 1, 0.12, 0.16, 0.12, 0.002);
             return;
@@ -570,12 +549,12 @@ public final class NewYearEventManager {
     }
 
     private int countGroundGifts() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return 0;
         }
         int n = 0;
-        for (Entity entity : center.getWorld().getNearbyEntities(center, ARENA_RADIUS + 6, 8, ARENA_RADIUS + 6)) {
-            if (entity instanceof Item item && isGift(item.getItemStack())) {
+        for (Entity entity : center.getLevel().getNearbyEntities(center, ARENA_RADIUS + 6, 8, ARENA_RADIUS + 6)) {
+            if (entity instanceof Item item && isGift(item.getItem())) {
                 n++;
             }
         }
@@ -583,11 +562,11 @@ public final class NewYearEventManager {
     }
 
     private void snowBurst() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
         Location loc = center.clone().add(0, 4.5, 8);
-        center.getWorld().spawnParticle(Particle.CLOUD, loc, 6, 3.5, 1.2, 6.0, 0.01);
+        center.getLevel().spawnParticle(Particle.CLOUD, loc, 6, 3.5, 1.2, 6.0, 0.01);
     }
 
     private String rollRarity() {
@@ -604,14 +583,14 @@ public final class NewYearEventManager {
         return "legendary";
     }
 
-    private ItemStack createGift(String rarity) {
-        Material box = switch (rarity) {
-            case "rare" -> Material.LIGHT_BLUE_SHULKER_BOX;
-            case "epic" -> Material.MAGENTA_SHULKER_BOX;
-            case "legendary" -> Material.RED_SHULKER_BOX;
-            default -> Material.WHITE_SHULKER_BOX;
+    private Item createGift(String rarity) {
+        String box = switch (rarity) {
+            case "rare" -> "minecraft:light_blue_shulker_box";
+            case "epic" -> "minecraft:magenta_shulker_box";
+            case "legendary" -> "minecraft:red_shulker_box";
+            default -> "minecraft:white_shulker_box";
         };
-        ItemStack stack = new ItemStack(box, 1);
+        Item stack = Pnx.item(box, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color(switch (rarity) {
@@ -634,13 +613,13 @@ public final class NewYearEventManager {
         return stack;
     }
 
-    private ItemStack rollLoot(String rarity) {
+    private Item rollLoot(String rarity) {
         List<PluginConfig.AlienLootItem> pool = plugin.getPluginConfig().getNewyearLoot(rarity);
         if (pool == null || pool.isEmpty()) {
             pool = plugin.getPluginConfig().getNewyearLoot("common");
         }
         if (pool == null || pool.isEmpty()) {
-            return new ItemStack(Material.COOKIE, 4);
+            return Pnx.item("minecraft:cookie", 4);
         }
         ThreadLocalRandom rng = ThreadLocalRandom.current();
         PluginConfig.AlienLootItem item = pool.get(rng.nextInt(pool.size()));
@@ -671,11 +650,11 @@ public final class NewYearEventManager {
         if (loc == null && center != null) {
             loc = center.clone().add(0.5, 3.0, 10.5);
         }
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return;
         }
         loc.setYaw(180f);
-        ArmorStand santa = loc.getWorld().spawn(loc, ArmorStand.class, s -> {
+        ArmorStand santa = loc.getLevel().spawn(loc, ArmorStand.class, s -> {
             s.setPersistent(false);
             s.setGravity(false);
             s.setInvulnerable(true);
@@ -683,23 +662,23 @@ public final class NewYearEventManager {
             s.setArms(true);
             s.setSmall(false);
             s.setCollidable(false);
-            s.setCustomNameVisible(true);
-            s.setCustomName(ColorUtil.color("&c&lСанта"));
+            s.setNameTagVisible(true);
+            s.setNameTag(ColorUtil.color("&c&lСанта"));
             s.setSilent(true);
             s.getPersistentDataContainer().set(santaKey, PersistentDataType.BYTE, (byte) 1);
         });
         if (santa.getEquipment() != null) {
-            santa.getEquipment().setChestplate(dyed(Material.LEATHER_CHESTPLATE, Color.fromRGB(180, 20, 20)));
-            santa.getEquipment().setLeggings(dyed(Material.LEATHER_LEGGINGS, Color.fromRGB(180, 20, 20)));
-            santa.getEquipment().setBoots(dyed(Material.LEATHER_BOOTS, Color.fromRGB(40, 20, 20)));
-            santa.getEquipment().setHelmet(dyed(Material.LEATHER_HELMET, Color.fromRGB(220, 30, 30)));
+            santa.getEquipment().setChestplate(dyed("minecraft:leather_chestplate", Color.fromRGB(180, 20, 20)));
+            santa.getEquipment().setLeggings(dyed("minecraft:leather_leggings", Color.fromRGB(180, 20, 20)));
+            santa.getEquipment().setBoots(dyed("minecraft:leather_boots", Color.fromRGB(40, 20, 20)));
+            santa.getEquipment().setHelmet(dyed("minecraft:leather_helmet", Color.fromRGB(220, 30, 30)));
             santa.getEquipment().setItemInMainHand(createGift("legendary"));
         }
         this.santaUuid = santa.getUniqueId();
     }
 
-    private ItemStack dyed(Material mat, Color color) {
-        ItemStack stack = new ItemStack(mat, 1);
+    private Item dyed(String mat, Color color) {
+        Item stack = Pnx.item(mat, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta instanceof LeatherArmorMeta leather) {
             leather.setColor(color);
@@ -720,7 +699,7 @@ public final class NewYearEventManager {
 
     private void spawnHologram() {
         removeHologram();
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
         Location base = hologramLocation();
@@ -729,7 +708,7 @@ public final class NewYearEventManager {
         for (int i = 0; i < lines.length; i++) {
             Location loc = base.clone().add(0, -0.28 * i, 0);
             final String line = lines[i];
-            ArmorStand stand = center.getWorld().spawn(loc, ArmorStand.class, s -> {
+            ArmorStand stand = center.getLevel().spawn(loc, ArmorStand.class, s -> {
                 s.setPersistent(false);
                 s.setGravity(false);
                 s.setInvulnerable(true);
@@ -738,8 +717,8 @@ public final class NewYearEventManager {
                 s.setArms(false);
                 s.setSmall(true);
                 s.setCollidable(false);
-                s.setCustomNameVisible(true);
-                s.setCustomName(line);
+                s.setNameTagVisible(true);
+                s.setNameTag(line);
                 s.setSilent(true);
             });
             hologramIds.add(stand.getUniqueId());
@@ -759,7 +738,7 @@ public final class NewYearEventManager {
                 spawnHologram();
                 return;
             }
-            stand.setCustomName(lines[i]);
+            stand.setNameTag(lines[i]);
             if (base != null) {
                 Location home = base.clone().add(0, -0.28 * i, 0);
                 if (stand.getLocation().distanceSquared(home) > 0.25) {
@@ -834,8 +813,8 @@ public final class NewYearEventManager {
     }
 
     private void playSpawnSound() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            player.playSound(player.getLocation(), SPAWN_SOUND, SoundCategory.MASTER, 1.0f, 1.0f);
+        for (Player player : Pnx.players()) {
+            Pnx.play(player.getLocation(), SPAWN_SOUND);
         }
     }
 
@@ -844,46 +823,46 @@ public final class NewYearEventManager {
             return;
         }
         playSpawnSound();
-        Bukkit.broadcastMessage(ColorUtil.color("&e┼ &cКарета Санты приземлилась!"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fКрасный шалкер откроется через 10 минут"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fПотом 3 минуты подарки из мешка"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fОбмен: &#E0C912/gifts"));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                + center.getBlockX() + " " + center.getBlockY() + " " + center.getBlockZ()));
-        Bukkit.broadcastMessage(ColorUtil.color("&e┠ &fЛокатор: &#34D711/event gps"));
+        Pnx.broadcast(ColorUtil.color("&e┼ &cКарета Санты приземлилась!"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fКрасный шалкер откроется через 10 минут"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fПотом 3 минуты подарки из мешка"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fОбмен: &#E0C912/gifts"));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
+                + center.getFloorX() + " " + center.getFloorY() + " " + center.getFloorZ()));
+        Pnx.broadcast(ColorUtil.color("&e┠ &fЛокатор: &#34D711/event gps"));
     }
 
     private void clearGiftDrops() {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return;
         }
-        for (Entity entity : center.getWorld().getNearbyEntities(center, ARENA_RADIUS + 8, 10, ARENA_RADIUS + 8)) {
-            if (entity instanceof Item item && isGift(item.getItemStack())) {
+        for (Entity entity : center.getLevel().getNearbyEntities(center, ARENA_RADIUS + 8, 10, ARENA_RADIUS + 8)) {
+            if (entity instanceof Item item && isGift(item.getItem())) {
                 item.remove();
             }
         }
     }
 
     private Location snapToSurface(Location loc) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return loc;
         }
-        World world = loc.getWorld();
-        int y = world.getHighestBlockYAt(loc.getBlockX(), loc.getBlockZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        Level world = loc.getLevel();
+        int y = world.getHighestBlockYAt(loc.getFloorX(), loc.getFloorZ(), HeightMap.MOTION_BLOCKING_NO_LEAVES);
         Location snapped = loc.clone();
         snapped.setY(y);
         return snapped;
     }
 
     private void setChunksForceLoaded(Location loc, boolean loaded) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return;
         }
-        int cx = loc.getBlockX() >> 4;
-        int cz = loc.getBlockZ() >> 4;
+        int cx = loc.getFloorX() >> 4;
+        int cz = loc.getFloorZ() >> 4;
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                loc.getWorld().getChunkAt(cx + dx, cz + dz).setForceLoaded(loaded);
+                loc.getLevel().getChunkAt(cx + dx, cz + dz).setForceLoaded(loaded);
             }
         }
     }
@@ -896,19 +875,19 @@ public final class NewYearEventManager {
     public void openExchangeMenu(Player player) {
         sanitizePlayer(player);
         Inventory inv = Bukkit.createInventory(new GiftExchangeHolder(), 27, ColorUtil.color("&8Обмен подарков"));
-        ItemStack fill = icon(Material.GRAY_STAINED_GLASS_PANE, "&7", List.of());
+        Item fill = icon("minecraft:gray_stained_glass_pane", "&7", List.of());
         for (int i = 0; i < 27; i++) {
             inv.setItem(i, fill);
         }
-        inv.setItem(10, icon(Material.WHITE_SHULKER_BOX, "&f&lОбычный подарок",
+        inv.setItem(10, icon("minecraft:white_shulker_box", "&f&lОбычный подарок",
                 List.of("&7Нужен белый шалкер-подарок", "&eНажмите, чтобы обменять")));
-        inv.setItem(12, icon(Material.LIGHT_BLUE_SHULKER_BOX, "&9&lРедкий подарок",
+        inv.setItem(12, icon("minecraft:light_blue_shulker_box", "&9&lРедкий подарок",
                 List.of("&7Нужен голубой шалкер-подарок", "&eНажмите, чтобы обменять")));
-        inv.setItem(14, icon(Material.MAGENTA_SHULKER_BOX, "&d&lЭпический подарок",
+        inv.setItem(14, icon("minecraft:magenta_shulker_box", "&d&lЭпический подарок",
                 List.of("&7Нужен пурпурный шалкер-подарок", "&eНажмите, чтобы обменять")));
-        inv.setItem(16, icon(Material.RED_SHULKER_BOX, "&6&lЛегендарный подарок",
+        inv.setItem(16, icon("minecraft:red_shulker_box", "&6&lЛегендарный подарок",
                 List.of("&7Нужен красный шалкер-подарок", "&eНажмите, чтобы обменять")));
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        Bukkit.getScheduler().scheduleTask(plugin, () -> {
             if (player.isOnline()) {
                 player.openInventory(inv);
             }
@@ -939,7 +918,7 @@ public final class NewYearEventManager {
         if (!exchangeBusy.add(player.getUniqueId())) {
             return true;
         }
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        Bukkit.getScheduler().scheduleTask(plugin, () -> {
             try {
                 exchangeOne(player, rarity);
             } finally {
@@ -963,15 +942,15 @@ public final class NewYearEventManager {
         }
         sanitizePlayer(player);
         if (!takeOneGift(player, rarity)) {
-            player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.5f, 0.6f);
+            Pnx.play(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS);
             return;
         }
-        ItemStack prize = rollLoot(rarity);
+        Item prize = rollLoot(rarity);
         if (prize != null && !prize.getType().isAir()) {
-            Map<Integer, ItemStack> leftover = player.getInventory().addItem(prize);
-            leftover.values().forEach(drop -> player.getWorld().dropItemNaturally(player.getLocation(), drop));
+            Map<Integer, Item> leftover = player.getInventory().addItem(prize);
+            leftover.values().forEach(drop -> player.getLevel().dropItemNaturally(player.getLocation(), drop));
         }
-        player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.3f);
+        Pnx.play(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP);
     }
 
     private boolean takeOneGift(Player player, String rarity) {
@@ -988,7 +967,7 @@ public final class NewYearEventManager {
         return consumeGiftSlot(player.getItemOnCursor(), rarity, player::setItemOnCursor);
     }
 
-    private boolean consumeGiftSlot(ItemStack stack, String rarity, java.util.function.Consumer<ItemStack> set) {
+    private boolean consumeGiftSlot(Item stack, String rarity, java.util.function.Consumer<Item> set) {
         if (!isGift(stack) || !rarity.equalsIgnoreCase(giftRarity(stack))) {
             return false;
         }
@@ -1000,10 +979,10 @@ public final class NewYearEventManager {
         if (id != null) {
             markSpent(id);
         }
-        if (stack.getAmount() <= 1) {
+        if (stack.getCount() <= 1) {
             set.accept(null);
         } else {
-            stack.setAmount(stack.getAmount() - 1);
+            stack.setCount(stack.getCount() - 1);
             set.accept(stack);
         }
         return true;
@@ -1026,7 +1005,7 @@ public final class NewYearEventManager {
         if (!file.exists()) {
             return;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        Config yaml = Pnx.yaml(file);
         for (String id : yaml.getStringList("spent")) {
             if (id != null && !id.isEmpty()) {
                 spentGiftIds.add(id);
@@ -1040,7 +1019,7 @@ public final class NewYearEventManager {
         if (parent != null && !parent.exists()) {
             parent.mkdirs();
         }
-        YamlConfiguration yaml = new YamlConfiguration();
+        Config yaml = new org.powernukkitx.utils.Config();
         yaml.set("spent", new ArrayList<>(spentGiftIds));
         try {
             yaml.save(file);
@@ -1053,8 +1032,8 @@ public final class NewYearEventManager {
     }
 
     @SuppressWarnings("deprecation")
-    private ItemStack icon(Material material, String name, List<String> lore) {
-        ItemStack stack = new ItemStack(material, 1);
+    private Item icon(String material, String name, List<String> lore) {
+        Item stack = Pnx.item(material, 1);
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color(name));

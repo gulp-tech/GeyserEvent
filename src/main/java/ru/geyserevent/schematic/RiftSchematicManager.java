@@ -1,15 +1,12 @@
 package ru.geyserevent.schematic;
 
-import org.bukkit.Axis;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.Orientable;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.block.Block;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.utils.Config;
+import org.powernukkitx.utils.ConfigSection;
 import ru.geyserevent.GeyserEventPlugin;
 
 import java.io.File;
@@ -36,18 +33,18 @@ public class RiftSchematicManager {
     private final Set<String> portalBlockKeys = new HashSet<>();
 
     private Location activeCenter;
-    private Location bossSpawnOffset = new Location(null, 0.5, 1.0, 2.5, 0.0f, 0.0f);
+    private Location bossSpawnOffset = Pnx.loc(null, 0.5, 1.0, 2.5, 0.0f, 0.0f);
 
     /** Имя файла схемы в plugins/GeyserEvent/schematics (null — из конфига). */
     private final String schematicFileName;
 
-    public record RelativeBlock(int dx, int dy, int dz, Material material, String data) {
-        public RelativeBlock(int dx, int dy, int dz, Material material) {
+    public record RelativeBlock(int dx, int dy, int dz, String material, String data) {
+        public RelativeBlock(int dx, int dy, int dz, String material) {
             this(dx, dy, dz, material, null);
         }
     }
 
-    private record SavedBlock(World world, int x, int y, int z, BlockData blockData) {
+    private record SavedBlock(Level world, int x, int y, int z, String blockId) {
     }
 
     private final List<RelativeBlock> loadedBlocks = new ArrayList<>();
@@ -84,7 +81,7 @@ public class RiftSchematicManager {
                 && ("infernal_citadel_25.schem.yml".equals(fileName)
                 || "fishing_pond.schem.yml".equals(fileName)
                 || "santa_sleigh.schem.yml".equals(fileName))) {
-            YamlConfiguration existing = YamlConfiguration.loadConfiguration(schemFile);
+            Config existing = Pnx.yaml(schemFile);
             int need = "santa_sleigh.schem.yml".equals(fileName) ? 3 : 3;
             if (existing.getInt("schematic-version", 1) < need) {
                 export = true;
@@ -103,12 +100,12 @@ public class RiftSchematicManager {
                 for (SpongeSchematicReader.LoadedBlock block : result.blocks()) {
                     loadedBlocks.add(new RelativeBlock(block.dx(), block.dy(), block.dz(), block.material(), block.data()));
                 }
-                this.bossSpawnOffset = new Location(null, 0.5, 3.0, -4.0, 180.0f, 0.0f);
+                this.bossSpawnOffset = Pnx.loc(null, 0.5, 3.0, -4.0, 180.0f, 0.0f);
             } catch (Exception ex) {
                 plugin.getLogger().warning("Не удалось прочитать " + fileName + ": " + ex.getMessage());
             }
         } else if (schemFile.exists()) {
-            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(schemFile);
+            Config yaml = Pnx.yaml(schemFile);
             parseYamlSchematic(yaml);
         }
 
@@ -117,20 +114,20 @@ public class RiftSchematicManager {
         }
     }
 
-    private void parseYamlSchematic(YamlConfiguration yaml) {
+    private void parseYamlSchematic(Config yaml) {
         double offX = yaml.getDouble("boss-spawn-offset.x", 0.5);
         double offY = yaml.getDouble("boss-spawn-offset.y", 1.0);
         double offZ = yaml.getDouble("boss-spawn-offset.z", 2.5);
         float yaw = (float) yaml.getDouble("boss-spawn-offset.yaw", 0.0);
         float pitch = (float) yaml.getDouble("boss-spawn-offset.pitch", 0.0);
-        this.bossSpawnOffset = new Location(null, offX, offY, offZ, yaw, pitch);
+        this.bossSpawnOffset = Pnx.loc(null, offX, offY, offZ, yaw, pitch);
 
-        Map<Character, Material> palette = new HashMap<>();
-        ConfigurationSection paletteSec = yaml.getConfigurationSection("palette");
+        Map<Character, String> palette = new HashMap<>();
+        ConfigSection paletteSec = yaml.getSection("palette");
         if (paletteSec != null) {
             for (String key : paletteSec.getKeys(false)) {
                 if (!key.isEmpty()) {
-                    Material mat = Material.matchMaterial(paletteSec.getString(key, "AIR"));
+                    String mat = Pnx.id(paletteSec.getString(key, "AIR"));
                     if (mat != null) {
                         palette.put(key.charAt(0), mat);
                     }
@@ -140,7 +137,7 @@ public class RiftSchematicManager {
 
         Map<String, RelativeBlock> blockMap = new LinkedHashMap<>();
 
-        ConfigurationSection layersSec = yaml.getConfigurationSection("layers");
+        ConfigSection layersSec = yaml.getSection("layers");
         if (layersSec != null) {
             for (String yKey : layersSec.getKeys(false)) {
                 int dy;
@@ -160,8 +157,8 @@ public class RiftSchematicManager {
                         if (symbol == '.') {
                             continue;
                         }
-                        Material mat = palette.get(symbol);
-                        if (mat != null && mat != Material.AIR) {
+                        String mat = palette.get(symbol);
+                        if (mat != null && mat != "minecraft:air") {
                             int dx = c - halfX;
                             blockMap.put(dx + ":" + dy + ":" + dz, new RelativeBlock(dx, dy, dz, mat));
                         }
@@ -176,7 +173,7 @@ public class RiftSchematicManager {
             int dy = toInt(entry.get("y"), 0);
             int dz = toInt(entry.get("z"), 0);
             String matName = String.valueOf(entry.get("material"));
-            Material mat = Material.matchMaterial(matName);
+            String mat = Pnx.id(matName);
             if (mat != null) {
                 blockMap.put(dx + ":" + dy + ":" + dz, new RelativeBlock(dx, dy, dz, mat));
             }
@@ -200,22 +197,22 @@ public class RiftSchematicManager {
         for (int dx = -6; dx <= 6; dx++) {
             for (int dz = -6; dz <= 6; dz++) {
                 if (dx * dx + dz * dz <= 38) {
-                    Material floor = (dx == 0 && dz == 0) ? Material.LODESTONE
-                            : ((Math.abs(dx) + Math.abs(dz)) % 3 == 0 ? Material.CRYING_OBSIDIAN
-                            : ((Math.abs(dx) + Math.abs(dz)) % 2 == 0 ? Material.POLISHED_BLACKSTONE_BRICKS : Material.MAGMA_BLOCK));
+                    String floor = (dx == 0 && dz == 0) ? "minecraft:lodestone"
+                            : ((Math.abs(dx) + Math.abs(dz)) % 3 == 0 ? "minecraft:crying_obsidian"
+                            : ((Math.abs(dx) + Math.abs(dz)) % 2 == 0 ? "minecraft:polished_blackstone_bricks" : "minecraft:magma_block"));
                     loadedBlocks.add(new RelativeBlock(dx, 0, dz, floor));
                 }
             }
         }
         for (int dx = -2; dx <= 2; dx++) {
-            loadedBlocks.add(new RelativeBlock(dx, 1, -2, Material.OBSIDIAN));
-            loadedBlocks.add(new RelativeBlock(dx, 6, -2, Material.CRYING_OBSIDIAN));
+            loadedBlocks.add(new RelativeBlock(dx, 1, -2, "minecraft:obsidian"));
+            loadedBlocks.add(new RelativeBlock(dx, 6, -2, "minecraft:crying_obsidian"));
         }
         for (int dy = 2; dy <= 5; dy++) {
-            loadedBlocks.add(new RelativeBlock(-2, dy, -2, Material.CRYING_OBSIDIAN));
-            loadedBlocks.add(new RelativeBlock(2, dy, -2, Material.CRYING_OBSIDIAN));
+            loadedBlocks.add(new RelativeBlock(-2, dy, -2, "minecraft:crying_obsidian"));
+            loadedBlocks.add(new RelativeBlock(2, dy, -2, "minecraft:crying_obsidian"));
             for (int dx = -1; dx <= 1; dx++) {
-                loadedBlocks.add(new RelativeBlock(dx, dy, -2, Material.NETHER_PORTAL));
+                loadedBlocks.add(new RelativeBlock(dx, dy, -2, "minecraft:nether_portal"));
             }
         }
     }
@@ -231,15 +228,15 @@ public class RiftSchematicManager {
     public Location pasteSchematic(Location center, int clearRadius, int clearHeight) {
         restoreSchematic();
 
-        World world = center.getWorld();
+        Level world = center.getLevel();
         if (world == null) {
             return center;
         }
 
-        int cx = center.getBlockX();
-        int cy = center.getBlockY();
-        int cz = center.getBlockZ();
-        this.activeCenter = new Location(world, cx + 0.5, cy, cz + 0.5);
+        int cx = center.getFloorX();
+        int cy = center.getFloorY();
+        int cz = center.getFloorZ();
+        this.activeCenter = Pnx.loc(world, cx + 0.5, cy, cz + 0.5);
 
         Set<String> capturedCoords = new HashSet<>();
         Set<String> occupy = new HashSet<>(Math.max(16, loadedBlocks.size() * 2));
@@ -274,22 +271,22 @@ public class RiftSchematicManager {
                     if (occupy.contains(blockKey(world.getName(), bx, by, bz))) {
                         continue;
                     }
-                    Block block = world.getBlockAt(bx, by, bz);
-                    Material type = block.getType();
-                    if (type.isAir() || type == Material.CAVE_AIR || type == Material.VOID_AIR) {
+                    Block block = world.getBlock(bx, by, bz);
+                    String type = block.getType();
+                    if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
-                    captureAndSet(world, bx, by, bz, Material.AIR, capturedCoords);
+                    captureAndSet(world, bx, by, bz, "minecraft:air", capturedCoords);
                 }
             }
         }
 
         List<RelativeBlock> deferredPortalAndFire = new ArrayList<>();
         for (RelativeBlock rel : loadedBlocks) {
-            if (rel.material() == Material.NETHER_PORTAL
-                    || rel.material() == Material.SOUL_FIRE
-                    || rel.material() == Material.FIRE
-                    || rel.material() == Material.SOUL_LANTERN) {
+            if (rel.material() == "minecraft:nether_portal"
+                    || rel.material() == "minecraft:soul_fire"
+                    || rel.material() == "minecraft:fire"
+                    || rel.material() == "minecraft:soul_lantern") {
                 deferredPortalAndFire.add(rel);
                 continue;
             }
@@ -302,36 +299,28 @@ public class RiftSchematicManager {
         return getBossSpawnLocation();
     }
 
-    private void captureAndSet(World world, int bx, int by, int bz, Material material, Set<String> capturedCoords) {
+    private void captureAndSet(Level world, int bx, int by, int bz, String material, Set<String> capturedCoords) {
         captureAndSet(world, bx, by, bz, new RelativeBlock(0, 0, 0, material, null), capturedCoords);
     }
 
-    private void captureAndSet(World world, int bx, int by, int bz, RelativeBlock rel, Set<String> capturedCoords) {
+    private void captureAndSet(Level world, int bx, int by, int bz, RelativeBlock rel, Set<String> capturedCoords) {
         String key = blockKey(world.getName(), bx, by, bz);
-        Block block = world.getBlockAt(bx, by, bz);
+        Block block = world.getBlock(bx, by, bz);
         schematicBlockKeys.add(key);
-        Material material = rel.material();
-        BlockData target = rel.data() != null && !rel.data().isEmpty()
-                ? SpongeSchematicReader.blockDataOf(rel.data(), material)
-                : material.createBlockData();
-        Material current = block.getType();
-        if (current == material && material != Material.NETHER_PORTAL && rel.data() == null) {
+        String material = SpongeSchematicReader.blockIdOf(rel.data(), rel.material());
+        String current = block.getId();
+        if (Pnx.idEq(current, material) && !Pnx.idEq(material, "nether_portal") && rel.data() == null) {
             return;
         }
-        if (material == Material.SOUL_FIRE && block.getRelative(0, -1, 0).getType().isAir()) {
+        if (Pnx.idEq(material, "soul_fire") && Pnx.isAir(world.getBlock(bx, by - 1, bz))) {
             return;
         }
         if (capturedCoords.add(key)) {
-            savedBlocks.add(new SavedBlock(world, bx, by, bz, block.getBlockData().clone()));
+            savedBlocks.add(new SavedBlock(world, bx, by, bz, current));
         }
-        block.setBlockData(target, false);
-        if (material == Material.NETHER_PORTAL) {
+        world.setBlock(bx, by, bz, org.powernukkitx.block.Block.get(Pnx.id(material)), true, false);
+        if (Pnx.idEq(material, "nether_portal")) {
             portalBlockKeys.add(key);
-            BlockData data = block.getBlockData();
-            if (data instanceof Orientable orientable) {
-                orientable.setAxis(Axis.X);
-                block.setBlockData(orientable, false);
-            }
         }
     }
 
@@ -343,11 +332,12 @@ public class RiftSchematicManager {
                 if (saved.world() == null) {
                     continue;
                 }
-                Block b = saved.world().getBlockAt(saved.x(), saved.y(), saved.z());
-                if (b.getBlockData().matches(saved.blockData())) {
+                Block b = saved.world().getBlock(saved.x(), saved.y(), saved.z());
+                if (Pnx.idEq(b.getId(), saved.blockId())) {
                     continue;
                 }
-                b.setBlockData(saved.blockData(), false);
+                saved.world().setBlock(saved.x(), saved.y(), saved.z(),
+                        org.powernukkitx.block.Block.get(Pnx.id(saved.blockId())), true, false);
             }
         }
         savedBlocks.clear();
@@ -367,7 +357,7 @@ public class RiftSchematicManager {
         if (file == null || savedBlocks.isEmpty()) {
             return;
         }
-        YamlConfiguration yaml = new YamlConfiguration();
+        Config yaml = new org.powernukkitx.utils.Config();
         List<Map<String, Object>> list = new ArrayList<>();
         for (SavedBlock saved : savedBlocks) {
             if (saved.world() == null) {
@@ -394,7 +384,7 @@ public class RiftSchematicManager {
         if (file == null || !file.exists()) {
             return false;
         }
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        Config yaml = Pnx.yaml(file);
         List<?> raw = yaml.getList("blocks");
         if (raw == null || raw.isEmpty()) {
             file.delete();
@@ -406,7 +396,7 @@ public class RiftSchematicManager {
                 continue;
             }
             String worldName = String.valueOf(map.get("world"));
-            World world = Bukkit.getWorld(worldName);
+            Level world = Pnx.world(worldName);
             if (world == null) {
                 continue;
             }
@@ -417,19 +407,16 @@ public class RiftSchematicManager {
             if (dataObj == null) {
                 continue;
             }
-            try {
-                BlockData data = Bukkit.createBlockData(String.valueOf(dataObj));
-                snapshot.add(new SavedBlock(world, x, y, z, data));
-            } catch (IllegalArgumentException ignored) {
-            }
+            snapshot.add(new SavedBlock(world, x, y, z, String.valueOf(dataObj)));
         }
         if (!snapshot.isEmpty()) {
             List<SavedBlock> reverse = new ArrayList<>(snapshot);
             Collections.reverse(reverse);
             for (SavedBlock saved : reverse) {
-                Block b = saved.world().getBlockAt(saved.x(), saved.y(), saved.z());
-                if (!b.getBlockData().matches(saved.blockData())) {
-                    b.setBlockData(saved.blockData(), false);
+                Block b = saved.world().getBlock(saved.x(), saved.y(), saved.z());
+                if (!Pnx.idEq(b.getId(), saved.blockId())) {
+                    saved.world().setBlock(saved.x(), saved.y(), saved.z(),
+                            Block.get(Pnx.id(saved.blockId())), true, false);
                 }
             }
         }
@@ -451,14 +438,14 @@ public class RiftSchematicManager {
     }
 
     public boolean isRiftPortalOrZone(Location loc) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return false;
         }
-        String key = blockKey(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+        String key = blockKey(loc.getLevel().getName(), loc.getFloorX(), loc.getFloorY(), loc.getFloorZ());
         if (portalBlockKeys.contains(key) || schematicBlockKeys.contains(key)) {
             return true;
         }
-        if (activeCenter != null && activeCenter.getWorld().equals(loc.getWorld())) {
+        if (activeCenter != null && activeCenter.getLevel().equals(loc.getLevel())) {
             int radius = plugin.getPluginConfig().getProtectionRadius() + 4;
             return activeCenter.distanceSquared(loc) <= (double) (radius * radius);
         }
@@ -466,14 +453,14 @@ public class RiftSchematicManager {
     }
 
     public boolean isProtectedBlock(Location loc) {
-        if (!plugin.getPluginConfig().isProtectRegion() || loc == null || loc.getWorld() == null) {
+        if (!plugin.getPluginConfig().isProtectRegion() || loc == null || loc.getLevel() == null) {
             return false;
         }
-        String key = blockKey(loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+        String key = blockKey(loc.getLevel().getName(), loc.getFloorX(), loc.getFloorY(), loc.getFloorZ());
         if (schematicBlockKeys.contains(key)) {
             return true;
         }
-        if (activeCenter != null && activeCenter.getWorld().equals(loc.getWorld())) {
+        if (activeCenter != null && activeCenter.getLevel().equals(loc.getLevel())) {
             int r = plugin.getPluginConfig().getProtectionRadius();
             double dx = Math.abs(loc.getX() - activeCenter.getX());
             double dy = Math.abs(loc.getY() - activeCenter.getY());
@@ -484,13 +471,13 @@ public class RiftSchematicManager {
     }
 
     public int saveCustomSchematicFromWorld(Location center, int radius) throws IOException {
-        World world = center.getWorld();
+        Level world = center.getLevel();
         if (world == null) {
             return 0;
         }
-        int cx = center.getBlockX();
-        int cy = center.getBlockY();
-        int cz = center.getBlockZ();
+        int cx = center.getFloorX();
+        int cy = center.getFloorY();
+        int cz = center.getFloorZ();
 
         List<Map<String, Object>> serializedBlocks = new ArrayList<>();
         loadedBlocks.clear();
@@ -498,8 +485,8 @@ public class RiftSchematicManager {
         for (int dy = -1; dy <= radius + 3; dy++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
-                    Block block = world.getBlockAt(cx + dx, cy + dy, cz + dz);
-                    Material type = block.getType();
+                    Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
+                    String type = block.getType();
                     if (type.isAir()) {
                         continue;
                     }
@@ -519,7 +506,7 @@ public class RiftSchematicManager {
             schemDir.mkdirs();
         }
         File schemFile = new File(schemDir, schematicFileName != null ? schematicFileName : plugin.getPluginConfig().getSchematicFile());
-        YamlConfiguration yaml = new YamlConfiguration();
+        Config yaml = new org.powernukkitx.utils.Config();
         yaml.set("name", "infernal_rift_custom");
         yaml.set("boss-spawn-offset.x", 0.5);
         yaml.set("boss-spawn-offset.y", 1.0);

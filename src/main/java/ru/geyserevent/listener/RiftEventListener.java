@@ -1,78 +1,40 @@
 package ru.geyserevent.listener;
 
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.Particle;
-import org.bukkit.Sound;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
-import org.bukkit.block.Chest;
-import org.bukkit.block.DoubleChest;
-import org.bukkit.block.EnderChest;
-import org.bukkit.block.ShulkerBox;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Item;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
-import org.bukkit.entity.TNTPrimed;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
-import org.bukkit.event.block.Action;
-import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.block.BlockDamageEvent;
-import org.bukkit.event.block.BlockExplodeEvent;
-import org.bukkit.event.block.BlockFromToEvent;
-import org.bukkit.event.block.BlockDispenseEvent;
-import org.bukkit.event.block.BlockPlaceEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.EntityDamageEvent;
-import org.bukkit.event.entity.EntityDeathEvent;
-import org.bukkit.event.entity.EntityExplodeEvent;
-import org.bukkit.event.entity.EntitySpellCastEvent;
-import org.bukkit.event.entity.ExplosionPrimeEvent;
-import org.bukkit.event.entity.EntityPickupItemEvent;
-import org.bukkit.event.entity.CreatureSpawnEvent;
-import org.bukkit.event.entity.EntityPortalEvent;
-import org.bukkit.event.entity.EntityTeleportEvent;
-import org.bukkit.event.entity.ProjectileHitEvent;
-import org.bukkit.event.entity.EntityTargetLivingEntityEvent;
-import org.bukkit.event.entity.EntityChangeBlockEvent;
-import org.bukkit.event.entity.EntityTransformEvent;
-import org.bukkit.event.entity.ItemSpawnEvent;
-import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryDragEvent;
-import org.bukkit.event.inventory.InventoryMoveItemEvent;
-import org.bukkit.event.inventory.InventoryOpenEvent;
-import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
-import org.bukkit.event.player.PlayerChangedWorldEvent;
-import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerFishEvent;
-import org.bukkit.event.player.PlayerInteractAtEntityEvent;
-import org.bukkit.event.player.PlayerInteractEntityEvent;
-import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerKickEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
-import org.bukkit.event.player.PlayerPortalEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.event.player.PlayerToggleSneakEvent;
-import org.bukkit.event.vehicle.VehicleEnterEvent;
-import org.bukkit.event.world.ChunkLoadEvent;
-import org.bukkit.event.world.EntitiesLoadEvent;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffectType;
-import org.bukkit.projectiles.ProjectileSource;
+import ru.geyserevent.pnx.Pnx;
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.level.Sound;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.entity.Entity;
+import org.powernukkitx.entity.item.EntityItem;
+import org.powernukkitx.Player;
+import org.powernukkitx.event.EventHandler;
+import org.powernukkitx.event.EventPriority;
+import org.powernukkitx.event.Listener;
+import org.powernukkitx.event.block.BlockBreakEvent;
+import org.powernukkitx.event.block.BlockExplodeEvent;
+import org.powernukkitx.event.block.BlockFromToEvent;
+import org.powernukkitx.event.block.BlockPlaceEvent;
+import org.powernukkitx.event.entity.EntityDamageByEntityEvent;
+import org.powernukkitx.event.entity.EntityDamageEvent;
+import org.powernukkitx.event.entity.EntityDeathEvent;
+import org.powernukkitx.event.entity.EntityExplodeEvent;
+import org.powernukkitx.event.entity.CreatureSpawnEvent;
+import org.powernukkitx.event.entity.EntityTeleportEvent;
+import org.powernukkitx.event.entity.ProjectileHitEvent;
+import org.powernukkitx.event.player.PlayerDeathEvent;
+import org.powernukkitx.event.inventory.InventoryMoveItemEvent;
+import org.powernukkitx.event.inventory.InventoryOpenEvent;
+import org.powernukkitx.event.player.PlayerCommandPreprocessEvent;
+import org.powernukkitx.event.player.PlayerFishEvent;
+import org.powernukkitx.event.player.PlayerInteractEntityEvent;
+import org.powernukkitx.event.player.PlayerInteractEvent;
+import org.powernukkitx.event.player.PlayerJoinEvent;
+import org.powernukkitx.event.player.PlayerKickEvent;
+import org.powernukkitx.event.player.PlayerMoveEvent;
+import org.powernukkitx.event.player.PlayerQuitEvent;
+import org.powernukkitx.event.player.PlayerTeleportEvent;
+import org.powernukkitx.event.player.PlayerToggleSneakEvent;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.event.EventType;
 import ru.geyserevent.event.InfernalRiftManager;
@@ -120,8 +82,8 @@ public class RiftEventListener implements Listener {
         }
         player.removePotionEffect(PotionEffectType.GLOWING);
         if (plugin.getRiftManager().isActive()) {
-            Bukkit.getScheduler().runTaskLater(plugin, () ->
-                    plugin.getRiftManager().updateEventBossBar(), 10L
+            Bukkit.getScheduler().scheduleDelayedTask(plugin, () ->
+                    plugin.getRiftManager().updateEventBossBar(), (int) 10L
             );
         }
     }
@@ -156,9 +118,9 @@ public class RiftEventListener implements Listener {
         if (to == null) {
             return;
         }
-        if (from.getBlockX() == to.getBlockX()
-                && from.getBlockY() == to.getBlockY()
-                && from.getBlockZ() == to.getBlockZ()) {
+        if (from.getFloorX() == to.getFloorX()
+                && from.getFloorY() == to.getFloorY()
+                && from.getFloorZ() == to.getFloorZ()) {
             return;
         }
         if (plugin.getMinerBackpackManager() != null) {
@@ -196,7 +158,7 @@ public class RiftEventListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlayerTeleport(PlayerTeleportEvent event) {
         Player player = event.getPlayer();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
             if (plugin.getMinerBackpackManager() != null) {
                 plugin.getMinerBackpackManager().onPlayerMovedOrTeleported(player);
             }
@@ -204,7 +166,7 @@ public class RiftEventListener implements Listener {
                 plugin.getAncientMineManager().verifyBlacksmithFromEvent();
             }
             plugin.getRiftManager().enforceBrushZoneForPlayer(player);
-        }, 1L);
+        }, (int) 1L);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -256,7 +218,7 @@ public class RiftEventListener implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onEntityPickupItem(EntityPickupItemEvent event) {
-        ItemStack stack = event.getItem().getItemStack();
+        Item stack = event.getItem().getItem();
         var backpackMgr = plugin.getMinerBackpackManager();
 
         if (backpackMgr != null && backpackMgr.isMineOreOrGeode(stack)) {
@@ -268,7 +230,7 @@ public class RiftEventListener implements Listener {
                 event.setCancelled(true);
                 return;
             }
-            backpackMgr.notifyMineItemPickedUp(player, stack.getAmount());
+            backpackMgr.notifyMineItemPickedUp(player, stack.getCount());
             return;
         }
 
@@ -279,7 +241,7 @@ public class RiftEventListener implements Listener {
                 return;
             }
             plugin.getNewYearEventManager().stampGiftId(stack);
-            event.getItem().setItemStack(stack);
+            event.getItem().setItem(stack);
         }
 
         if (plugin.getBrushLootManager().isTemporaryEventItem(stack)) {
@@ -324,9 +286,9 @@ public class RiftEventListener implements Listener {
         }
 
         // 2. Запрет перекладывания ивентовых предметов и непереплавленной руды в сундуки / эндер-сундук / шалкеры
-        ItemStack current = event.getCurrentItem();
-        ItemStack cursor = event.getCursor();
-        ItemStack hotbar = (event.getHotbarButton() >= 0 && event.getWhoClicked() instanceof Player p)
+        Item current = event.getCurrentItem();
+        Item cursor = event.getCursor();
+        Item hotbar = (event.getHotbarButton() >= 0 && event.getWhoClicked() instanceof Player p)
                 ? p.getInventory().getItem(event.getHotbarButton())
                 : null;
         boolean gift = plugin.getNewYearEventManager() != null
@@ -375,7 +337,7 @@ public class RiftEventListener implements Listener {
         if (event.getView().getTopInventory().getType() == InventoryType.CRAFTING) {
             return;
         }
-        ItemStack oldCursor = event.getOldCursor();
+        Item oldCursor = event.getOldCursor();
         if (plugin.getBrushLootManager().getBrushTier(oldCursor) != null
                 || plugin.getBrushLootManager().isFishingRod(oldCursor)
                 || (plugin.getNewYearEventManager() != null && plugin.getNewYearEventManager().isGift(oldCursor))
@@ -390,8 +352,8 @@ public class RiftEventListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
-        ItemStack mainHand = player.getInventory().getItemInMainHand();
-        ItemStack offHand = player.getInventory().getItemInOffHand();
+        Item mainHand = player.getInventory().getItemInMainHand();
+        Item offHand = player.getInventory().getItemInOffHand();
         boolean holdingEventItem = plugin.getBrushLootManager().getBrushTier(mainHand) != null
                 || plugin.getBrushLootManager().getBrushTier(offHand) != null
                 || plugin.getBrushLootManager().hasAnyEventBrush(player)
@@ -496,7 +458,7 @@ public class RiftEventListener implements Listener {
                         || opened == InventoryType.ENDER_CHEST
                         || event.getInventory().getSize() == 27) {
                     event.setCancelled(true);
-                    Bukkit.getScheduler().runTask(plugin, () -> closeEventGiftGui(player));
+                    Bukkit.getScheduler().scheduleTask(plugin, () -> closeEventGiftGui(player));
                     return;
                 }
             }
@@ -595,7 +557,7 @@ public class RiftEventListener implements Listener {
             return;
         }
         villagerClickCooldown.put(player.getUniqueId(), now);
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        Bukkit.getScheduler().scheduleTask(plugin, () -> {
             if (player.isOnline() && plugin.getAncientMineManager() != null) {
                 plugin.getAncientMineManager().handleBlacksmithInteract(player);
             }
@@ -622,10 +584,10 @@ public class RiftEventListener implements Listener {
                 && (action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK
                 || action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK)) {
             event.setCancelled(true);
-            event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
-            event.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+            event.setCancelled(true);
+            event.setCancelled(true);
             Player holder = event.getPlayer();
-            Bukkit.getScheduler().runTask(plugin, () -> closeEventGiftGui(holder));
+            Bukkit.getScheduler().scheduleTask(plugin, () -> closeEventGiftGui(holder));
             return;
         }
         if ((action == Action.RIGHT_CLICK_BLOCK || action == Action.LEFT_CLICK_BLOCK)
@@ -645,9 +607,9 @@ public class RiftEventListener implements Listener {
 
         // Постоянный ивент «Шахта Древних» (0 ~ 0): клик по наковальне/кузнице в центре раскалывает жеоду
         if (plugin.getAncientMineManager() != null && plugin.getAncientMineManager().isInsideMineTerritory(block.getLocation())) {
-            Material m = block.getType();
-            if (m == Material.ANVIL || m == Material.CHIPPED_ANVIL || m == Material.DAMAGED_ANVIL
-                    || m == Material.SMITHING_TABLE || m == Material.BLAST_FURNACE) {
+            String m = block.getType();
+            if (m == "minecraft:anvil" || m == "minecraft:chipped_anvil" || m == "minecraft:damaged_anvil"
+                    || m == "minecraft:smithing_table" || m == "minecraft:blast_furnace") {
                 event.setCancelled(true);
                 triggerBlacksmithClickDebounced(event.getPlayer());
                 return;
@@ -670,8 +632,8 @@ public class RiftEventListener implements Listener {
             if (windChest != null && windChest.isActive() && windChest.isEventChest(block)) {
                 if (windChest.handleChestClick(event.getPlayer())) {
                     event.setCancelled(true);
-                    event.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
-                    event.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+                    event.setCancelled(true);
+                    event.setCancelled(true);
                 }
                 return;
             }
@@ -749,7 +711,7 @@ public class RiftEventListener implements Listener {
         brushStrokeCooldown.put(player.getUniqueId(), now);
 
         if (plugin.getBrushLootManager().countPlayerBrushes(player) >= 3) {
-            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
+            Pnx.play(player.getLocation(), Sound.ENTITY_VILLAGER_NO);
             String msg = ColorUtil.color("&e┠ &cВ инвентаре максимум 3 реагента! Сдайте их Алхимику у котла.");
             player.sendMessage(msg);
             try {
@@ -760,7 +722,7 @@ public class RiftEventListener implements Listener {
         }
 
         if (player.getInventory().firstEmpty() == -1) {
-            player.playSound(player.getLocation(), Sound.ENTITY_VILLAGER_NO, 1.0f, 1.0f);
+            Pnx.play(player.getLocation(), Sound.ENTITY_VILLAGER_NO);
             player.sendMessage(ColorUtil.color("&e┠ &cОсвободите место в инвентаре для сбора реагента!"));
             return;
         }
@@ -770,12 +732,12 @@ public class RiftEventListener implements Listener {
             return;
         }
 
-        ItemStack reagent = plugin.getBrushLootManager().createReagentItem(tier);
+        Item reagent = plugin.getBrushLootManager().createReagentItem(tier);
         player.getInventory().addItem(reagent);
 
         Location effectLoc = nodeBlock.getLocation().add(0.5, 0.5, 0.5);
-        nodeBlock.getWorld().playSound(effectLoc, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.3f, 1.2f);
-        nodeBlock.getWorld().playSound(effectLoc, Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.3f);
+        nodeBlock.getLevel().playSound(effectLoc, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.3f, 1.2f);
+        nodeBlock.getLevel().playSound(effectLoc, Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.3f);
         // Оптимизация FPS: частицы сбора видит только сам игрок
         player.spawnParticle(Particle.WITCH, effectLoc, 8, 0.25, 0.3, 0.25, 0.03);
         player.spawnParticle(Particle.HAPPY_VILLAGER, effectLoc, 5, 0.25, 0.25, 0.25, 0.03);
@@ -789,7 +751,7 @@ public class RiftEventListener implements Listener {
         } catch (Throwable ignored) {
         }
 
-        LivingEntity alch = plugin.getRiftManager().getExcavationVillagerEntity();
+        EntityLiving alch = plugin.getRiftManager().getExcavationVillagerEntity();
         if (alch != null) {
             plugin.getRiftManager().updateAlchemistNameAndBar(alch);
         }
@@ -797,7 +759,7 @@ public class RiftEventListener implements Listener {
 
     @SuppressWarnings("deprecation")
     private boolean tryExcavateSandStroke(Player player, Block block) {
-        ItemStack handItem = player.getInventory().getItemInMainHand();
+        Item handItem = player.getInventory().getItemInMainHand();
         BrushTier tier = plugin.getBrushLootManager().getBrushTier(handItem);
         if (tier == null) {
             handItem = player.getInventory().getItemInOffHand();
@@ -819,13 +781,13 @@ public class RiftEventListener implements Listener {
         }
         brushStrokeCooldown.put(player.getUniqueId(), now);
 
-        String blockKey = block.getWorld().getName() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ();
+        String blockKey = block.getLevel().getName() + ":" + block.getX() + ":" + block.getY() + ":" + block.getZ();
         int step = blockExcavationStep.getOrDefault(blockKey, 0) + 1;
         Location effectLoc = block.getLocation().add(0.5, 1.05, 0.5);
 
         if (step < 3) {
             blockExcavationStep.put(blockKey, step);
-            block.getWorld().playSound(effectLoc, Sound.BLOCK_SAND_HIT, 1.2f, 0.9f + (step * 0.15f));
+            block.getLevel().playSound(effectLoc, Sound.BLOCK_SAND_HIT, 1.2f, 0.9f + (step * 0.15f));
             // Оптимизация FPS: частицы раскопки видит только сам игрок (на пляже может быть много копающих)
             player.spawnParticle(
                     Particle.BLOCK,
@@ -833,7 +795,7 @@ public class RiftEventListener implements Listener {
                     8,
                     0.2, 0.12, 0.2,
                     0.04,
-                    Material.SAND.createBlockData()
+                    "minecraft:sand".createBlockData()
             );
 
             String progressBars = (step == 1) ? "&6■&7□□" : "&6■■&7□";
@@ -846,19 +808,19 @@ public class RiftEventListener implements Listener {
             blockExcavationStep.remove(blockKey);
 
             // Выдаём лут из таблицы данной кисточки БЕЗ сообщения в чат «Вы раскопали...»
-            ItemStack reward = plugin.getBrushLootManager().rollLootForBrush(tier);
-            Map<Integer, ItemStack> leftovers = player.getInventory().addItem(reward);
+            Item reward = plugin.getBrushLootManager().rollLootForBrush(tier);
+            Map<Integer, Item> leftovers = player.getInventory().addItem(reward);
             if (!leftovers.isEmpty()) {
-                for (ItemStack drop : leftovers.values()) {
-                    block.getWorld().dropItemNaturally(effectLoc, drop);
+                for (Item drop : leftovers.values()) {
+                    block.getLevel().dropItemNaturally(effectLoc, drop);
                 }
             }
 
             plugin.getBrushLootManager().consumeBrushUse(player, handItem);
             plugin.getBeachSchematicManager().markBlockExcavatedAndScheduleRespawn(block);
 
-            block.getWorld().playSound(effectLoc, Sound.BLOCK_SAND_BREAK, 1.2f, 1.1f);
-            block.getWorld().playSound(effectLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.3f);
+            block.getLevel().playSound(effectLoc, Sound.BLOCK_SAND_BREAK, 1.2f, 1.1f);
+            block.getLevel().playSound(effectLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.3f);
             // Оптимизация FPS: частицы награды видит только сам игрок
             player.spawnParticle(Particle.HAPPY_VILLAGER, effectLoc, 8, 0.25, 0.25, 0.25, 0.04);
             try {
@@ -943,9 +905,9 @@ public class RiftEventListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onEntityTarget(EntityTargetLivingEntityEvent event) {
+    public void onEntityTarget(EntityTargetEntityLivingEvent event) {
         Entity source = event.getEntity();
-        LivingEntity target = event.getTarget();
+        EntityLiving target = event.getTarget();
         if (target == null) {
             return;
         }
@@ -1043,7 +1005,7 @@ public class RiftEventListener implements Listener {
         GravityHoardManager windMgr = plugin.getGravityHoardManager();
         if (windMgr != null && windMgr.isActive() && windMgr.isHoardEntity(victim)) {
             Player attacker = resolveAttackerPlayer(damager);
-            if (windMgr.isCore(victim) && victim instanceof LivingEntity living) {
+            if (windMgr.isCore(victim) && victim instanceof EntityLiving living) {
                 double finalDmg = Math.max(1.0, Math.max(event.getDamage(), event.getFinalDamage()));
                 event.setDamage(0.0);
                 event.setCancelled(true);
@@ -1100,7 +1062,7 @@ public class RiftEventListener implements Listener {
 
                 if (victimIsBoss && damager instanceof Projectile) {
                     double maxRange = plugin.getPluginConfig().getMaxRangedAttackDistance();
-                    if (attacker.getWorld().equals(victim.getWorld())
+                    if (attacker.getLevel().equals(victim.getLevel())
                             && attacker.getLocation().distanceSquared(victim.getLocation()) > maxRange * maxRange) {
                         event.setCancelled(true);
                         attacker.sendMessage(ColorUtil.color("&e┠ &cПодойдите ближе к Боссу для нанесения урона."));
@@ -1109,12 +1071,12 @@ public class RiftEventListener implements Listener {
                 }
             }
 
-            if (victimIsBoss && victim instanceof LivingEntity boss) {
+            if (victimIsBoss && victim instanceof EntityLiving boss) {
                 double finalDmg = Math.max(1.0, Math.max(event.getDamage(), event.getFinalDamage()));
                 event.setDamage(0.0);
                 manager.handleBossDamaged(boss, attacker, finalDmg);
-            } else if (victimIsMinion && victim instanceof LivingEntity minion) {
-                Bukkit.getScheduler().runTask(plugin, () ->
+            } else if (victimIsMinion && victim instanceof EntityLiving minion) {
+                Bukkit.getScheduler().scheduleTask(plugin, () ->
                         plugin.getAbilityController().updateMinionName(minion)
                 );
             }
@@ -1199,7 +1161,7 @@ public class RiftEventListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onEntityDeath(EntityDeathEvent event) {
-        LivingEntity entity = event.getEntity();
+        EntityLiving entity = event.getEntity();
         GravityHoardManager windDeath = plugin.getGravityHoardManager();
         if (windDeath != null && windDeath.isCore(entity)) {
             event.getDrops().clear();
@@ -1249,7 +1211,7 @@ public class RiftEventListener implements Listener {
         if (item == null || !item.isValid()) {
             return;
         }
-        if (!item.getItemStack().hasItemMeta()) {
+        if (!item.getItem().hasItemMeta()) {
             // У обычных предметов нет меты — они точно не ивентовые, проверка не нужна
             return;
         }
@@ -1416,7 +1378,7 @@ public class RiftEventListener implements Listener {
         if (snapshot.isEmpty()) {
             return;
         }
-        plugin.getServer().getScheduler().runTask(plugin, () -> {
+        plugin.getServer().getScheduler().scheduleTask(plugin, () -> {
             for (BlockState state : snapshot) {
                 Block now = state.getBlock();
                 if (now.getType() != state.getType() || !now.getBlockData().equals(state.getBlockData())) {
@@ -1440,13 +1402,13 @@ public class RiftEventListener implements Listener {
     }
 
     private boolean blastCanHitProtection(Location loc, double reach) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return false;
         }
         AncientMineManager mine = plugin.getAncientMineManager();
         if (mine != null && mine.getCenterLocation() != null) {
             Location center = mine.getCenterLocation();
-            if (center.getWorld() != null && center.getWorld().equals(loc.getWorld())) {
+            if (center.getLevel() != null && center.getLevel().equals(loc.getLevel())) {
                 double dx = loc.getX() - center.getX();
                 double dz = loc.getZ() - center.getZ();
                 double dy = loc.getY() - center.getY();
@@ -1459,7 +1421,7 @@ public class RiftEventListener implements Listener {
         GravityHoardManager wind = plugin.getGravityHoardManager();
         if (wind != null && wind.isActive() && wind.getCenterLocation() != null) {
             Location center = wind.getCenterLocation();
-            if (center.getWorld() != null && center.getWorld().equals(loc.getWorld())) {
+            if (center.getLevel() != null && center.getLevel().equals(loc.getLevel())) {
                 int r = GravityHoardManager.ARENA_RADIUS + 2;
                 if (Math.abs(loc.getX() - center.getX()) <= r + reach
                         && Math.abs(loc.getZ() - center.getZ()) <= r + reach
@@ -1471,7 +1433,7 @@ public class RiftEventListener implements Listener {
         InfernalRiftManager rift = plugin.getRiftManager();
         if (rift != null && rift.isActive() && rift.getRiftCenterLocation() != null) {
             Location center = rift.getRiftCenterLocation();
-            if (center.getWorld() != null && center.getWorld().equals(loc.getWorld())) {
+            if (center.getLevel() != null && center.getLevel().equals(loc.getLevel())) {
                 int r = Math.max(18, plugin.getPluginConfig().getProtectionRadius() + 4);
                 if (Math.abs(loc.getX() - center.getX()) <= r + reach
                         && Math.abs(loc.getZ() - center.getZ()) <= r + reach
@@ -1486,13 +1448,13 @@ public class RiftEventListener implements Listener {
 
     private List<BlockState> captureProtectedNear(Location loc, int reach) {
         List<BlockState> snapshot = new ArrayList<>();
-        World world = loc.getWorld();
+        Level world = loc.getLevel();
         if (world == null) {
             return snapshot;
         }
-        int cx = loc.getBlockX();
-        int cy = loc.getBlockY();
-        int cz = loc.getBlockZ();
+        int cx = loc.getFloorX();
+        int cy = loc.getFloorY();
+        int cz = loc.getFloorZ();
         int minY = world.getMinHeight();
         int maxY = world.getMaxHeight() - 1;
         for (int x = cx - reach; x <= cx + reach; x++) {
@@ -1500,7 +1462,7 @@ public class RiftEventListener implements Listener {
                 int yFrom = Math.max(minY, cy - reach);
                 int yTo = Math.min(maxY, cy + reach);
                 for (int y = yFrom; y <= yTo; y++) {
-                    Block block = world.getBlockAt(x, y, z);
+                    Block block = world.getBlock(x, y, z);
                     if (isProtectedEventLocation(block.getLocation())) {
                         snapshot.add(block.getState());
                     }

@@ -1,17 +1,16 @@
 package ru.geyserevent.hud;
 
-import org.bukkit.plugin.java.JavaPlugin;
+import org.powernukkitx.plugin.PluginBase;
 
 /**
- * Мост кастомных сущностей Geyser. Ивент пришельцев удалён — хуки не регистрируем,
- * ванильные husk/ghast/поборник не подменяются.
+ * Java Geyser entity mappings are not used on PowerNukkitX.
  */
 public final class GeyserEntityBridge {
 
     private GeyserEntityBridge() {
     }
 
-    public static void subscribe(JavaPlugin plugin) {
-        // no-op: пришелец и НЛО убраны
+    public static void subscribe(PluginBase plugin) {
+        // no-op: PNX serves Bedrock natively
     }
 }

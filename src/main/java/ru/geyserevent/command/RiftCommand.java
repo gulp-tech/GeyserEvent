@@ -1,17 +1,14 @@
 package ru.geyserevent.command;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.block.Block;
-import org.bukkit.Location;
-import org.bukkit.World;
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.command.Command;
+import org.powernukkitx.command.CommandExecutor;
+import org.powernukkitx.command.CommandSender;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.boss.BossAbilityType;
 import ru.geyserevent.config.PluginConfig;
@@ -42,7 +39,7 @@ import java.util.Locale;
  * 3) «Котёл Алхимика»
  * 4) Постоянный ивент «Шахта Древних (Жила Жеод)» на 0 ~ 0
  */
-public class RiftCommand implements CommandExecutor, TabCompleter {
+public class RiftCommand implements CommandExecutor {
 
     private final GeyserEventPlugin plugin;
 
@@ -334,7 +331,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(ColorUtil.color("&e┠ &fИспользование: &#E0C912/" + label + " ability <pull|push|gather|minions>"));
                     return true;
                 }
-                LivingEntity boss = manager.getBossEntity();
+                EntityLiving boss = manager.getBossEntity();
                 if (boss == null || boss.isDead()) {
                     sender.sendMessage(ColorUtil.color("&e┠ &cБосс не активен."));
                     return true;
@@ -394,12 +391,12 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                 if (args.length >= 4) {
                     // /rift summonaltar <x> <y> <z> [мир]
                     try {
-                        World w = args.length >= 5 ? Bukkit.getWorld(args[4]) : null;
+                        Level w = args.length >= 5 ? Pnx.world(args[4]) : null;
                         if (w == null && sender instanceof Player sp) {
-                            w = sp.getWorld();
+                            w = sp.getLevel();
                         }
                         if (w == null) {
-                            w = Bukkit.getWorld(plugin.getPluginConfig().getSummonWorldName());
+                            w = Pnx.world(plugin.getPluginConfig().getSummonWorldName());
                         }
                         if (w == null) {
                             sender.sendMessage(ColorUtil.color("&e┼ &cМир не найден."));
@@ -409,7 +406,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                                 Double.parseDouble(args[2]), Double.parseDouble(args[3]));
                         if (summon.createAltar(target)) {
                             sender.sendMessage(ColorUtil.color("&e┼ &#34D711Алтарь призыва построен: &f"
-                                    + target.getBlockX() + " " + target.getBlockY() + " " + target.getBlockZ()));
+                                    + target.getFloorX() + " " + target.getFloorY() + " " + target.getFloorZ()));
                         } else {
                             sender.sendMessage(ColorUtil.color("&e┼ &cНе удалось построить алтарь."));
                         }
@@ -428,7 +425,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                 Location loc = look != null ? look.getLocation() : player.getLocation();
                 if (summon.createAltar(loc)) {
                     sender.sendMessage(ColorUtil.color("&e┼ &#34D711Алтарь призыва построен туда, куда вы смотрите: &f"
-                            + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
+                            + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()));
                     sender.sendMessage(ColorUtil.color("&e┼ &7Рядом появятся 4 пилона с кастомными текстурами."));
                 } else {
                     sender.sendMessage(ColorUtil.color("&e┼ &cНе удалось построить алтарь."));
@@ -495,7 +492,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                 if (mineMgr != null && mineMgr.isMineActive()) {
                     Location mLoc = mineMgr.getCenterLocation();
                     sender.sendMessage(ColorUtil.color("&e┠ &fПостоянный ивент: &#FFB81CШахта Древних &8(&f"
-                            + mLoc.getBlockX() + " " + mLoc.getBlockY() + " " + mLoc.getBlockZ()
+                            + mLoc.getFloorX() + " " + mLoc.getFloorY() + " " + mLoc.getFloorZ()
                             + ", жеод: &a" + mineMgr.getActiveGeodeCount() + " шт.&8)"));
                 }
                 if (manager.isActive() && manager.getRiftCenterLocation() != null) {
@@ -506,7 +503,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                     } else {
                         sender.sendMessage(ColorUtil.color("&e┠ &fДо следующего предмета: &#E0C912" + manager.getSecondsUntilNextBrush() + " сек."));
                     }
-                    sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912" + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
+                    sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912" + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()));
                 } else {
                     sender.sendMessage(ColorUtil.color("&e┠ &fДо появления временного ивента: &#E0C912" + ColorUtil.formatDurationVerbose(manager.getSecondsUntilNextStart())));
                     sender.sendMessage(ColorUtil.color("&e┠ &7Авто: rift " + cfg.getAutoMinPlayers(EventType.INFERNAL_RIFT)
@@ -524,7 +521,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(ColorUtil.color("&e┼ &fИвент: &#7DF9FFДревний клад &8(&fбез босса&8)"));
                     if (wLoc != null) {
                         sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                                + wLoc.getBlockX() + " " + wLoc.getBlockY() + " " + wLoc.getBlockZ()
+                                + wLoc.getFloorX() + " " + wLoc.getFloorY() + " " + wLoc.getFloorZ()
                                 + " &8(&fосталось " + wind.getSecondsRemaining() + " сек.&8)"));
                     }
                 }
@@ -534,7 +531,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(ColorUtil.color("&e┼ &fИвент: &#E0C912Роналду SIUU"));
                     if (rLoc != null) {
                         sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                                + rLoc.getBlockX() + " " + rLoc.getBlockY() + " " + rLoc.getBlockZ()
+                                + rLoc.getFloorX() + " " + rLoc.getFloorY() + " " + rLoc.getFloorZ()
                                 + " &8(&fосталось " + ronaldo.getSecondsRemaining() + " сек.&8)"));
                     }
                 }
@@ -544,7 +541,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(ColorUtil.color("&e┼ &fИвент: &#55CFFFРыбалка"));
                     if (fLoc != null) {
                         sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                                + fLoc.getBlockX() + " " + fLoc.getBlockY() + " " + fLoc.getBlockZ()
+                                + fLoc.getFloorX() + " " + fLoc.getFloorY() + " " + fLoc.getFloorZ()
                                 + " &8(&fосталось " + fishing.getSecondsRemaining() + " сек.&8)"));
                     }
                 }
@@ -656,7 +653,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                 if (mineMgr.isMineActive()) {
                     Location loc = mineMgr.getCenterLocation();
                     sender.sendMessage(ColorUtil.color("&e┠ &#FFB81CШахта Древних (Постоянный ивент):"));
-                    sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912" + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ() + " &8(" + loc.getWorld().getName() + ")"));
+                    sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912" + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ() + " &8(" + loc.getLevel().getName() + ")"));
                     sender.sendMessage(ColorUtil.color("&e┠ &fАктивных жеод в жиле: &#34D711" + mineMgr.getActiveGeodeCount() + " шт."));
                     sender.sendMessage(ColorUtil.color("&e┠ &fДо регенерации руд: &#E0C912" + ColorUtil.formatDuration(mineMgr.getSecondsUntilFullRegen())));
                     sender.sendMessage(ColorUtil.color("&e┠ &fУправление: &#E0C912/" + label + " mine <regen|spawn|set-here|remove|menu>"));
@@ -707,7 +704,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(ColorUtil.color("&e┠ &cТолько игрок может добавить предмет из руки."));
                     return;
                 }
-                ItemStack inHand = player.getInventory().getItemInMainHand();
+                Item inHand = player.getInventory().getItemInMainHand();
                 if (inHand == null || inHand.getType().isAir()) {
                     sender.sendMessage(ColorUtil.color("&e┠ &cВозьмите предмет в основную руку!"));
                     return;
@@ -724,7 +721,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                 lootManager.addLootItem(tier, inHand, chance, category);
                 sender.sendMessage(ColorUtil.color(String.format(
                         "&e┠ &#34D711Предмет &f%s x%d &#34D711добавлен в лут (%s&r&#34D711, шанс: &#E0C912%.1f%%&#34D711).",
-                        inHand.getType().name(), inHand.getAmount(), tierTitle, chance
+                        inHand.getId(), inHand.getCount(), tierTitle, chance
                 )));
             }
 
@@ -737,13 +734,13 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                 }
                 for (int i = 0; i < entries.size(); i++) {
                     BrushLootManager.BrushLootEntry entry = entries.get(i);
-                    ItemStack st = entry.item();
+                    Item st = entry.item();
                     String itemName = (st.hasItemMeta() && st.getItemMeta() != null && st.getItemMeta().hasDisplayName())
-                            ? st.getItemMeta().getDisplayName() + " &7(" + st.getType().name() + ")"
-                            : st.getType().name();
+                            ? st.getItemMeta().getDisplayName() + " &7(" + st.getId() + ")"
+                            : st.getId();
                     sender.sendMessage(ColorUtil.color(String.format(
                             "&e┠ &#E0C912#%d &f%s &7x%d &8— &fШанс: &#34D711%.1f%%",
-                            i + 1, itemName, st.getAmount(), entry.chance()
+                            i + 1, itemName, st.getCount(), entry.chance()
                     )));
                 }
             }
@@ -808,7 +805,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
         }
 
         BrushLootManager mgr = plugin.getBrushLootManager();
-        ItemStack stack = switch (category) {
+        Item stack = switch (category) {
             case EXCAVATION -> mgr.createBrushItem(tier);
             case CAULDRON -> mgr.createReagentItem(tier);
             case MINE -> mgr.createGeodeItem(tier);
@@ -964,8 +961,8 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
         switch (event) {
             case "geyser" -> gui.openGeyserMenu(player, kind);
             case "newyear" -> gui.openNewyearMenu(player, kind);
-            case "skibidi" -> gui.openFlatLootMenu(player, "skibidi.loot", "Шкибиди Туалет", Material.HOPPER, false, kind);
-            case "ronaldo" -> gui.openFlatLootMenu(player, "ronaldo.loot", "Роналду SIUU", Material.GOLDEN_HELMET, false, kind);
+            case "skibidi" -> gui.openFlatLootMenu(player, "skibidi.loot", "Шкибиди Туалет", "minecraft:hopper", false, kind);
+            case "ronaldo" -> gui.openFlatLootMenu(player, "ronaldo.loot", "Роналду SIUU", "minecraft:golden_helmet", false, kind);
             default -> gui.openMainMenu(player);
         }
     }
@@ -976,11 +973,11 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
         String key = keys[n - 1];
         BrushLootGuiManager gui = plugin.getBrushLootGuiManager();
         if ("geyser".equals(event)) {
-            Material icon = switch (n) {
-                case 1 -> Material.IRON_INGOT;
-                case 2 -> Material.LAPIS_LAZULI;
-                case 3 -> Material.AMETHYST_SHARD;
-                default -> Material.GOLD_INGOT;
+            String icon = switch (n) {
+                case 1 -> "minecraft:iron_ingot";
+                case 2 -> "minecraft:lapis_lazuli";
+                case 3 -> "minecraft:amethyst_shard";
+                default -> "minecraft:gold_ingot";
             };
             String title = switch (n) {
                 case 1 -> "Гейзер · обычный";
@@ -991,11 +988,11 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
             gui.openFlatLootMenu(player, "wind.loot." + key, title, icon, false, kind);
             return;
         }
-        Material icon = switch (n) {
-            case 1 -> Material.WHITE_SHULKER_BOX;
-            case 2 -> Material.LIGHT_BLUE_SHULKER_BOX;
-            case 3 -> Material.MAGENTA_SHULKER_BOX;
-            default -> Material.RED_SHULKER_BOX;
+        String icon = switch (n) {
+            case 1 -> "minecraft:white_shulker_box";
+            case 2 -> "minecraft:light_blue_shulker_box";
+            case 3 -> "minecraft:magenta_shulker_box";
+            default -> "minecraft:red_shulker_box";
         };
         String title = switch (n) {
             case 1 -> "Новый год · обычный";
@@ -1256,7 +1253,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
                 if (onlyTier == BrushTier.LEGENDARY && !item.rare()) {
                     continue;
                 }
-                loot.addLootItem(tier, new ItemStack(item.material(), Math.max(1, item.maxAmount())), item.chancePercent(), to);
+                loot.addLootItem(tier, new Item(item.material(), Math.max(1, item.maxAmount())), item.chancePercent(), to);
                 n++;
             }
         }
@@ -1282,7 +1279,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
             }
             n++;
             String key = item.key() == null || item.key().isBlank() ? "item" + n : item.key();
-            writeFlatLootItem(root + "." + key, new ItemStack(item.material(), Math.max(1, item.maxAmount())),
+            writeFlatLootItem(root + "." + key, new Item(item.material(), Math.max(1, item.maxAmount())),
                     item.chancePercent(), item.rare());
         }
         plugin.saveConfig();
@@ -1290,9 +1287,9 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
         return n;
     }
 
-    private void writeFlatLootItem(String path, ItemStack item, double chance, boolean rare) {
-        plugin.getConfig().set(path + ".material", item.getType().name());
-        int amount = Math.max(1, item.getAmount());
+    private void writeFlatLootItem(String path, Item item, double chance, boolean rare) {
+        plugin.getConfig().set(path + ".material", item.getId());
+        int amount = Math.max(1, item.getCount());
         plugin.getConfig().set(path + ".min", amount);
         plugin.getConfig().set(path + ".max", amount);
         plugin.getConfig().set(path + ".chance", chance);
@@ -1358,7 +1355,7 @@ public class RiftCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("setworld")) {
                 List<String> worlds = new ArrayList<>();
                 worlds.add("world2");
-                for (World w : Bukkit.getWorlds()) {
+                for (Level w : Bukkit.getWorlds()) {
                     if (!worlds.contains(w.getName())) {
                         worlds.add(w.getName());
                     }

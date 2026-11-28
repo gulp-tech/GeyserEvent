@@ -1,22 +1,13 @@
 package ru.geyserevent.summon;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
-import org.bukkit.Sound;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.scheduler.BukkitRunnable;
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.level.Sound;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.entity.Entity;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.config.PluginConfig;
 import ru.geyserevent.event.EventType;
@@ -70,7 +61,7 @@ public final class SummonAltarManager {
     /** Идущий прямо сейчас призыв (null — нет). */
     private Ritual ritual;
 
-    private BukkitRunnable tickTask;
+    private NukkitRunnable tickTask;
 
     /** Состояние одного алтаря. */
     public static final class Altar {
@@ -87,8 +78,8 @@ public final class SummonAltarManager {
         }
 
         public Location toLocation() {
-            World w = Bukkit.getWorld(world);
-            return w == null ? null : new Location(w, x + 0.5, y, z + 0.5);
+            Level w = Pnx.world(world);
+            return w == null ? null : Pnx.loc(w, x + 0.5, y, z + 0.5);
         }
 
         String key() {
@@ -124,7 +115,7 @@ public final class SummonAltarManager {
         if (!dataFile.exists()) {
             return;
         }
-        YamlConfiguration yml = YamlConfiguration.loadConfiguration(dataFile);
+        Config yml = Pnx.yaml(dataFile);
         List<?> raw = yml.getList("altars");
         if (raw == null) {
             return;
@@ -152,7 +143,7 @@ public final class SummonAltarManager {
     }
 
     private void save() {
-        YamlConfiguration yml = new YamlConfiguration();
+        Config yml = new org.powernukkitx.utils.Config();
         List<java.util.Map<String, Object>> out = new ArrayList<>();
         for (Altar a : altars) {
             java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
@@ -189,7 +180,7 @@ public final class SummonAltarManager {
      * @return true, если алтарь построен и зарегистрирован
      */
     public boolean createAltar(Location center) {
-        if (center == null || center.getWorld() == null) {
+        if (center == null || center.getLevel() == null) {
             return false;
         }
         PluginConfig cfg = plugin.getPluginConfig();
@@ -202,7 +193,7 @@ public final class SummonAltarManager {
         }
         base.setType(cfg.getSummonAltarBlock(), false);
 
-        Material[] pylons = {cfg.getSummonPylonBlock1(), cfg.getSummonPylonBlock2(),
+        String[] pylons = {cfg.getSummonPylonBlock1(), cfg.getSummonPylonBlock2(),
                 cfg.getSummonPylonBlock3(), cfg.getSummonPylonBlock4()};
         for (int i = 0; i < PYLON_OFFSETS.length; i++) {
             int dx = PYLON_OFFSETS[i][0];
@@ -213,13 +204,13 @@ public final class SummonAltarManager {
                 // под пилоном должна быть твёрдая опора
                 Block below = pylon.getRelative(0, -1, 0);
                 if (below.getType().isAir()) {
-                    below.setType(Material.POLISHED_DEEPSLATE, false);
+                    below.setType("minecraft:polished_deepslate", false);
                 }
                 pylon.setType(pylons[i], false);
             }
         }
 
-        Altar altar = new Altar(base.getWorld().getName(), base.getX(), base.getY(), base.getZ());
+        Altar altar = new Altar(base.getLevel().getName(), base.getX(), base.getY(), base.getZ());
         for (Altar existing : altars) {
             if (existing.key().equals(altar.key())) {
                 return true;
@@ -227,9 +218,9 @@ public final class SummonAltarManager {
         }
         altars.add(altar);
         save();
-        World w = base.getWorld();
+        Level w = base.getLevel();
         w.spawnParticle(Particle.SOUL_FIRE_FLAME, base.getLocation().add(0.5, 1.0, 0.5), 60, 0.6, 0.8, 0.6, 0.02);
-        w.playSound(base.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 2.0f, 0.7f);
+        Pnx.play(base.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE);
         return true;
     }
 
@@ -245,10 +236,10 @@ public final class SummonAltarManager {
 
     private void removeAltar(Altar altar) {
         Location loc = altar.toLocation();
-        if (loc != null && loc.getWorld() != null) {
-            loc.getBlock().setType(Material.AIR, false);
+        if (loc != null && loc.getLevel() != null) {
+            loc.getBlock().setType("minecraft:air", false);
             for (int[] off : PYLON_OFFSETS) {
-                loc.clone().add(off[0], 0, off[1]).getBlock().setType(Material.AIR, false);
+                loc.clone().add(off[0], 0, off[1]).getBlock().setType("minecraft:air", false);
             }
         }
         altars.remove(altar);
@@ -256,9 +247,9 @@ public final class SummonAltarManager {
     }
 
     /** Предмет-призывалка: выдать игроку, чтобы он мог ставить алтари сам. */
-    public ItemStack createAltarItem(int amount) {
+    public Item createAltarItem(int amount) {
         PluginConfig cfg = plugin.getPluginConfig();
-        ItemStack item = new ItemStack(cfg.getSummonAltarBlock(), Math.max(1, amount));
+        Item item = new Item(cfg.getSummonAltarBlock(), Math.max(1, amount));
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             meta.setDisplayName(ColorUtil.color("&6&lАлтарь Призыва &7(ПКМ — поставить)"));
@@ -273,7 +264,7 @@ public final class SummonAltarManager {
         return item;
     }
 
-    public boolean isAltarItem(ItemStack item) {
+    public boolean isAltarItem(Item item) {
         if (item == null || !item.hasItemMeta()) {
             return false;
         }
@@ -285,12 +276,12 @@ public final class SummonAltarManager {
 
     /** Алтарь, если точка — его центральный блок. */
     public Altar findAltar(Location loc) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return null;
         }
         for (Altar a : altars) {
-            if (a.world.equals(loc.getWorld().getName())
-                    && a.x == loc.getBlockX() && a.y == loc.getBlockY() && a.z == loc.getBlockZ()) {
+            if (a.world.equals(loc.getLevel().getName())
+                    && a.x == loc.getFloorX() && a.y == loc.getFloorY() && a.z == loc.getFloorZ()) {
                 return a;
             }
         }
@@ -299,7 +290,7 @@ public final class SummonAltarManager {
 
     /** Алтарь, если точка — его пилон. */
     public Altar findAltarByPylon(Location loc) {
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             return null;
         }
         for (Altar a : altars) {
@@ -360,14 +351,14 @@ public final class SummonAltarManager {
         ritual.bossSpawned = false;
         ritual.lastDamageMillis = System.currentTimeMillis();
 
-        Bukkit.broadcastMessage(ColorUtil.color(
+        Pnx.broadcast(ColorUtil.color(
                 "&e\u253c &6&lПРИЗЫВ БОССА! &f" + player.getName()
                         + " \u0430\u043a\u0442\u0438\u0432\u0438\u0440\u043e\u0432\u0430\u043b \u0430\u043b\u0442\u0430\u0440\u044c \u0432 "
-                        + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()
+                        + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()
                         + " \u2014 \u0431\u043e\u0441\u0441 \u043f\u043e\u044f\u0432\u0438\u0442\u0441\u044f \u0447\u0435\u0440\u0435\u0437 "
                         + formatTime(cfg.getSummonWaitSeconds()) + "!"));
-        loc.getWorld().playSound(loc, Sound.BLOCK_BEACON_ACTIVATE, 2.0f, 0.8f);
-        loc.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, loc.clone().add(0.5, 1.2, 0.5),
+        loc.getLevel().playSound(loc, Sound.BLOCK_BEACON_ACTIVATE, 2.0f, 0.8f);
+        loc.getLevel().spawnParticle(Particle.SOUL_FIRE_FLAME, loc.clone().add(0.5, 1.2, 0.5),
                 120, 0.8, 1.0, 0.8, 0.03);
         return null;
     }
@@ -425,13 +416,13 @@ public final class SummonAltarManager {
             removeAltar(r.altar);
         } else {
             Location loc = r.altar.toLocation();
-            if (loc != null && loc.getWorld() != null) {
-                loc.getWorld().dropItemNaturally(loc.clone().add(0.5, 1.0, 0.5),
+            if (loc != null && loc.getLevel() != null) {
+                loc.getLevel().dropItemNaturally(loc.clone().add(0.5, 1.0, 0.5),
                         createAltarItem(1));
             }
             removeAltar(r.altar);
         }
-        Bukkit.broadcastMessage(ColorUtil.color("&e\u253c " + message));
+        Pnx.broadcast(ColorUtil.color("&e\u253c " + message));
     }
 
     private void finishRitual() {
@@ -446,11 +437,11 @@ public final class SummonAltarManager {
             return;
         }
         PluginConfig cfg = plugin.getPluginConfig();
-        Bukkit.broadcastMessage(ColorUtil.color(
+        Pnx.broadcast(ColorUtil.color(
                 "&e\u253c &6&l\u0410\u0414\u0421\u041a\u0418\u0419 \u0420\u0410\u0417\u041b\u041e\u041c \u041e\u0422\u041a\u0420\u042b\u0422! &f\u0411\u043e\u0441\u0441 \u043f\u0440\u0438\u0437\u0432\u0430\u043d \u0432 "
-                        + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
-        loc.getWorld().playSound(loc, Sound.ENTITY_WITHER_SPAWN, 2.0f, 1.2f);
-        loc.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, loc.clone().add(0.5, 1.0, 0.5),
+                        + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()));
+        loc.getLevel().playSound(loc, Sound.ENTITY_WITHER_SPAWN, 2.0f, 1.2f);
+        loc.getLevel().spawnParticle(Particle.SOUL_FIRE_FLAME, loc.clone().add(0.5, 1.0, 0.5),
                 200, 1.2, 1.5, 1.2, 0.05);
 
         InfernalRiftManager manager = plugin.getRiftManager();
@@ -469,7 +460,7 @@ public final class SummonAltarManager {
         } else {
             ritual = null;
             removeAltar(r.altar);
-            Bukkit.broadcastMessage(ColorUtil.color(
+            Pnx.broadcast(ColorUtil.color(
                     "&e\u253c &c\u041d\u0435 \u0443\u0434\u0430\u043b\u043e\u0441\u044c \u043f\u043e\u0441\u0442\u0440\u043e\u0438\u0442\u044c \u0430\u0440\u0435\u043d\u0443 \u0431\u043e\u0441\u0441\u0430 \u2012 \u043f\u0440\u0438\u0437\u044b\u0432 \u043e\u0442\u043c\u0435\u043d\u0451\u043d."));
         }
     }
@@ -480,7 +471,7 @@ public final class SummonAltarManager {
         if (tickTask != null) {
             tickTask.cancel();
         }
-        tickTask = new BukkitRunnable() {
+        tickTask = new NukkitRunnable() {
             @Override
             public void run() {
                 tick();
@@ -496,7 +487,7 @@ public final class SummonAltarManager {
             return;
         }
         Location loc = ritual.altar.toLocation();
-        if (loc == null || loc.getWorld() == null) {
+        if (loc == null || loc.getLevel() == null) {
             cancelRitual("&c\u041c\u0438\u0440 \u0430\u043b\u0442\u0430\u0440\u044f \u043d\u0435 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043d \u2014 \u043f\u0440\u0438\u0437\u044b\u0432 \u043e\u0442\u043c\u0435\u043d\u0451\u043d.");
             return;
         }
@@ -516,9 +507,9 @@ public final class SummonAltarManager {
             int left = ritual.secondsLeft;
             if (left > 0 && (left == cfg.getSummonWaitSeconds() / 2 || left == 30 || left == 10
                     || (left <= 5 && left > 0))) {
-                Bukkit.broadcastMessage(ColorUtil.color(
+                Pnx.broadcast(ColorUtil.color(
                         "&e\u253c &6\u041f\u0440\u0438\u0437\u044b\u0432 \u0431\u043e\u0441\u0441\u0430 \u0447\u0435\u0440\u0435\u0437 &f" + formatTime(left)
-                                + " &6\u2014 " + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
+                                + " &6\u2014 " + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()));
             }
             if (left <= 0) {
                 finishRitual();
@@ -532,7 +523,7 @@ public final class SummonAltarManager {
                 ritual = null;
                 return;
             }
-            LivingEntity boss = manager.getBossEntity();
+            EntityLiving boss = manager.getBossEntity();
             if (boss == null || !boss.isValid()) {
                 ritual = null;
                 return;
@@ -557,13 +548,13 @@ public final class SummonAltarManager {
 
     private int countPlayersNear(Location loc, double radius) {
         int count = 0;
-        Collection<? extends Player> players = loc.getWorld().getPlayers();
+        Collection<? extends Player> players = loc.getLevel().getPlayers();
         double rSq = radius * radius;
         for (Player player : players) {
             if (player == null || !player.isOnline()) {
                 continue;
             }
-            if (player.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+            if (player.getGamemode() == Player.SPECTATOR) {
                 continue;
             }
             if (player.getLocation().distanceSquared(loc) <= rSq) {
@@ -574,14 +565,14 @@ public final class SummonAltarManager {
     }
 
     private void spawnRitualParticles(Location loc, int secondsLeft) {
-        World w = loc.getWorld();
+        Level w = loc.getLevel();
         if (w == null) {
             return;
         }
         w.spawnParticle(Particle.SOUL_FIRE_FLAME, loc.clone().add(0.5, 1.1, 0.5), 25, 0.5, 0.6, 0.5, 0.01);
         w.spawnParticle(Particle.SMOKE, loc.clone().add(0.5, 0.2, 0.5), 12, 1.2, 0.1, 1.2, 0.01);
         if (secondsLeft % 10 == 0) {
-            w.playSound(loc, Sound.BLOCK_BEACON_AMBIENT, 1.4f, 1.4f);
+            Pnx.play(loc, Sound.BLOCK_BEACON_AMBIENT);
         }
     }
 
