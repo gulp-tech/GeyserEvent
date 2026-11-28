@@ -108,6 +108,19 @@ public class RiftEventListener implements Listener {
             plugin.getNewYearEventManager().sanitizePlayer(player);
         }
         Pnx.removeEffect(player, "GLOWING".toLowerCase());
+        if (plugin.getAncientMineManager() != null) {
+            plugin.getAncientMineManager().rescueIfBuried(player);
+            Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
+                if (player.isOnline()) {
+                    plugin.getAncientMineManager().rescueIfBuried(player);
+                }
+            }, 10);
+            Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
+                if (player.isOnline()) {
+                    plugin.getAncientMineManager().rescueIfBuried(player);
+                }
+            }, 40);
+        }
         if (plugin.getRiftManager().isActive()) {
             Bukkit.getScheduler().scheduleDelayedTask(plugin, () ->
                     plugin.getRiftManager().updateEventBossBar(), (int) 10L

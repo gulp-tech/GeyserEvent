@@ -211,9 +211,54 @@ public class AncientMineManager {
         this.mineActive = true;
         startTasks();
 
+        Location rim = getSafeRimLocation();
+        if (rim != null) {
+            try {
+                world.setSpawnLocation(rim);
+            } catch (Throwable ignored) {
+            }
+            for (Player online : world.getPlayers().values()) {
+                rescueIfBuried(online);
+            }
+        }
+
         plugin.getLogger().info("Постоянный ивент «Шахта Древних (crater-lobby, v9)» активен на "
                 + centerX + " " + centerY + " " + centerZ + " (" + world.getName()
                 + "), кромка Y=" + (centerY + RIM_DY) + "!");
+    }
+
+    public Location getSafeRimLocation() {
+        if (centerLocation == null || centerLocation.getLevel() == null) {
+            return null;
+        }
+        return Pnx.loc(
+                centerLocation.getLevel(),
+                centerLocation.getX(),
+                centerLocation.getFloorY() + RIM_DY + 1.0,
+                centerLocation.getZ()
+        );
+    }
+
+    public void rescueIfBuried(Player player) {
+        if (!mineActive || player == null || !player.isOnline() || centerLocation == null || player.getLocation() == null) {
+            return;
+        }
+        Location loc = player.getLocation();
+        if (!isPlayerInsideMineZone(loc) && !isInsideMineProtection(loc)) {
+            return;
+        }
+        Location rim = getSafeRimLocation();
+        if (rim == null) {
+            return;
+        }
+        Block feet = loc.getLevelBlock();
+        Block head = Pnx.offset(feet, 0, 1, 0);
+        boolean buried = Pnx.isSolid(feet) || Pnx.isSolid(head);
+        boolean inPit = loc.getY() < rim.getY() - 0.5;
+        if (!buried && !inPit) {
+            return;
+        }
+        player.teleport(rim);
     }
 
     /**
