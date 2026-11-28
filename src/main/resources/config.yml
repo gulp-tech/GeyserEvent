@@ -290,9 +290,9 @@ rewards:
   fallback-command: "points give %player% %amount%"
   # Сколько осколков за каждое место (0 — не выдавать)
   places:
-    1: 720
-    2: 480
-    3: 240
+    "1": 720
+    "2": 480
+    "3": 240
 
 # ============================================================================
 # ПРИЗЫВНЫЕ ИВЕНТЫ: алтарь призыва «Адского Разлома»
@@ -1900,9 +1900,9 @@ ronaldo:
   talk-interval-seconds: 35
   warp-name: ronaldo
   rewards:
-    1: 500
-    2: 300
-    3: 100
+    "1": 500
+    "2": 300
+    "3": 100
   # Essentials: старт /setwarp ronaldo, конец /delwarp ronaldo
   warp-set-command: "setwarp ronaldo"
   warp-delete-command: "delwarp ronaldo"

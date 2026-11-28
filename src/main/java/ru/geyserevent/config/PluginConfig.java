@@ -11,6 +11,9 @@ import ru.geyserevent.event.EventType;
 import ru.geyserevent.util.ColorUtil;
 import ru.geyserevent.util.VanillaEventLoot;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
@@ -264,6 +267,24 @@ public class PluginConfig {
         reload();
     }
 
+    /**
+     * PNX ConfigSection keys must be strings. Unquoted YAML keys {@code 1:} parse as Integer
+     * and crash ConfigSection with ClassCastException.
+     */
+    private static void stringifyNumericYamlKeys(File file) {
+        if (file == null || !file.isFile()) {
+            return;
+        }
+        try {
+            String text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            String updated = text.replaceAll("(?m)^(\\s+)(\\d+)(\\s*:)", "$1\"$2\"$3");
+            if (!updated.equals(text)) {
+                Files.writeString(file.toPath(), updated, StandardCharsets.UTF_8);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private static ConfigSection section(Config parent, String key) {
         return parent != null && parent.isSection(key) ? parent.getSection(key) : null;
     }
@@ -274,6 +295,7 @@ public class PluginConfig {
 
     public final void reload() {
         plugin.saveDefaultConfig();
+        stringifyNumericYamlKeys(new File(plugin.getDataFolder(), "config.yml"));
         plugin.reloadConfig();
         Config cfg = plugin.getConfig();
 
