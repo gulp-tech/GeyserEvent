@@ -352,7 +352,7 @@ public final class RonaldoEventManager {
         BossAbilityController.setEntityAttribute(mob, "MOVEMENT_SPEED", "generic.movement_speed", 0.34);
         mob.setHealth(Math.min(health, mob.getMaxHealth()));
         acquireTarget(mob);
-        world.spawnParticle(Particle.CLOUD, loc.clone().add(0, 1.2, 0), 16, 0.4, 0.5, 0.4, 0.02);
+        Pnx.particle(null);
         return mob;
     }
 

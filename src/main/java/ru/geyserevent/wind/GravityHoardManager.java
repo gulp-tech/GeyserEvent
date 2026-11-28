@@ -392,10 +392,9 @@ public final class GravityHoardManager {
         float pitch = (float) (0.55 + progress * 1.1);
         Pnx.play(fx, Sound.BLOCK_ENDER_CHEST_CLOSE) progress * 0.45f, pitch);
         Pnx.play(fx, Sound.BLOCK_STONE_HIT) progress * 0.4f, 0.45f);
-        world.spawnParticle(Particle.CRIT, fx, 4 + (int) (progress * 10), 0.28, 0.18, 0.28, 0.04);
-        world.spawnParticle(Particle.SMOKE, fx, 2 + (int) (progress * 5), 0.2, 0.12, 0.2, 0.01);
-        world.spawnParticle(Particle.BLOCK, fx, 8 + (int) (progress * 12), 0.25, 0.2, 0.25, 0.03,
-                "minecraft:ender_chest".createBlockData());
+        Pnx.particle(null);
+        Pnx.particle(null);
+        Pnx.particle(null);
     }
 
     private void placeEventChest() {
@@ -407,7 +406,7 @@ public final class GravityHoardManager {
         placeEnderChestBlock();
         Level world = block.getLevel();
         Pnx.play(block.getLocation(), Sound.BLOCK_ENDER_CHEST_CLOSE);
-        world.spawnParticle(Particle.SCULK_SOUL, block.getLocation().add(0.5, 0.8, 0.5), 16, 0.3, 0.25, 0.3, 0.02);
+        Pnx.particle(null);
     }
 
     private void placeEnderChestBlock() {
@@ -447,7 +446,7 @@ public final class GravityHoardManager {
                 Location fx = chestLocation.clone().add(0, (int) 0.4, 0);
                 Pnx.play(fx, Sound.ENTITY_GENERIC_EXPLODE);
                 Pnx.play(fx, Sound.BLOCK_LAVA_POP);
-                world.spawnParticle(Particle.CLOUD, fx, 8, 0.35, 0.6, 0.35, 0.03);
+                Pnx.particle(null);
             }
         }, 4L);
         refreshHolograms();
@@ -590,7 +589,7 @@ public final class GravityHoardManager {
         Level world = chestLocation.getLevel();
         Location mouth = chestLocation.clone().add(0, 0.35, 0);
         Pnx.play(mouth, Sound.BLOCK_LAVA_POP) * 0.4f);
-        world.spawnParticle(Particle.CLOUD, mouth, 4, 0.22, 0.55, 0.22, 0.02);
+        Pnx.particle(null);
         int throwsCount = 1 + random.nextInt(2);
         for (int i = 0; i < throwsCount; i++) {
             Item stack = eruptStack();

@@ -11,6 +11,7 @@ import org.powernukkitx.entity.item.EntityArmorStand;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.entity.item.EntityItem;
 import org.powernukkitx.Player;
+import org.powernukkitx.item.Item;
 import org.powernukkitx.inventory.fake.FakeInventory;
 import org.powernukkitx.inventory.PlayerInventory;
 import org.powernukkitx.math.Vector3;
@@ -43,11 +44,11 @@ public final class NewYearEventManager {
 
     private final GeyserEventPlugin plugin;
     private final RiftSchematicManager schematicManager;
-    private final NamespacedKey giftKey;
-    private final NamespacedKey rarityKey;
-    private final NamespacedKey giftIdKey;
-    private final NamespacedKey santaKey;
-    private final NamespacedKey shulkerKey;
+    private final String giftKey;
+    private final String rarityKey;
+    private final String giftIdKey;
+    private final String santaKey;
+    private final String shulkerKey;
     private final List<UUID> hologramIds = new ArrayList<>();
     private final Set<String> spentGiftIds = ConcurrentHashMap.newKeySet();
     private final Set<UUID> exchangeBusy = ConcurrentHashMap.newKeySet();
@@ -67,19 +68,15 @@ public final class NewYearEventManager {
     public NewYearEventManager(GeyserEventPlugin plugin) {
         this.plugin = plugin;
         this.schematicManager = new RiftSchematicManager(plugin, SCHEMATIC_FILE);
-        this.giftKey = new NamespacedKey(plugin, "newyear_gift");
-        this.rarityKey = new NamespacedKey(plugin, "newyear_rarity");
-        this.giftIdKey = new NamespacedKey(plugin, "newyear_gift_id");
-        this.santaKey = new NamespacedKey(plugin, "newyear_santa");
-        this.shulkerKey = new NamespacedKey(plugin, "newyear_shulker");
+        this.giftKey = "geyserevent:newyear_gift";
+        this.rarityKey = "geyserevent:newyear_rarity";
+        this.giftIdKey = "geyserevent:newyear_gift_id";
+        this.santaKey = "geyserevent:newyear_santa";
+        this.shulkerKey = "geyserevent:newyear_shulker";
         loadSpentIds();
     }
 
-    public static final class GiftExchangeHolder implements InventoryHolder {
-        @Override
-        public Inventory getInventory() {
-            return null;
-        }
+    public static final class GiftExchangeHolder {
     }
 
     public boolean startEvent(Location targetCenter, Integer durationSecondsOverride) {
@@ -333,7 +330,7 @@ public final class NewYearEventManager {
             Pnx.play(mouth, Sound.BLOCK_SHULKER_BOX_OPEN);
             Pnx.play(mouth, Sound.ENTITY_FIREWORK_ROCKET_BLAST);
             Pnx.play(mouth, Sound.ENTITY_PLAYER_LEVELUP);
-            world.spawnParticle(Particle.CLOUD, mouth, 8, 0.2, 0.25, 0.2, 0.02);
+            Pnx.particle(null);
         }
         int burst = 6;
         for (int i = 0; i < burst; i++) {
@@ -542,10 +539,10 @@ public final class NewYearEventManager {
         }
         Level world = mouth.getLevel();
         if (!unlocked) {
-            world.spawnParticle(Particle.END_ROD, mouth, 1, 0.12, 0.16, 0.12, 0.002);
+            Pnx.particle(null);
             return;
         }
-        world.spawnParticle(Particle.CLOUD, mouth, 2, 0.16, 0.2, 0.16, 0.01);
+        Pnx.particle(null);
     }
 
     private int countGroundGifts() {
@@ -874,7 +871,25 @@ public final class NewYearEventManager {
     @SuppressWarnings("deprecation")
     public void openExchangeMenu(Player player) {
         sanitizePlayer(player);
-        Inventory inv = Bukkit.createInventory(new GiftExchangeHolder(), 27, ColorUtil.color("&8Обмен подарков"));
+        FakeInventory inv = Pnx.menu(ColorUtil.color("&8Обмен подарков"), 27, (clicker, slot, incoming) -> {
+            String rarity = switch (slot) {
+                case 10 -> "common";
+                case 12 -> "rare";
+                case 14 -> "epic";
+                case 16 -> "legendary";
+                default -> null;
+            };
+            if (rarity == null || !exchangeBusy.add(clicker.getUniqueId())) {
+                return;
+            }
+            plugin.getServer().getScheduler().scheduleTask(plugin, () -> {
+                try {
+                    exchangeOne(clicker, rarity);
+                } finally {
+                    exchangeBusy.remove(clicker.getUniqueId());
+                }
+            });
+        });
         Item fill = icon("minecraft:gray_stained_glass_pane", "&7", List.of());
         for (int i = 0; i < 27; i++) {
             inv.setItem(i, fill);
@@ -887,53 +902,15 @@ public final class NewYearEventManager {
                 List.of("&7Нужен пурпурный шалкер-подарок", "&eНажмите, чтобы обменять")));
         inv.setItem(16, icon("minecraft:red_shulker_box", "&6&lЛегендарный подарок",
                 List.of("&7Нужен красный шалкер-подарок", "&eНажмите, чтобы обменять")));
-        Bukkit.getScheduler().scheduleTask(plugin, () -> {
-            if (player.isOnline()) {
-                player.openInventory(inv);
-            }
-        });
+        Pnx.open(player, inv);
     }
 
-    public boolean handleInventoryClick(InventoryClickEvent event) {
-        if (!(event.getView().getTopInventory().getHolder() instanceof GiftExchangeHolder)) {
-            return false;
-        }
-        event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player)) {
-            return true;
-        }
-        if (event.getClickedInventory() != event.getView().getTopInventory()) {
-            return true;
-        }
-        String rarity = switch (event.getSlot()) {
-            case 10 -> "common";
-            case 12 -> "rare";
-            case 14 -> "epic";
-            case 16 -> "legendary";
-            default -> null;
-        };
-        if (rarity == null) {
-            return true;
-        }
-        if (!exchangeBusy.add(player.getUniqueId())) {
-            return true;
-        }
-        Bukkit.getScheduler().scheduleTask(plugin, () -> {
-            try {
-                exchangeOne(player, rarity);
-            } finally {
-                exchangeBusy.remove(player.getUniqueId());
-            }
-        });
-        return true;
-    }
-
-    public boolean handleInventoryDrag(InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder() instanceof GiftExchangeHolder) {
-            event.setCancelled(true);
-            return true;
-        }
+    public boolean handleInventoryClick(Object ignored) {
         return false;
+    }
+
+    public boolean handleInventoryDrag(Object ignored) {
+        return true;
     }
 
     private void exchangeOne(Player player, String rarity) {
@@ -1033,18 +1010,6 @@ public final class NewYearEventManager {
 
     @SuppressWarnings("deprecation")
     private Item icon(String material, String name, List<String> lore) {
-        Item stack = Pnx.item(material, 1);
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(ColorUtil.color(name));
-            List<String> colored = new ArrayList<>();
-            for (String line : lore) {
-                colored.add(ColorUtil.color(line));
-            }
-            meta.setLore(colored);
-            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
-            stack.setItemMeta(meta);
-        }
-        return stack;
+        return Pnx.button(material, name, lore);
     }
 }

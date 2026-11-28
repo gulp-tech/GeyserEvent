@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.List;
 import java.util.function.BiConsumer;
 
 /**
@@ -136,6 +137,20 @@ public final class Pnx {
         if (lore != null && !lore.isEmpty()) {
             item.setLore(lore.toArray(String[]::new));
         }
+        return item;
+    }
+
+    public static Item appendLore(Item item, java.util.List<String> extra) {
+        if (isAir(item) || extra == null || extra.isEmpty()) {
+            return item;
+        }
+        java.util.List<String> lore = new java.util.ArrayList<>();
+        String[] current = item.getLore();
+        if (current != null) {
+            lore.addAll(java.util.List.of(current));
+        }
+        lore.addAll(extra);
+        item.setLore(lore.toArray(String[]::new));
         return item;
     }
 
@@ -355,16 +370,45 @@ public final class Pnx {
         return item.getNbt().contains(key) ? item.getNbt().getString(key) : null;
     }
 
+    /**
+     * Bedrock GUI without a fake chest block above the player.
+     * Uses {@link FakeInventoryType#ENTITY} (same idea as GeyserMC Java inventories:
+     * an invisible container entity, not a client-side chest at +2 Y).
+     */
+    @FunctionalInterface
+    public interface MenuClick {
+        void click(Player player, int slot, Item incoming);
+    }
+
     public static FakeInventory menu(String title, int size, BiConsumer<Player, Integer> onClick) {
-        FakeInventoryType type = size > 27 ? FakeInventoryType.DOUBLE_CHEST : FakeInventoryType.CHEST;
-        FakeInventory inventory = new FakeInventory(type, title == null ? "" : title);
+        return menu(title, size, (player, slot, incoming) -> {
+            if (onClick != null) {
+                onClick.accept(player, slot);
+            }
+        });
+    }
+
+    public static FakeInventory menu(String title, int size, MenuClick onClick) {
+        int slots = size > 27 ? 54 : 27;
+        FakeInventory inventory = new FakeInventory(FakeInventoryType.ENTITY, title == null ? "" : title, slots);
         inventory.setDefaultItemHandler((fake, slot, oldItem, newItem, event) -> {
             event.setCancelled(true);
             if (onClick != null) {
-                onClick.accept(event.getPlayer(), slot);
+                Item incoming = newItem != null && !isAir(newItem) ? newItem : Item.AIR;
+                onClick.click(event.getPlayer(), slot, incoming);
             }
         });
         return inventory;
+    }
+
+    public static Item button(String id, String name, List<String> lore) {
+        List<String> colored = new java.util.ArrayList<>();
+        if (lore != null) {
+            for (String line : lore) {
+                colored.add(ru.geyserevent.util.ColorUtil.color(line));
+            }
+        }
+        return named(item(id, 1), ru.geyserevent.util.ColorUtil.color(name), colored);
     }
 
     public static void open(Player player, FakeInventory inventory) {

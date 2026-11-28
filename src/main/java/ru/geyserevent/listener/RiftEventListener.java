@@ -270,80 +270,12 @@ public class RiftEventListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onInventoryClick(InventoryClickEvent event) {
-        // 1. Обработка кликов в GUI-меню настройки лута (/rift menu) и в меню «Кузница и Рюкзак»
-        if (plugin.getNewYearEventManager() != null
-                && plugin.getNewYearEventManager().handleInventoryClick(event)) {
-            return;
-        }
-        if (plugin.getBrushLootGuiManager().handleInventoryClick(event)) {
-            return;
-        }
-        if (plugin.getMinerBackpackManager() != null
-                && plugin.getMinerBackpackManager().handleForgeMenuClick(event)) {
-            return;
-        }
-
-        // 2. Запрет перекладывания ивентовых предметов и непереплавленной руды в сундуки / эндер-сундук / шалкеры
-        Item current = event.getCurrentItem();
-        Item cursor = event.getCursor();
-        Item hotbar = (event.getHotbarButton() >= 0 && event.getWhoClicked() instanceof Player p)
-                ? p.getInventory().getItem(event.getHotbarButton())
-                : null;
-        boolean gift = plugin.getNewYearEventManager() != null
-                && (plugin.getNewYearEventManager().isGift(current)
-                || plugin.getNewYearEventManager().isGift(cursor)
-                || plugin.getNewYearEventManager().isGift(hotbar));
-        if (gift && plugin.getNewYearEventManager().isSpentGift(current)) {
-            event.setCurrentItem(null);
-        }
-        boolean restricted = plugin.getBrushLootManager().getBrushTier(current) != null
-                || plugin.getBrushLootManager().getBrushTier(cursor) != null
-                || plugin.getBrushLootManager().getBrushTier(hotbar) != null
-                || plugin.getBrushLootManager().isFishingRod(current)
-                || plugin.getBrushLootManager().isFishingRod(cursor)
-                || plugin.getBrushLootManager().isFishingRod(hotbar)
-                || gift
-                || (plugin.getMinerBackpackManager() != null && (
-                        plugin.getMinerBackpackManager().isMineOreOrGeode(current)
-                        || plugin.getMinerBackpackManager().isMineOreOrGeode(cursor)
-                        || plugin.getMinerBackpackManager().isMineOreOrGeode(hotbar)
-                ));
-        if (event.getView().getTopInventory().getType() == InventoryType.CRAFTING) {
-            if (gift && event.getRawSlot() < 5) {
-                event.setCancelled(true);
-            }
-            return;
-        }
-        if (restricted) {
-            event.setCancelled(true);
-        }
+    /** Java InventoryClick/Drag отсутствуют в PNX: меню — FakeInventoryType.ENTITY (без сундука над головой). */
+    public void onInventoryClickRemoved() {
     }
 
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onInventoryDrag(InventoryDragEvent event) {
-        if (plugin.getNewYearEventManager() != null
-                && plugin.getNewYearEventManager().handleInventoryDrag(event)) {
-            return;
-        }
-        if (plugin.getBrushLootGuiManager().handleInventoryDrag(event)) {
-            return;
-        }
-        if (plugin.getMinerBackpackManager() != null
-                && plugin.getMinerBackpackManager().handleForgeMenuDrag(event)) {
-            return;
-        }
-        if (event.getView().getTopInventory().getType() == InventoryType.CRAFTING) {
-            return;
-        }
-        Item oldCursor = event.getOldCursor();
-        if (plugin.getBrushLootManager().getBrushTier(oldCursor) != null
-                || plugin.getBrushLootManager().isFishingRod(oldCursor)
-                || (plugin.getNewYearEventManager() != null && plugin.getNewYearEventManager().isGift(oldCursor))
-                || (plugin.getMinerBackpackManager() != null && plugin.getMinerBackpackManager().isMineOreOrGeode(oldCursor))) {
-            event.setCancelled(true);
-        }
+    public void onInventoryDragRemoved() {
+        // no-op: PNX menus cancel clicks inside FakeInventory handlers
     }
 
     /**
@@ -739,8 +671,8 @@ public class RiftEventListener implements Listener {
         nodeBlock.getLevel().playSound(effectLoc, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.3f, 1.2f);
         nodeBlock.getLevel().playSound(effectLoc, Sound.ENTITY_ITEM_PICKUP, 1.0f, 1.3f);
         // Оптимизация FPS: частицы сбора видит только сам игрок
-        player.spawnParticle(Particle.WITCH, effectLoc, 8, 0.25, 0.3, 0.25, 0.03);
-        player.spawnParticle(Particle.HAPPY_VILLAGER, effectLoc, 5, 0.25, 0.25, 0.25, 0.03);
+        Pnx.particle(null);
+        Pnx.particle(null);
 
         String ab = ColorUtil.color(
                 "&aСобран: " + plugin.getBrushLootManager().getReagentDisplayName(tier)
@@ -789,14 +721,7 @@ public class RiftEventListener implements Listener {
             blockExcavationStep.put(blockKey, step);
             block.getLevel().playSound(effectLoc, Sound.BLOCK_SAND_HIT, 1.2f, 0.9f + (step * 0.15f));
             // Оптимизация FPS: частицы раскопки видит только сам игрок (на пляже может быть много копающих)
-            player.spawnParticle(
-                    Particle.BLOCK,
-                    effectLoc,
-                    8,
-                    0.2, 0.12, 0.2,
-                    0.04,
-                    "minecraft:sand".createBlockData()
-            );
+            Pnx.particle(null);
 
             String progressBars = (step == 1) ? "&6■&7□□" : "&6■■&7□";
             String ab = ColorUtil.color("&eРаскопка песка: " + progressBars + " &8(&f" + step + "/3&8)");
@@ -822,7 +747,7 @@ public class RiftEventListener implements Listener {
             block.getLevel().playSound(effectLoc, Sound.BLOCK_SAND_BREAK, 1.2f, 1.1f);
             block.getLevel().playSound(effectLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1.0f, 1.3f);
             // Оптимизация FPS: частицы награды видит только сам игрок
-            player.spawnParticle(Particle.HAPPY_VILLAGER, effectLoc, 8, 0.25, 0.25, 0.25, 0.04);
+            Pnx.particle(null);
             try {
                 player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(""));
             } catch (Throwable ignored) {

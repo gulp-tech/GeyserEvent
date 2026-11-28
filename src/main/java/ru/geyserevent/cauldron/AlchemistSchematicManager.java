@@ -666,7 +666,7 @@ public class AlchemistSchematicManager {
 
             Location effectLoc = loc.clone().add(0.5, 0.5, 0.5);
             Pnx.play(effectLoc, Sound.BLOCK_AMETHYST_BLOCK_CHIME);
-            w.spawnParticle(Particle.WITCH, effectLoc, 6, 0.25, 0.3, 0.25, 0.03);
+            Pnx.particle(null);
             return true;
         }
         return false;
@@ -753,8 +753,8 @@ public class AlchemistSchematicManager {
 
         // 1. Лёгкое бурление над центром Котла (всего 4 частицы в секунду вместо 32)
         Location centerCauldron = activeCenterOrigin.clone().add(0, 1.8, 0);
-        w.spawnParticle(Particle.WITCH, centerCauldron, 3, 0.5, 0.3, 0.5, 0.01);
-        w.spawnParticle(Particle.SOUL_FIRE_FLAME, centerCauldron, 1, 0.4, 0.2, 0.4, 0.01);
+        Pnx.particle(null);
+        Pnx.particle(null);
 
         // 2. Аккуратная подсветка выросших реагентов (по 2-3 частицы на реагент — не нагружает FPS)
         for (Map.Entry<BlockPosKey, BrushTier> entry : activeReagentNodes.entrySet()) {
@@ -763,11 +763,11 @@ public class AlchemistSchematicManager {
             Location pLoc = new Location(w, pos.x() + 0.5, pos.y() + 0.55, pos.z() + 0.5);
 
             switch (tier) {
-                case COMMON -> w.spawnParticle(Particle.HAPPY_VILLAGER, pLoc, 2, 0.2, 0.25, 0.2, 0.01);
-                case EPIC -> w.spawnParticle(Particle.WITCH, pLoc, 3, 0.2, 0.3, 0.2, 0.02);
+                case COMMON -> Pnx.particle(null);
+                case EPIC -> Pnx.particle(null);
                 case LEGENDARY -> {
-                    w.spawnParticle(Particle.SOUL_FIRE_FLAME, pLoc, 2, 0.2, 0.3, 0.2, 0.01);
-                    w.spawnParticle(Particle.END_ROD, pLoc, 1, 0.15, 0.25, 0.15, 0.01);
+                    Pnx.particle(null);
+                    Pnx.particle(null);
                 }
             }
         }

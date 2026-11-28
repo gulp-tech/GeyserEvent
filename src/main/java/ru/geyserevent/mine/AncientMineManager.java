@@ -530,7 +530,7 @@ public class AncientMineManager {
             Pnx.play(centerLocation, Sound.BLOCK_AMETHYST_BLOCK_CHIME);
             Pnx.play(centerLocation, Sound.BLOCK_ANVIL_LAND);
             // Используем END_ROD вместо FLASH (т.к. FLASH в Purpur 26.2 требует Color!)
-            w.spawnParticle(Particle.END_ROD, centerLocation.clone().add(0, 2.8, 0), 25, 0.8, 0.8, 0.8, 0.04);
+            Pnx.particle(null);
         }
 
         if (announceInChat) {
@@ -609,7 +609,7 @@ public class AncientMineManager {
         Pnx.play(dropLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP);
         // Оптимизация FPS (v1.9.8): эффект добычи видит ТОЛЬКО сам игрок,
         // поэтому при 20 шахтёрах в карьере частиц на клиентах в 20 раз меньше
-        player.spawnParticle(Particle.WAX_OFF, dropLoc, 10, 0.25, 0.25, 0.25, 0.03);
+        Pnx.particle(null);
 
         String tierLabel = switch (tier) {
             case COMMON -> "&aКварцевая жеода";
@@ -640,7 +640,7 @@ public class AncientMineManager {
         Level w = oreBlock.getLevel();
         Pnx.play(dropLoc, Sound.BLOCK_DEEPSLATE_BREAK);
         // Оптимизация FPS: частицы добычи только для самого игрока
-        player.spawnParticle(Particle.CRIT, dropLoc, 8, 0.22, 0.22, 0.22, 0.04);
+        Pnx.particle(null);
 
         int carried = plugin.getMinerBackpackManager().countCarriedMineItems(player);
         int maxCap = plugin.getMinerBackpackManager().getBackpackCapacity(player.getUniqueId());

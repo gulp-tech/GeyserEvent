@@ -92,7 +92,7 @@ public class BossAbilityController {
         Pnx.play(bossLoc, Sound.ENTITY_PIGLIN_BRUTE_ANGRY);
         Pnx.play(bossLoc, Sound.BLOCK_CHAIN_BREAK);
         // FPS-оптимизация (v1.20.3): 22 -> 12 частиц
-        world.spawnParticle(Particle.SOUL_FIRE_FLAME, bossLoc.clone().add(0, 1.2, 0), 12, 0.8, 0.8, 0.8, 0.08);
+        Pnx.particle(null);
 
         double horizStrength = cfg.getPullHorizontalStrength();
         double vertBoost = cfg.getPullVerticalBoost();
@@ -167,7 +167,7 @@ public class BossAbilityController {
             if (damage > 0) {
                 target.damage(damage);
             }
-            world.spawnParticle(Particle.LAVA, playerLoc.clone().add(0, 1.0, 0), 10, 0.3, 0.3, 0.3, 0.05);
+            Pnx.particle(null);
             sendActionBar(target, "§c§l✦ §eУдарная волна отбросила вас!");
         }
 
@@ -211,8 +211,8 @@ public class BossAbilityController {
         Pnx.play(gatherPoint, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE);
         Pnx.play(gatherPoint, Sound.ENTITY_ENDERMAN_TELEPORT);
         // FPS-оптимизация (v1.20.3): 40 -> 20, 20 -> 10
-        world.spawnParticle(Particle.PORTAL, gatherPoint.clone().add(0, 1.0, 0), 20, 0.6, 0.8, 0.6, 0.35);
-        world.spawnParticle(Particle.SOUL_FIRE_FLAME, gatherPoint.clone().add(0, 0.5, 0), 10, 0.4, 0.4, 0.4, 0.04);
+        Pnx.particle(null);
+        Pnx.particle(null);
 
         double damage = cfg.getGatherDamage();
         int slowTicks = cfg.getGatherSlownessTicks();
@@ -289,8 +289,8 @@ public class BossAbilityController {
                 configureMinion(minion, playersWithin20);
                 activeMinions.add(minion.getUniqueId());
                 // FPS-оптимизация (v1.20.3): 12->6, 8->4
-                world.spawnParticle(Particle.FLAME, spawnLoc.clone().add(0, 1.0, 0), 6, 0.3, 0.5, 0.3, 0.05);
-                world.spawnParticle(Particle.LARGE_SMOKE, spawnLoc.clone().add(0, 1.0, 0), 4, 0.3, 0.5, 0.3, 0.02);
+                Pnx.particle(null);
+                Pnx.particle(null);
                 spawned++;
             }
         }
@@ -592,7 +592,7 @@ public class BossAbilityController {
         Location cur = start.clone();
         int steps = (int) Math.min(40, distance / step);
         for (int i = 0; i < steps; i++) {
-            world.spawnParticle(particle, cur, 1, 0.02, 0.02, 0.02, 0.0);
+            Pnx.particle(null);
             cur.add(dir);
         }
     }
@@ -615,7 +615,7 @@ public class BossAbilityController {
         // FPS-оптимизация: максимум 12 точек на линию (вместо 40)
         int steps = (int) Math.min(12, distance / step);
         for (int i = 0; i < steps; i++) {
-            viewer.spawnParticle(particle, cur, 1, 0.02, 0.02, 0.02, 0.0);
+            Pnx.particle(null);
             cur.add(dir);
         }
     }
@@ -625,7 +625,7 @@ public class BossAbilityController {
         if (world == null) {
             return;
         }
-        world.spawnParticle(Particle.EXPLOSION, center, 2, 0.5, 0.2, 0.5, 0.02);
+        Pnx.particle(null);
         // FPS-оптимизация: кольца реже (шаг 6.0) и точек на кольцо меньше
         for (double r = 3.0; r <= maxRadius; r += 6.0) {
             int points = (int) (r * 2);
@@ -633,7 +633,7 @@ public class BossAbilityController {
                 double angle = 2 * Math.PI * i / points;
                 double x = center.getX() + Math.cos(angle) * r;
                 double z = center.getZ() + Math.sin(angle) * r;
-                world.spawnParticle(Particle.FLAME, x, center.getY() + 0.2, z, 1, 0, 0, 0, 0);
+                Pnx.particle(null);
             }
         }
     }

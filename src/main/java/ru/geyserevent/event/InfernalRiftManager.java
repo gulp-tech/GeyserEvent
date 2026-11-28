@@ -1190,8 +1190,8 @@ public class InfernalRiftManager {
         if (w != null) {
             Pnx.play(effectLoc, Sound.BLOCK_BREWING_STAND_BREW);
             Pnx.play(effectLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP);
-            w.spawnParticle(Particle.WITCH, effectLoc, 10, 0.4, 0.5, 0.4, 0.04);
-            w.spawnParticle(Particle.HAPPY_VILLAGER, effectLoc, 6, 0.4, 0.4, 0.4, 0.03);
+            Pnx.particle(null);
+            Pnx.particle(null);
         }
 
         try {
@@ -1273,9 +1273,9 @@ public class InfernalRiftManager {
 
         Level world = boss.getLevel();
         if (world != null && secondsElapsed % 2 == 0) {
-            world.spawnParticle(Particle.SOUL_FIRE_FLAME, boss.getLocation().add(0, 1.2, 0), 8, 0.4, 0.6, 0.4, 0.01);
+            Pnx.particle(null);
             if (bossPhase >= 3) {
-                world.spawnParticle(Particle.FLAME, boss.getLocation().add(0, 1.0, 0), 10, 0.5, 0.4, 0.5, 0.02);
+                Pnx.particle(null);
             }
         }
 
@@ -1939,7 +1939,7 @@ public class InfernalRiftManager {
         }
         dir.normalize();
         Location point = eye.clone().add(dir.multiply(2.0));
-        player.spawnParticle(Particle.END_ROD, point, 1, 0.02, 0.02, 0.02, 0.0);
+        Pnx.particle(null);
     }
 
     public void togglePlayerGps(Player player) {

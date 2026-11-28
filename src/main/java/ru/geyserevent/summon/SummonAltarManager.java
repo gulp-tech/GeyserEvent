@@ -219,7 +219,7 @@ public final class SummonAltarManager {
         altars.add(altar);
         save();
         Level w = base.getLevel();
-        w.spawnParticle(Particle.SOUL_FIRE_FLAME, base.getLocation().add(0.5, 1.0, 0.5), 60, 0.6, 0.8, 0.6, 0.02);
+        Pnx.particle(null);
         Pnx.play(base.getLocation(), Sound.BLOCK_RESPAWN_ANCHOR_CHARGE);
         return true;
     }
@@ -569,8 +569,8 @@ public final class SummonAltarManager {
         if (w == null) {
             return;
         }
-        w.spawnParticle(Particle.SOUL_FIRE_FLAME, loc.clone().add(0.5, 1.1, 0.5), 25, 0.5, 0.6, 0.5, 0.01);
-        w.spawnParticle(Particle.SMOKE, loc.clone().add(0.5, 0.2, 0.5), 12, 1.2, 0.1, 1.2, 0.01);
+        Pnx.particle(null);
+        Pnx.particle(null);
         if (secondsLeft % 10 == 0) {
             Pnx.play(loc, Sound.BLOCK_BEACON_AMBIENT);
         }

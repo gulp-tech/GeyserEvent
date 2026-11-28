@@ -5,7 +5,9 @@ import ru.geyserevent.pnx.Pnx;
 import org.powernukkitx.Server;
 import org.powernukkitx.level.Sound;
 import org.powernukkitx.Player;
+import org.powernukkitx.item.Item;
 import org.powernukkitx.inventory.fake.FakeInventory;
+import org.powernukkitx.utils.ConfigSection;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.excavation.BrushLootManager.LootCategory;
 import ru.geyserevent.util.ColorUtil;
@@ -27,16 +29,14 @@ public class BrushLootGuiManager {
         CHANCES
     }
 
-    /** Paper 1.21+/26.x: getHolder() пустой, если getInventory() == null. */
-    public static class GuiHolder implements InventoryHolder {
-        private Inventory inventory;
+    public static class GuiHolder {
+        private FakeInventory inventory;
 
-        public void attach(Inventory inventory) {
+        public void attach(FakeInventory inventory) {
             this.inventory = inventory;
         }
 
-        @Override
-        public Inventory getInventory() {
+        public FakeInventory getInventory() {
             return inventory;
         }
     }
@@ -169,20 +169,20 @@ public class BrushLootGuiManager {
         this.plugin = plugin;
     }
 
-    private Inventory createGui(GuiHolder holder, int size, String title) {
-        Inventory inv = Bukkit.createInventory(holder, size, title);
+    private FakeInventory createGui(GuiHolder holder, int size, String title) {
+        FakeInventory inv = Pnx.menu(title, size, (player, slot, incoming) ->
+                handleMenuClick(player, holder, slot, incoming));
         holder.attach(inv);
         return inv;
     }
 
-    private boolean isTopClick(InventoryClickEvent event, Inventory top) {
-        int raw = event.getRawSlot();
-        return raw >= 0 && raw < top.getSize();
+    private boolean isTopClick(int slot, FakeInventory top) {
+        return slot >= 0 && slot < top.getSize();
     }
 
     @SuppressWarnings("deprecation")
     public void openMainMenu(Player player) {
-        Inventory inv = createGui(new HubHolder(), 27, ColorUtil.color("&8Что настраиваем?"));
+        FakeInventory inv = createGui(new HubHolder(), 27, ColorUtil.color("&8Что настраиваем?"));
         Item filler = createButton("minecraft:gray_stained_glass_pane", "&7", List.of());
         for (int i = 0; i < 27; i++) {
             inv.setItem(i, filler);
@@ -223,7 +223,7 @@ public class BrushLootGuiManager {
     @SuppressWarnings("deprecation")
     public void openEventList(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
-        Inventory inv = createGui(
+        FakeInventory inv = createGui(
                 new MainMenuHolder(kind),
                 45,
                 ColorUtil.color(loot ? "&8Настройка лута" : "&8Настройка шансов")
@@ -342,7 +342,7 @@ public class BrushLootGuiManager {
     private void openCategoryMenu(Player player, LootCategory category, GuiKind kind, String icon, String borderMat,
                                   String title, String invTitle, List<String> extraLore) {
         boolean loot = kind == GuiKind.LOOT;
-        Inventory inv = createGui(
+        FakeInventory inv = createGui(
                 new EventMenuHolder(category, kind),
                 27,
                 ColorUtil.color((loot ? "&8Лут: " : "&8Шансы: ") + invTitle.replace("&8", ""))
@@ -374,7 +374,7 @@ public class BrushLootGuiManager {
     @SuppressWarnings("deprecation")
     public void openGeyserMenu(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
-        Inventory inv = createGui(
+        FakeInventory inv = createGui(
                 new WindMenuHolder(kind),
                 27,
                 ColorUtil.color(loot ? "&8Лут: Гейзер" : "&8Шансы: Гейзер")
@@ -409,7 +409,7 @@ public class BrushLootGuiManager {
     @SuppressWarnings("deprecation")
     public void openNewyearMenu(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
-        Inventory inv = createGui(
+        FakeInventory inv = createGui(
                 new NewyearMenuHolder(kind),
                 27,
                 ColorUtil.color(loot ? "&8Лут: Новый год" : "&8Шансы: Новый год")
@@ -453,7 +453,7 @@ public class BrushLootGuiManager {
         int pages = Math.max(1, (preview.size() + VanillaEventLoot.PAGE_SIZE - 1) / VanillaEventLoot.PAGE_SIZE);
         int safePage = Math.max(0, Math.min(page, pages - 1));
         FlatLootHolder holder = new FlatLootHolder(path, title, icon, yamlList, kind, safePage);
-        Inventory inv = createGui(
+        FakeInventory inv = createGui(
                 holder,
                 54,
                 ColorUtil.color((loot ? "&8Лут: " : "&8Шансы: ") + title)
@@ -485,26 +485,20 @@ public class BrushLootGuiManager {
         int to = Math.min(from + VanillaEventLoot.PAGE_SIZE, entries.size());
         for (int i = from; i < to; i++) {
             FlatLootEntry e = entries.get(i);
-            Item item = e.stack() != null && !e.stack().getType().isAir()
+            Item item = !Pnx.isAir(e.stack())
                     ? e.stack().clone()
                     : Pnx.item(e.material == null ? "minecraft:stone" : e.material);
-            ItemMeta meta = item.getItemMeta();
-            if (meta != null) {
-                List<String> lore = meta.hasLore() && meta.getLore() != null
-                        ? new ArrayList<>(meta.getLore())
-                        : new ArrayList<>();
-                lore.add(ColorUtil.color("&8------------------------"));
-                lore.add(ColorUtil.color("&fШанс: &#34D711" + (int) e.chance + "%"));
-                lore.add(ColorUtil.color("&7Кол-во: &f" + e.min + "&7–&f" + e.max));
-                if (loot) {
-                    lore.add(ColorUtil.color("&cНажмите, чтобы удалить"));
-                } else {
-                    lore.add(ColorUtil.color("&7ЛКМ +5%"));
-                    lore.add(ColorUtil.color("&7Shift / Q / ПКМ -5%"));
-                }
-                meta.setLore(lore);
-                item.setItemMeta(meta);
+            List<String> extra = new ArrayList<>();
+            extra.add(ColorUtil.color("&8------------------------"));
+            extra.add(ColorUtil.color("&fШанс: &#34D711" + (int) e.chance + "%"));
+            extra.add(ColorUtil.color("&7Кол-во: &f" + e.min + "&7–&f" + e.max));
+            if (loot) {
+                extra.add(ColorUtil.color("&cНажмите, чтобы удалить"));
+            } else {
+                extra.add(ColorUtil.color("&7ЛКМ +5%"));
+                extra.add(ColorUtil.color("&7Shift — -5%"));
             }
+            Pnx.appendLore(item, extra);
             inv.setItem(9 + (i - from), item);
         }
         inv.setItem(45, createButton("minecraft:arrow", "&e« Назад", List.of("&7К списку ивентов")));
@@ -529,13 +523,13 @@ public class BrushLootGuiManager {
 
     @SuppressWarnings("unchecked")
     private Item readStoredItem(Object raw) {
-        if (raw instanceof Item stack && !stack.getType().isAir()) {
+        if (raw instanceof Item stack && !Pnx.isAir(stack)) {
             return stack.clone();
         }
         if (raw instanceof Map<?, ?> map) {
             try {
                 Item stack = Item.deserialize((Map<String, Object>) map);
-                if (stack != null && !stack.getType().isAir()) {
+                if (!Pnx.isAir(stack)) {
                     return stack;
                 }
             } catch (Exception ignored) {
@@ -551,8 +545,8 @@ public class BrushLootGuiManager {
             for (int i = 0; i < lootList.size(); i++) {
                 Map<?, ?> entry = lootList.get(i);
                 String matName = String.valueOf(entry.get("material"));
-                String mat = String.matchMaterial(matName);
-                if (mat == null || mat.isAir()) {
+                String mat = Pnx.id(matName);
+                if (mat == null || Pnx.isAir(mat)) {
                     mat = "minecraft:stone";
                 }
                 double chance = entry.get("chance") instanceof Number n ? n.doubleValue() : 25.0;
@@ -560,7 +554,7 @@ public class BrushLootGuiManager {
                 int max = entry.get("max") instanceof Number n ? n.intValue() : min;
                 Item custom = readStoredItem(entry.get("item"));
                 if (custom != null) {
-                    mat = custom.getType();
+                    mat = custom.getId();
                 }
                 out.add(new FlatLootEntry(String.valueOf(i), mat, custom, min, max, chance));
             }
@@ -575,14 +569,11 @@ public class BrushLootGuiManager {
             if (item == null) {
                 continue;
             }
-            Item custom = item.getItem("item");
-            if (custom == null || custom.getType().isAir()) {
-                custom = readStoredItem(item.get("item"));
-            }
-            String mat = custom != null && !custom.getType().isAir()
-                    ? custom.getType()
-                    : String.matchMaterial(item.getString("material", "STONE"));
-            if (mat == null || mat.isAir()) {
+            Item custom = readStoredItem(item.get("item"));
+            String mat = !Pnx.isAir(custom)
+                    ? custom.getId()
+                    : Pnx.id(item.getString("material", "STONE"));
+            if (mat == null || Pnx.isAir(mat)) {
                 mat = "minecraft:stone";
             }
             out.add(new FlatLootEntry(
@@ -597,7 +588,7 @@ public class BrushLootGuiManager {
         return out;
     }
 
-    private void handleFlatLootClick(InventoryClickEvent event, Player player, FlatLootHolder holder, int index) {
+    private void handleFlatLootClick(Player player, FlatLootHolder holder, int index) {
         List<FlatLootEntry> entries = readFlatLoot(holder);
         if (index < 0 || index >= entries.size()) {
             return;
@@ -611,7 +602,7 @@ public class BrushLootGuiManager {
             return;
         }
         double chance = entry.chance;
-        boolean down = isChanceDown(event);
+        boolean down = player.isSneaking();
         if (down) {
             chance = Math.max(0, chance - 5.0);
         } else {
@@ -717,7 +708,7 @@ public class BrushLootGuiManager {
                 String iconMat = switch (tier) {
                     case COMMON -> "minecraft:quartz";
                     case EPIC -> {
-                        String echo = String.matchMaterial("ECHO_SHARD");
+                        String echo = Pnx.id("ECHO_SHARD");
                         yield echo != null ? echo : "minecraft:prismarine_shard";
                     }
                     case LEGENDARY -> "minecraft:magma_cream";
@@ -738,7 +729,7 @@ public class BrushLootGuiManager {
                     click
             ));
             case EXCAVATION -> {
-                String iconMat = String.matchMaterial("BRUSH");
+                String iconMat = Pnx.id("BRUSH");
                 if (iconMat == null) {
                     iconMat = "minecraft:feather";
                 }
@@ -778,7 +769,7 @@ public class BrushLootGuiManager {
         List<BrushLootManager.BrushLootEntry> entries = mgr.getLootEntries(tier, category);
         int pages = Math.max(1, (entries.size() + VanillaEventLoot.PAGE_SIZE - 1) / VanillaEventLoot.PAGE_SIZE);
         int safePage = Math.max(0, Math.min(page, pages - 1));
-        Inventory inv = createGui(
+        FakeInventory inv = createGui(
                 new TierMenuHolder(tier, category, kind, safePage),
                 54,
                 ColorUtil.color((loot ? "&8Лут: " : "&8Шансы: ") + titleLabel)
@@ -789,22 +780,16 @@ public class BrushLootGuiManager {
         for (int i = from; i < to; i++) {
             BrushLootManager.BrushLootEntry entry = entries.get(i);
             Item display = entry.item().clone();
-            ItemMeta meta = display.getItemMeta();
-            if (meta != null) {
-                List<String> lore = meta.hasLore() && meta.getLore() != null
-                        ? new ArrayList<>(meta.getLore())
-                        : new ArrayList<>();
-                lore.add(ColorUtil.color("&8------------------------"));
-                lore.add(ColorUtil.color("&fШанс: &#34D711" + entry.chance() + "%"));
-                if (loot) {
-                    lore.add(ColorUtil.color("&cНажмите, чтобы удалить"));
-                } else {
-                    lore.add(ColorUtil.color("&7ЛКМ +5%"));
-                    lore.add(ColorUtil.color("&7Shift / Q / ПКМ -5%"));
-                }
-                meta.setLore(lore);
-                display.setItemMeta(meta);
+            List<String> extra = new ArrayList<>();
+            extra.add(ColorUtil.color("&8------------------------"));
+            extra.add(ColorUtil.color("&fШанс: &#34D711" + entry.chance() + "%"));
+            if (loot) {
+                extra.add(ColorUtil.color("&cНажмите, чтобы удалить"));
+            } else {
+                extra.add(ColorUtil.color("&7ЛКМ +5%"));
+                extra.add(ColorUtil.color("&7Shift — -5%"));
             }
+            Pnx.appendLore(display, extra);
             inv.setItem(i - from, display);
         }
 
@@ -884,33 +869,29 @@ public class BrushLootGuiManager {
         openLater(player, inv);
     }
 
-    public boolean handleInventoryClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) {
+    public boolean handleMenuClick(Player player, GuiHolder holder, int slot, Item incoming) {
+        FakeInventory top = holder == null ? null : holder.getInventory();
+        if (top == null) {
             return false;
         }
-        Inventory top = event.getView().getTopInventory();
-        InventoryHolder holder = top.getHolder();
 
         if (holder instanceof HubHolder) {
-            event.setCancelled(true);
-            if (!isTopClick(event, top)) {
+            if (!isTopClick(slot, top)) {
                 return true;
             }
-            if (event.getRawSlot() == 11) {
+            if (slot == 11) {
                 openEventList(player, GuiKind.LOOT);
-            } else if (event.getRawSlot() == 15) {
+            } else if (slot == 15) {
                 openEventList(player, GuiKind.CHANCES);
             }
             return true;
         }
 
         if (holder instanceof MainMenuHolder mainHolder) {
-            event.setCancelled(true);
-            if (!isTopClick(event, top)) {
+            if (!isTopClick(slot, top)) {
                 return true;
             }
             GuiKind kind = mainHolder.getKind();
-            int slot = event.getRawSlot();
             switch (slot) {
                 case 0 -> openMainMenu(player);
                 case 9 -> openExcavationMenu(player, kind);
@@ -937,12 +918,10 @@ public class BrushLootGuiManager {
         }
 
         if (holder instanceof WindMenuHolder windHolder) {
-            event.setCancelled(true);
-            if (!isTopClick(event, top)) {
+            if (!isTopClick(slot, top)) {
                 return true;
             }
             GuiKind kind = windHolder.getKind();
-            int slot = event.getRawSlot();
             if (slot == 18) {
                 openEventList(player, kind);
                 return true;
@@ -972,12 +951,10 @@ public class BrushLootGuiManager {
         }
 
         if (holder instanceof NewyearMenuHolder nyHolder) {
-            event.setCancelled(true);
-            if (!isTopClick(event, top)) {
+            if (!isTopClick(slot, top)) {
                 return true;
             }
             GuiKind kind = nyHolder.getKind();
-            int slot = event.getRawSlot();
             if (slot == 18) {
                 openEventList(player, kind);
                 return true;
@@ -1014,11 +991,10 @@ public class BrushLootGuiManager {
         }
 
         if (holder instanceof FlatLootHolder flatHolder) {
-            event.setCancelled(true);
-            if (!isTopClick(event, top)) {
+            if (!isTopClick(slot, top)) {
                 if (flatHolder.kind == GuiKind.LOOT) {
-                    Item clickedItem = event.getCurrentItem();
-                    if (clickedItem == null || clickedItem.getType().isAir()) {
+                    Item clickedItem = incoming;
+                    if (clickedItem == null || Pnx.isAir(clickedItem) {
                         return true;
                     }
                     if (plugin.getBrushLootManager().getBrushTier(clickedItem) != null) {
@@ -1029,7 +1005,6 @@ public class BrushLootGuiManager {
                 }
                 return true;
             }
-            int slot = event.getRawSlot();
             if (slot == 45) {
                 if (flatHolder.path.startsWith("wind.loot.")) {
                     openGeyserMenu(player, flatHolder.kind);
@@ -1059,19 +1034,17 @@ public class BrushLootGuiManager {
                 return true;
             }
             if (slot >= 9 && slot <= 44) {
-                handleFlatLootClick(event, player, flatHolder, flatHolder.page * VanillaEventLoot.PAGE_SIZE + (slot - 9));
+                handleFlatLootClick(player, flatHolder, flatHolder.page * VanillaEventLoot.PAGE_SIZE + (slot - 9));
             }
             return true;
         }
 
         if (holder instanceof EventMenuHolder eventHolder) {
-            event.setCancelled(true);
-            if (!isTopClick(event, top)) {
+            if (!isTopClick(slot, top)) {
                 return true;
             }
             LootCategory category = eventHolder.getCategory();
             GuiKind kind = eventHolder.getKind();
-            int slot = event.getRawSlot();
             switch (slot) {
                 case 11 -> openTierMenu(player, BrushTier.COMMON, category, kind);
                 case 13 -> openTierMenu(player, BrushTier.EPIC, category, kind);
@@ -1085,18 +1058,17 @@ public class BrushLootGuiManager {
         }
 
         if (holder instanceof TierMenuHolder tierHolder) {
-            event.setCancelled(true);
             BrushTier tier = tierHolder.getTier();
             LootCategory category = tierHolder.getCategory();
             GuiKind kind = tierHolder.getKind();
             BrushLootManager mgr = plugin.getBrushLootManager();
 
-            if (!isTopClick(event, top)) {
+            if (!isTopClick(slot, top)) {
                 if (kind != GuiKind.LOOT) {
                     return true;
                 }
-                Item clickedItem = event.getCurrentItem();
-                if (clickedItem == null || clickedItem.getType().isAir()) {
+                Item clickedItem = incoming;
+                if (clickedItem == null || Pnx.isAir(clickedItem) {
                     return true;
                 }
                 if (mgr.getBrushTier(clickedItem) != null) {
@@ -1113,10 +1085,9 @@ public class BrushLootGuiManager {
                 return true;
             }
 
-            int slot = event.getRawSlot();
             int page = tierHolder.getPage();
             if (slot == 45) {
-                if (event.getClick() == ClickType.RIGHT) {
+                if (player.isSneaking()) {
                     openMainMenu(player);
                 } else {
                     openCategoryByKind(player, category, kind);
@@ -1166,7 +1137,6 @@ public class BrushLootGuiManager {
             int index = page * VanillaEventLoot.PAGE_SIZE + slot;
             if (slot >= 0 && slot < VanillaEventLoot.PAGE_SIZE && index < entries.size()) {
                 BrushLootManager.BrushLootEntry entry = entries.get(index);
-                ClickType click = event.getClick();
                 if (kind == GuiKind.LOOT) {
                     mgr.removeLootItem(tier, index + 1, category);
                     Pnx.play(player.getLocation(), Sound.ENTITY_ITEM_BREAK);
@@ -1175,7 +1145,7 @@ public class BrushLootGuiManager {
                     return true;
                 }
                 double next = entry.chance();
-                if (isChanceDown(event)) {
+                if (player.isSneaking()) {
                     next -= 5.0;
                 } else {
                     next += 5.0;
@@ -1199,22 +1169,14 @@ public class BrushLootGuiManager {
         }
     }
 
-    public boolean handleInventoryDrag(InventoryDragEvent event) {
-        InventoryHolder holder = event.getView().getTopInventory().getHolder();
-        if (holder instanceof HubHolder || holder instanceof MainMenuHolder || holder instanceof EventMenuHolder
-                || holder instanceof TierMenuHolder || holder instanceof FlatLootHolder
-                || holder instanceof WindMenuHolder || holder instanceof NewyearMenuHolder
-                || holder instanceof ru.geyserevent.newyear.NewYearEventManager.GiftExchangeHolder) {
-            event.setCancelled(true);
-            return true;
-        }
-        return false;
+    public boolean handleInventoryDrag(Object ignored) {
+        return true;
     }
 
-    private void openLater(Player player, Inventory inv) {
-        Bukkit.getScheduler().scheduleTask(plugin, () -> {
+    private void openLater(Player player, FakeInventory inv) {
+        plugin.getServer().getScheduler().scheduleTask(plugin, () -> {
             if (player.isOnline()) {
-                player.openInventory(inv);
+                Pnx.open(player, inv);
             }
         });
     }
@@ -1222,41 +1184,12 @@ public class BrushLootGuiManager {
     /**
      * Bedrock/Geyser часто шлёт ЛКМ вместо ПКМ. Минус: Shift, Q, F, хотбар, ПКМ.
      */
-    private static boolean isChanceDown(InventoryClickEvent event) {
-        ClickType click = event.getClick();
-        if (click == ClickType.RIGHT
-                || click == ClickType.SHIFT_RIGHT
-                || click == ClickType.SHIFT_LEFT
-                || click == ClickType.DROP
-                || click == ClickType.CONTROL_DROP
-                || click == ClickType.SWAP_OFFHAND
-                || click == ClickType.NUMBER_KEY) {
-            return true;
-        }
-        InventoryAction action = event.getAction();
-        return action == InventoryAction.PICKUP_HALF
-                || action == InventoryAction.PICKUP_SOME
-                || action == InventoryAction.MOVE_TO_OTHER_INVENTORY
-                || action == InventoryAction.DROP_ONE_SLOT
-                || action == InventoryAction.DROP_ALL_SLOT
-                || action == InventoryAction.HOTBAR_SWAP
-                || action == InventoryAction.HOTBAR_MOVE_AND_READD;
+    private static boolean isChanceDown(Player player) {
+        return player != null && player.isSneaking();
     }
 
     @SuppressWarnings("deprecation")
     private Item createButton(String material, String name, List<String> loreLines) {
-        Item stack = Pnx.item(material, 1);
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            meta.setDisplayName(ColorUtil.color(name));
-            List<String> colored = new ArrayList<>();
-            for (String line : loreLines) {
-                colored.add(ColorUtil.color(line));
-            }
-            meta.setLore(colored);
-            meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
-            stack.setItemMeta(meta);
-        }
-        return stack;
+        return Pnx.button(material, name, loreLines);
     }
 }

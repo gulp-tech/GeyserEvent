@@ -347,7 +347,7 @@ public final class SkibidiToiletManager {
         BossAbilityController.setEntityAttribute(ravager, "JUMP_STRENGTH", "jump_strength", 0.0);
         ravager.setHealth(Math.min(health, ravager.getMaxHealth()));
         acquireTarget(ravager);
-        world.spawnParticle(Particle.CLOUD, loc.clone().add(0, 1.4, 0), 18, 0.45, 0.4, 0.45, 0.03);
+        Pnx.particle(null);
         playCustomSound(loc, "skibidi_chase", 1.1f, 1.0f);
         return ravager;
     }

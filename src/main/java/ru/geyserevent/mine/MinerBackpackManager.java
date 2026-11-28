@@ -9,6 +9,7 @@ import org.powernukkitx.item.enchantment.Enchantment;
 import org.powernukkitx.entity.item.EntityArmorStand;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.Player;
+import org.powernukkitx.item.Item;
 import org.powernukkitx.inventory.fake.FakeInventory;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.excavation.BrushTier;
@@ -716,11 +717,7 @@ public class MinerBackpackManager {
     // GUI-МЕНЮ КУЗНИЦЫ ДРЕВНИХ И ПРОКАЧКИ РЮКЗАКА
     // =========================================================================
 
-    public static final class ForgeMenuHolder implements InventoryHolder {
-        @Override
-        public Inventory getInventory() {
-            return null;
-        }
+    public static final class ForgeMenuHolder {
     }
 
     public void openForgeAndBackpackMenu(Player player) {
@@ -731,135 +728,81 @@ public class MinerBackpackManager {
         int points = getForgePoints(uuid);
         int mined = getTotalMined(uuid);
 
-        Inventory inv = Bukkit.createInventory(
-                new ForgeMenuHolder(),
-                27,
-                ColorUtil.color("&8Кузница Древних и Рюкзак")
-        );
+        FakeInventory inv = Pnx.menu(ColorUtil.color("&8Кузница Древних и Рюкзак"), 27, (clicker, slot, incoming) -> {
+            if (slot == 11) {
+                smeltAllPlayerOres(clicker);
+                openForgeAndBackpackMenu(clicker);
+            } else if (slot == 13) {
+                crackAllPlayerGeodes(clicker);
+                openForgeAndBackpackMenu(clicker);
+            } else if (slot == 15) {
+                upgradePlayerBackpack(clicker);
+                openForgeAndBackpackMenu(clicker);
+            }
+        });
 
-        Item filler = Pnx.item("minecraft:black_stained_glass_pane");
-        ItemMeta fillerMeta = filler.getItemMeta();
-        if (fillerMeta != null) {
-            fillerMeta.setDisplayName(" ");
-            filler.setItemMeta(fillerMeta);
-        }
+        Item filler = Pnx.button("minecraft:black_stained_glass_pane", " ", List.of());
         for (int i = 0; i < 27; i++) {
             inv.setItem(i, filler);
         }
 
-        // Слот 11: Переплавить всю добытую руду
-        Item smeltBtn = Pnx.item("minecraft:blast_furnace");
-        ItemMeta smeltMeta = smeltBtn.getItemMeta();
-        if (smeltMeta != null) {
-            smeltMeta.setDisplayName(ColorUtil.color("&#FFB81C&lПереплавить всю руду из рюкзака"));
-            List<String> lore = new ArrayList<>();
-            lore.add(ColorUtil.color("&8Кузнечный горн Древних"));
-            lore.add("");
-            lore.add(ColorUtil.color("&e┠ &fСейчас в рюкзаке: &a" + carried + " &7/ &a" + cap + " ед."));
-            lore.add(ColorUtil.color("&e┠ &fВаши очки кузни: &6" + points + " очк."));
-            lore.add("");
-            lore.add(ColorUtil.color("&6При переплавке вы получите:"));
-            lore.add(ColorUtil.color("&e┠ &fВанильные слитки, алмазы, изумруды и незеритовый лом"));
-            lore.add(ColorUtil.color("&e┠ &6+Очки кузни &fдля прокачки вместимости рюкзака"));
-            lore.add("");
-            lore.add(ColorUtil.color("&#34D711» Нажмите ЛКМ, чтобы переплавить всю руду!"));
-            smeltMeta.setLore(lore);
-            smeltBtn.setItemMeta(smeltMeta);
-        }
-        inv.setItem(11, smeltBtn);
+        inv.setItem(11, Pnx.button("minecraft:blast_furnace", "&#FFB81C&lПереплавить всю руду из рюкзака", List.of(
+                "&8Кузнечный горн Древних",
+                "",
+                "&e┠ &fСейчас в рюкзаке: &a" + carried + " &7/ &a" + cap + " ед.",
+                "&e┠ &fВаши очки кузни: &6" + points + " очк.",
+                "",
+                "&6При переплавке вы получите:",
+                "&e┠ &fВанильные слитки, алмазы, изумруды и незеритовый лом",
+                "&e┠ &6+Очки кузни &fдля прокачки вместимости рюкзака",
+                "",
+                "&#34D711» Нажмите, чтобы переплавить всю руду!"
+        )));
 
-        // Слот 13: Расколоть Древние Жеоды
-        Item geodeBtn = Pnx.item("minecraft:amethyst_cluster");
-        ItemMeta geodeMeta = geodeBtn.getItemMeta();
-        if (geodeMeta != null) {
-            geodeMeta.setDisplayName(ColorUtil.color("&d&lРасколоть Древние Жеоды"));
-            List<String> lore = new ArrayList<>();
-            lore.add(ColorUtil.color("&8Наковальня Древнего Кузнеца"));
-            lore.add("");
-            lore.add(ColorUtil.color("&e┠ &fРаскалывает все жеоды из вашего рюкзака"));
-            lore.add(ColorUtil.color("&e┠ &fи выдаёт редкие награды из таблицы лута!"));
-            lore.add(ColorUtil.color("&e┠ &fБонус от вашего рюкзака: &a+" + getGeodeBonusPercent(uuid) + "% к удаче"));
-            lore.add("");
-            lore.add(ColorUtil.color("&#34D711» Нажмите ЛКМ, чтобы расколоть все жеоды!"));
-            geodeMeta.setLore(lore);
-            geodeMeta.addEnchant(Enchantment.UNBREAKING, 1, true);
-            geodeMeta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
-            geodeBtn.setItemMeta(geodeMeta);
-        }
-        inv.setItem(13, geodeBtn);
+        inv.setItem(13, Pnx.button("minecraft:amethyst_cluster", "&d&lРасколоть Древние Жеоды", List.of(
+                "&8Наковальня Древнего Кузнеца",
+                "",
+                "&e┠ &fРаскалывает все жеоды из вашего рюкзака",
+                "&e┠ &fи выдаёт редкие награды из таблицы лута!",
+                "&e┠ &fБонус от вашего рюкзака: &a+" + getGeodeBonusPercent(uuid) + "% к удаче",
+                "",
+                "&#34D711» Нажмите, чтобы расколоть все жеоды!"
+        )));
 
-        // Слот 15: Прокачка 3D-Рюкзака Шахтёра
-        Item backpackBtn = Pnx.item("minecraft:turtle_helmet");
-        ItemMeta bpMeta = backpackBtn.getItemMeta();
-        if (bpMeta != null) {
-            bpMeta.setDisplayName(ColorUtil.color("&6&l3D-Рюкзак Шахтёра &8[&eУровень " + level + "/" + MAX_BACKPACK_LEVEL + "&8]"));
-            bpMeta.setCustomModelData(7100 + level);
-            List<String> lore = new ArrayList<>();
-            lore.add(ColorUtil.color(getBackpackLevelTitle(level)));
-            lore.add("");
-            lore.add(ColorUtil.color("&e┠ &fТекущая вместимость: &a" + cap + " руды/жеод"));
-            lore.add(ColorUtil.color("&e┠ &fБонус удачи жеод: &a+" + getGeodeBonusPercent(uuid) + "%"));
-            lore.add(ColorUtil.color("&e┠ &fВсего вскопано в шахте: &e" + mined + " блоков"));
-            lore.add(ColorUtil.color("&e┠ &fОчки кузни: &6" + points + " очк."));
-            lore.add("");
-            if (level < MAX_BACKPACK_LEVEL) {
-                int nextLvl = level + 1;
-                int nextCap = LEVEL_CAPACITIES[nextLvl];
-                int cost = LEVEL_UPGRADE_COSTS[nextLvl];
-                int nextBonus = LEVEL_GEODE_BONUS_PCT[nextLvl];
-                lore.add(ColorUtil.color("&6Следующий уровень (" + nextLvl + "):"));
-                lore.add(ColorUtil.color("&e┠ &fНовая вместимость: &a" + cap + " &7-> &a&l" + nextCap + " руды"));
-                lore.add(ColorUtil.color("&e┠ &fБонус удачи жеод: &a+" + nextBonus + "%"));
-                lore.add(ColorUtil.color("&e┠ &fСтоимость прокачки: &6" + cost + " очков кузни"));
-                lore.add("");
-                if (points >= cost) {
-                    lore.add(ColorUtil.color("&#34D711» Нажмите ЛКМ, чтобы прокачать рюкзак до Ур. " + nextLvl + "!"));
-                } else {
-                    lore.add(ColorUtil.color("&c» Не хватает ещё " + (cost - points) + " очков кузни (плавьте руду)!"));
-                }
+        List<String> packLore = new ArrayList<>();
+        packLore.add(getBackpackLevelTitle(level));
+        packLore.add("");
+        packLore.add("&e┠ &fТекущая вместимость: &a" + cap + " руды/жеод");
+        packLore.add("&e┠ &fБонус удачи жеод: &a+" + getGeodeBonusPercent(uuid) + "%");
+        packLore.add("&e┠ &fВсего вскопано в шахте: &e" + mined + " блоков");
+        packLore.add("&e┠ &fОчки кузни: &6" + points + " очк.");
+        packLore.add("");
+        if (level < MAX_BACKPACK_LEVEL) {
+            int nextLvl = level + 1;
+            packLore.add("&6Следующий уровень (" + nextLvl + "):");
+            packLore.add("&e┠ &fНовая вместимость: &a" + cap + " &7-> &a&l" + LEVEL_CAPACITIES[nextLvl] + " руды");
+            packLore.add("&e┠ &fБонус удачи жеод: &a+" + LEVEL_GEODE_BONUS_PCT[nextLvl] + "%");
+            packLore.add("&e┠ &fСтоимость прокачки: &6" + LEVEL_UPGRADE_COSTS[nextLvl] + " очков кузни");
+            packLore.add("");
+            if (points >= LEVEL_UPGRADE_COSTS[nextLvl]) {
+                packLore.add("&#34D711» Нажмите, чтобы прокачать рюкзак до Ур. " + nextLvl + "!");
             } else {
-                lore.add(ColorUtil.color("&#FFB81C&l» Ваш рюкзак прокачан до МАКСИМАЛЬНОГО уровня!"));
+                packLore.add("&c» Не хватает ещё " + (LEVEL_UPGRADE_COSTS[nextLvl] - points) + " очков кузни!");
             }
-            bpMeta.setLore(lore);
-            bpMeta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS);
-            if (level >= 4) {
-                bpMeta.addEnchant(Enchantment.UNBREAKING, 1, true);
-            }
-            backpackBtn.setItemMeta(bpMeta);
+        } else {
+            packLore.add("&#FFB81C&l» Ваш рюкзак прокачан до МАКСИМАЛЬНОГО уровня!");
         }
-        inv.setItem(15, backpackBtn);
-
-        player.openInventory(inv);
+        inv.setItem(15, Pnx.button("minecraft:turtle_helmet",
+                "&6&l3D-Рюкзак Шахтёра &8[&eУровень " + level + "/" + MAX_BACKPACK_LEVEL + "&8]", packLore));
+        Pnx.open(player, inv);
     }
 
-    public boolean handleForgeMenuClick(InventoryClickEvent event) {
-        if (!(event.getInventory().getHolder() instanceof ForgeMenuHolder)) {
-            return false;
-        }
-        event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player)) {
-            return true;
-        }
-        int slot = event.getRawSlot();
-        if (slot == 11) {
-            smeltAllPlayerOres(player);
-            openForgeAndBackpackMenu(player);
-        } else if (slot == 13) {
-            crackAllPlayerGeodes(player);
-            openForgeAndBackpackMenu(player);
-        } else if (slot == 15) {
-            upgradePlayerBackpack(player);
-            openForgeAndBackpackMenu(player);
-        }
-        return true;
-    }
-
-    public boolean handleForgeMenuDrag(InventoryDragEvent event) {
-        if (event.getInventory().getHolder() instanceof ForgeMenuHolder) {
-            event.setCancelled(true);
-            return true;
-        }
+    public boolean handleForgeMenuClick(Object ignored) {
         return false;
+    }
+
+    public boolean handleForgeMenuDrag(Object ignored) {
+        return true;
     }
 
     /**
