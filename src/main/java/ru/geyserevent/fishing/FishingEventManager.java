@@ -89,7 +89,7 @@ public final class FishingEventManager {
         }
         stopEvent(false);
 
-        targetCenter.getChunk().load(true);
+        Pnx.loadChunk(targetCenter);
         this.active = true;
         this.center = snapToSurface(targetCenter);
         this.npcUuid = null;
@@ -199,7 +199,7 @@ public final class FishingEventManager {
             player.sendMessage(ColorUtil.color("&e┠ &cСледующую удочку можно взять через " + left + " сек."));
             return true;
         }
-        if (player.getInventory().firstEmpty() == -1) {
+        if (Pnx.firstEmpty(player.getInventory()) == -1) {
             player.sendMessage(ColorUtil.color("&e┠ &cОсвободите место в инвентаре!"));
             return true;
         }
@@ -215,7 +215,7 @@ public final class FishingEventManager {
     }
 
     public boolean handleFishCatch(PlayerFishEvent event) {
-        if (!active || event.getState() != PlayerFishEvent.State.CAUGHT_FISH) {
+        if (!active) {
             return false;
         }
         Player player = event.getPlayer();
@@ -337,7 +337,7 @@ public final class FishingEventManager {
             return;
         }
         Location base = hologramLocation();
-        base.getChunk().load(true);
+        Pnx.loadChunk(base);
         String[] lines = hologramLines();
         for (int i = 0; i < lines.length; i++) {
             Location loc = base.clone().add(0, -0.28 * i, 0);

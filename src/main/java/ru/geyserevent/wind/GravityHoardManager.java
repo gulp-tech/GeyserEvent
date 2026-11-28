@@ -96,7 +96,7 @@ public final class GravityHoardManager {
         }
         stopEvent();
 
-        targetCenter.getChunk().load(true);
+        Pnx.loadChunk(targetCenter);
         this.active = true;
         this.activated = true;
         this.unlocked = false;
@@ -168,9 +168,9 @@ public final class GravityHoardManager {
     private static boolean sameBlock(Block block, Location loc) {
         return loc != null
                 && block.getLevel().equals(loc.getLevel())
-                && block.getX() == loc.getFloorX()
-                && block.getY() == loc.getFloorY()
-                && block.getZ() == loc.getFloorZ();
+                && block.getFloorX() == loc.getFloorX()
+                && block.getFloorY() == loc.getFloorY()
+                && block.getFloorZ() == loc.getFloorZ();
     }
 
     /**
@@ -400,16 +400,16 @@ public final class GravityHoardManager {
         float pitch = (float) (0.55 + progress * 1.1);
         Pnx.play(fx, Sound.RANDOM_ENDERCHESTCLOSED);
         Pnx.play(fx, Sound.HIT_STONE);
-        Pnx.particle(fx);
-        Pnx.particle(fx);
-        Pnx.particle(fx);
+        Pnx.particle(fx, "portal");
+        Pnx.particle(fx, "explode");
+        Pnx.particle(fx, "smoke");
     }
 
     private void placeEventChest() {
         if (center == null) {
             return;
         }
-        Block block = center.getLevelBlock().getRelative(0, 1, 0);
+        Block block = Pnx.offset(center.getLevelBlock(), 0, 1, 0);
         this.chestLocation = block.getLocation();
         placeEnderChestBlock();
         Level world = block.getLevel();
@@ -583,7 +583,7 @@ public final class GravityHoardManager {
         Level world = chestLocation.getLevel();
         Location mouth = chestLocation.clone().add(0, 0.35, 0);
         Pnx.play(mouth, Sound.BUBBLE_POP);
-        Pnx.particle(mouth);
+        Pnx.particle(mouth, "portal");
         int throwsCount = 1 + random.nextInt(2);
         for (int i = 0; i < throwsCount; i++) {
             Item stack = eruptStack();
@@ -639,7 +639,7 @@ public final class GravityHoardManager {
                 for (int dy = 1; dy <= CONE_HEIGHT + 2; dy++) {
                     Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
                     String type = block.getId();
-                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")) {
                         continue;
                     }
                     saveOnce(block);
@@ -705,7 +705,7 @@ public final class GravityHoardManager {
 
     private void setProtected(Level world, int x, int y, int z, String material) {
         Block block = world.getBlock(x, y, z);
-        if (block.getId() != material) {
+        if (!Pnx.idEq(block, material)) {
             saveOnce(block);
             Pnx.setType(block, material);
         }
@@ -713,20 +713,20 @@ public final class GravityHoardManager {
     }
 
     private void saveOnce(Block block) {
-        String key = blockKey(block.getLevel().getName(), block.getX(), block.getY(), block.getZ());
+        String key = blockKey(block.getLevel().getName(), block.getFloorX(), block.getFloorY(), block.getFloorZ());
         if (savedKeys.add(key)) {
             savedBlocks.add(new SavedBlock(
                     block.getLevel(),
-                    block.getX(),
-                    block.getY(),
-                    block.getZ(),
+                    block.getFloorX(),
+                    block.getFloorY(),
+                    block.getFloorZ(),
                     BlockData.of(block).clone()
             ));
         }
     }
 
     private void markProtected(Block block) {
-        protectedKeys.add(blockKey(block.getLevel().getName(), block.getX(), block.getY(), block.getZ()));
+        protectedKeys.add(blockKey(block.getLevel().getName(), block.getFloorX(), block.getFloorY(), block.getFloorZ()));
     }
 
     private void restoreArena() {

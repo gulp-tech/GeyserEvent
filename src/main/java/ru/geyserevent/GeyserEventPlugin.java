@@ -157,7 +157,7 @@ public final class GeyserEventPlugin extends PluginBase {
     public void onDisable() {
         if (this.minerBackpackManager != null) {
             this.minerBackpackManager.saveData();
-            this.minerBackpackManager.clearAllVisualBackpacks();
+            this.minerBackpackManager.shutdownVisualBackpacks();
         }
         if (this.ancientMineManager != null) {
             this.ancientMineManager.shutdownMine(true);

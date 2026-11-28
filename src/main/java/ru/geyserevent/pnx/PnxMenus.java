@@ -42,8 +42,10 @@ public final class PnxMenus {
         inventory.setDefaultItemHandler((fake, slot, oldItem, newItem, event) -> {
             event.setCancelled(true);
             if (onClick != null) {
-                Item incoming = newItem != null && !Items.isAir(newItem) ? newItem : Item.AIR;
-                onClick.click(event.getPlayer(), slot, incoming);
+                boolean fromPlayer = newItem != null && !Items.isAir(newItem);
+                int clickSlot = fromPlayer ? -1 : slot;
+                Item incoming = fromPlayer ? newItem : Item.AIR;
+                onClick.click(event.getPlayer(), clickSlot, incoming);
             }
         });
         return inventory;
@@ -84,19 +86,22 @@ public final class PnxMenus {
         if (level == null) {
             return;
         }
-        Entity[] entities;
+        Iterable<Entity> entities;
         try {
-            entities = level.getEntities();
+            List<Entity> nearby = level.getEntities(player, 16.0, false);
+            entities = nearby != null ? nearby : List.of();
         } catch (Throwable ignored) {
-            return;
-        }
-        if (entities == null) {
-            return;
+            try {
+                Entity[] all = level.getEntities();
+                entities = all == null ? List.of() : List.of(all);
+            } catch (Throwable ignored2) {
+                return;
+            }
         }
         Location bury = player.getLocation().clone();
         bury.setY(bury.getY() - 4.0);
         for (Entity entity : entities) {
-            if (!isFakeContainer(entity) || entity.distanceSquared(player) > 64.0) {
+            if (!isFakeContainer(entity)) {
                 continue;
             }
             try {

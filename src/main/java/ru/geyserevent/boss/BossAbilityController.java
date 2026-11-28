@@ -341,7 +341,7 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
         }
 
         disarmIllager(minion);
-        if (weapon != null && weapon != "minecraft:air") {
+        if (weapon != null && !Pnx.idEq(weapon, "minecraft:air")) {
             Pnx.hand(minion, Pnx.item(weapon));
         }
     }
@@ -363,7 +363,7 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
             return null;
         }
         configureMinion(minion, nearbyPlayers, health, damage, scale, nameFormat, weapon, extraTag);
-        if (weapon == null || weapon == "minecraft:air") {
+        if (weapon == null || Pnx.idEq(weapon, "minecraft:air")) {
             disarmIllager(minion);
             Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
                 if ((!minion.isClosed()) && !minion.isAlive() == false) {
@@ -596,7 +596,7 @@ setEntityAttribute(minion, "MAX_HEALTH", "generic.max_health", health);
         if (world == null) {
             return;
         }
-        Pnx.particle(center);
+        Pnx.particle(center, "explode");
         // FPS-оптимизация: кольца реже (шаг 6.0) и точек на кольцо меньше
         for (double r = 3.0; r <= maxRadius; r += 6.0) {
             int points = (int) (r * 2);

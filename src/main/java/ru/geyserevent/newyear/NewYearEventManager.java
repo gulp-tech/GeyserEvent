@@ -109,7 +109,7 @@ public final class NewYearEventManager {
         }
         stopEvent(false);
 
-        targetCenter.getChunk().load(true);
+        Pnx.loadChunk(targetCenter);
         this.active = true;
         this.unlocked = false;
         this.center = snapToSurface(targetCenter);
@@ -219,12 +219,15 @@ public final class NewYearEventManager {
             return false;
         }
         HumanInventory inv = player.getInventory();
-        for (Item stack : inv.getContents().values()) {
-            if (isGift(stack)) {
-                return true;
+        var contents = inv.getContents();
+        if (contents != null) {
+            for (Item stack : contents.values()) {
+                if (isGift(stack)) {
+                    return true;
+                }
             }
         }
-        return isGift(player.getCursorInventory().getItem());
+        return isGift(Pnx.cursorItem(player));
     }
 
     public String giftRarity(Item stack) {
@@ -260,10 +263,10 @@ public final class NewYearEventManager {
                 stampGiftId(stack);
             }
         }
-        if (isSpentGift(player.getCursorInventory().getItem())) {
-            player.getCursorInventory().clearAll();
+        if (isSpentGift(Pnx.cursorItem(player))) {
+            Pnx.clearCursor(player);
         } else {
-            stampGiftId(player.getCursorInventory().getItem());
+            stampGiftId(Pnx.cursorItem(player));
         }
     }
 
@@ -338,7 +341,7 @@ public final class NewYearEventManager {
             Pnx.play(mouth, Sound.RANDOM_SHULKERBOXOPEN);
             Pnx.play(mouth, Sound.FIREWORK_BLAST);
             Pnx.play(mouth, Sound.RANDOM_LEVELUP);
-            Pnx.particle(mouth);
+            Pnx.particle(mouth, "heart");
         }
         int burst = 6;
         for (int i = 0; i < burst; i++) {
@@ -438,7 +441,7 @@ public final class NewYearEventManager {
             for (int dy = 0; dy <= 12; dy++) {
                 for (int dz = -18; dz <= 18; dz++) {
                     Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
-                    if (block.getId() != "minecraft:red_shulker_box") {
+                    if (!Pnx.idEq(block, "minecraft:red_shulker_box")) {
                         continue;
                     }
                     if (fallback == null) {
@@ -489,7 +492,7 @@ public final class NewYearEventManager {
 
     private void ensureGiftShulker() {
         Location loc = shulkerBlockLocation();
-        if (loc == null || loc.getLevelBlock().getId() != "minecraft:red_shulker_box") {
+        if (loc == null || !Pnx.idEq(loc.getLevelBlock(), "minecraft:red_shulker_box")) {
             placeGiftShulker();
             if (unlocked) {
                 openGiftShulker();
@@ -502,7 +505,8 @@ public final class NewYearEventManager {
         if (loc == null) {
             return;
         }
-        /* PNX shulker lid animation is client-side */
+        Pnx.play(loc, Sound.RANDOM_SHULKERBOXOPEN);
+        Pnx.particle(loc, "spell");
     }
 
     private void shulkerFx() {
@@ -512,10 +516,10 @@ public final class NewYearEventManager {
         }
         Level world = mouth.getLevel();
         if (!unlocked) {
-            Pnx.particle(mouth);
+            Pnx.particle(mouth, "enchant");
             return;
         }
-        Pnx.particle(mouth);
+        Pnx.particle(mouth, "heart");
     }
 
     private int countGroundGifts() {
@@ -539,7 +543,7 @@ public final class NewYearEventManager {
             return;
         }
         Location loc = center.clone().add(0, 4.5, 8);
-        Pnx.particle(loc);
+        Pnx.particle(loc, "cloud");
     }
 
     private String rollRarity() {
@@ -666,7 +670,7 @@ public final class NewYearEventManager {
             return;
         }
         Location base = hologramLocation();
-        base.getChunk().load(true);
+        Pnx.loadChunk(base);
         String[] lines = hologramLines();
         for (int i = 0; i < lines.length; i++) {
             Location loc = base.clone().add(0, -0.28 * i, 0);
@@ -906,7 +910,7 @@ public final class NewYearEventManager {
         if (consumeGiftSlot(inv.getItemInOffhand(), rarity, stack -> inv.setItemInOffhand(stack == null ? Item.AIR : stack))) {
             return true;
         }
-        return consumeGiftSlot(player.getCursorInventory().getItem(), rarity, stack -> player.getCursorInventory().setItem(0, stack == null ? Item.AIR : stack));
+        return consumeGiftSlot(Pnx.cursorItem(player), rarity, stack -> Pnx.setCursor(player, stack));
     }
 
     private boolean consumeGiftSlot(Item stack, String rarity, java.util.function.Consumer<Item> set) {

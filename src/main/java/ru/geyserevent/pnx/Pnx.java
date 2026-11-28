@@ -10,6 +10,7 @@ import org.powernukkitx.entity.Entity;
 import org.powernukkitx.entity.EntityLiving;
 import org.powernukkitx.entity.effect.Effect;
 import org.powernukkitx.entity.item.EntityItem;
+import org.powernukkitx.inventory.Inventory;
 import org.powernukkitx.inventory.fake.FakeInventory;
 import org.powernukkitx.inventory.fake.FakeInventoryType;
 import org.powernukkitx.item.Item;
@@ -17,8 +18,18 @@ import org.powernukkitx.item.enchantment.Enchantment;
 import org.powernukkitx.level.Level;
 import org.powernukkitx.level.Location;
 import org.powernukkitx.level.Sound;
+import org.powernukkitx.level.particle.CloudParticle;
+import org.powernukkitx.level.particle.ElectricSparkParticle;
+import org.powernukkitx.level.particle.EnchantmentTableParticle;
+import org.powernukkitx.level.particle.ExplodeParticle;
 import org.powernukkitx.level.particle.FlameParticle;
+import org.powernukkitx.level.particle.HeartParticle;
+import org.powernukkitx.level.particle.HugeExplodeSeedParticle;
+import org.powernukkitx.level.particle.MobSpellParticle;
 import org.powernukkitx.level.particle.Particle;
+import org.powernukkitx.level.particle.PortalParticle;
+import org.powernukkitx.level.particle.RedDustParticle;
+import org.powernukkitx.level.particle.SmokeParticle;
 import org.powernukkitx.math.Vector3;
 import org.powernukkitx.nbt.tag.CompoundTag;
 import org.powernukkitx.plugin.Plugin;
@@ -66,6 +77,40 @@ public final class Pnx {
 
     public static boolean isSolid(Block block) {
         return block != null && block.isSolid();
+    }
+
+    public static boolean liquid(Block block) {
+        if (block == null) {
+            return false;
+        }
+        String name = Ids.bukkitName(block.getId());
+        return name.contains("WATER") || name.contains("LAVA");
+    }
+
+    public static Block offset(Block block, int dx, int dy, int dz) {
+        if (block == null || block.getLevel() == null) {
+            return block;
+        }
+        return block.getLevel().getBlock(block.getFloorX() + dx, block.getFloorY() + dy, block.getFloorZ() + dz);
+    }
+
+    public static int firstEmpty(Inventory inventory) {
+        if (inventory == null) {
+            return -1;
+        }
+        return inventory.firstEmpty(Item.AIR);
+    }
+
+    public static void loadChunk(Location location) {
+        if (location == null) {
+            return;
+        }
+        try {
+            if (location.getChunk() != null) {
+                location.getChunk().load(true);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void setType(Block block, String id) {
@@ -319,24 +364,119 @@ public final class Pnx {
     }
 
     public static void play(Location location, String sound) {
-        if (location == null || location.getLevel() == null || sound == null) {
+        if (location == null || location.getLevel() == null || sound == null || sound.isBlank()) {
             return;
         }
-        location.getLevel().addSound(location, sound.toLowerCase(Locale.ROOT).replace('_', '.'));
+        String name = sound.trim();
+        // Pack events keep their id (newyear_sleigh). Vanilla ids use dots (random.levelup).
+        if (name.indexOf('.') >= 0 || name.indexOf(':') >= 0) {
+            name = name.toLowerCase(Locale.ROOT).replace('_', '.');
+        }
+        try {
+            location.getLevel().addSound(location, name, 1.0f, 1.0f);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void play(Location location, Sound sound) {
         if (location == null || location.getLevel() == null || sound == null) {
             return;
         }
-        location.getLevel().addSound(location, sound);
+        try {
+            location.getLevel().addSound(location, sound);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void setInvisible(Entity entity, boolean invisible) {
+        if (entity == null) {
+            return;
+        }
+        try {
+            Class<?> flags = Class.forName("org.cloudburstmc.protocol.bedrock.data.actor.ActorFlags");
+            Object flag = Enum.valueOf((Class<Enum>) flags, "INVISIBLE");
+            entity.getClass().getMethod("setDataFlag", flags, boolean.class).invoke(entity, flag, invisible);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void particle(Location location) {
-        if (location == null || location.getLevel() == null) {
+        addParticle(location, new FlameParticle(location));
+    }
+
+    public static void particle(Location location, String kind) {
+        if (kind == null || kind.isBlank()) {
+            particle(location);
             return;
         }
-        location.getLevel().addParticle(new FlameParticle(location));
+        try {
+            switch (kind.toLowerCase(Locale.ROOT)) {
+                case "explode", "flash" -> explodeParticle(location);
+                case "huge", "blast" -> hugeParticle(location);
+                case "portal", "end_rod", "endrod" -> portalParticle(location);
+                case "smoke" -> smokeParticle(location);
+                case "heart" -> heartParticle(location);
+                case "redstone", "dust" -> dustParticle(location);
+                case "enchant", "enchantment" -> enchantParticle(location);
+                case "spell", "witch" -> spellParticle(location);
+                case "spark", "crit" -> sparkParticle(location);
+                case "cloud" -> cloudParticle(location);
+                default -> particle(location);
+            }
+        } catch (Throwable ignored) {
+            particle(location);
+        }
+    }
+
+    private static void explodeParticle(Location location) {
+        addParticle(location, new ExplodeParticle(location));
+    }
+
+    private static void hugeParticle(Location location) {
+        addParticle(location, new HugeExplodeSeedParticle(location));
+    }
+
+    private static void portalParticle(Location location) {
+        addParticle(location, new PortalParticle(location));
+    }
+
+    private static void smokeParticle(Location location) {
+        addParticle(location, new SmokeParticle(location));
+    }
+
+    private static void heartParticle(Location location) {
+        addParticle(location, new HeartParticle(location));
+    }
+
+    private static void dustParticle(Location location) {
+        addParticle(location, new RedDustParticle(location));
+    }
+
+    private static void enchantParticle(Location location) {
+        addParticle(location, new EnchantmentTableParticle(location));
+    }
+
+    private static void spellParticle(Location location) {
+        addParticle(location, new MobSpellParticle(location));
+    }
+
+    private static void sparkParticle(Location location) {
+        addParticle(location, new ElectricSparkParticle(location));
+    }
+
+    private static void cloudParticle(Location location) {
+        addParticle(location, new CloudParticle(location));
+    }
+
+    private static void addParticle(Location location, Particle particle) {
+        if (location == null || location.getLevel() == null || particle == null) {
+            return;
+        }
+        try {
+            location.getLevel().addParticle(particle);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void particle(Location location, Particle particle) {
@@ -344,6 +484,48 @@ public final class Pnx {
             return;
         }
         location.getLevel().addParticle(particle);
+    }
+
+    public static Item cursorItem(Player player) {
+        if (player == null) {
+            return Item.AIR;
+        }
+        try {
+            Inventory cursor = player.getCursorInventory();
+            if (cursor == null || cursor.getSize() <= 0) {
+                return Item.AIR;
+            }
+            Item item = cursor.getItem(0);
+            return item == null ? Item.AIR : item;
+        } catch (Throwable ignored) {
+            return Item.AIR;
+        }
+    }
+
+    public static void clearCursor(Player player) {
+        if (player == null) {
+            return;
+        }
+        try {
+            Inventory cursor = player.getCursorInventory();
+            if (cursor != null) {
+                cursor.clearAll();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void setCursor(Player player, Item item) {
+        if (player == null) {
+            return;
+        }
+        try {
+            Inventory cursor = player.getCursorInventory();
+            if (cursor != null) {
+                cursor.setItem(0, item == null ? Item.AIR : item);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     public static Effect effect(String name, int duration, int amplifier) {

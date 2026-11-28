@@ -284,10 +284,10 @@ public class AlchemistSchematicManager {
                 String key = ax + ":0:" + az;
                 SchematicEntry existing = map.get(key);
                 if (existing != null
-                        && existing.material() != "minecraft:polished_blackstone_bricks"
-                        && existing.material() != chiseledDeepslate
-                        && existing.material() != "minecraft:purple_stained_glass"
-                        && existing.material() != "minecraft:magenta_stained_glass") {
+                        && !Pnx.idEq(existing.material(), "minecraft:polished_blackstone_bricks")
+                        && !Pnx.idEq(existing.material(), chiseledDeepslate)
+                        && !Pnx.idEq(existing.material(), "minecraft:purple_stained_glass")
+                        && !Pnx.idEq(existing.material(), "minecraft:magenta_stained_glass")) {
                     putBlock(map, ax, 0, az, "minecraft:gilded_blackstone");
                 }
             }
@@ -563,7 +563,7 @@ public class AlchemistSchematicManager {
                 for (int dy = 1; dy <= 10; dy++) {
                     Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
                     String type = b.getId();
-                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")) {
                         continue;
                     }
                     recordBlockIfNotSaved(b);
@@ -581,7 +581,7 @@ public class AlchemistSchematicManager {
             if (entry.dy() == 0) {
                 Block under1 = world.getBlock(ox + entry.dx(), oy - 1, oz + entry.dz());
                 recordBlockIfNotSaved(under1);
-                if (entry.material() == "minecraft:purple_stained_glass" || entry.material() == "minecraft:magenta_stained_glass") {
+                if (Pnx.idEq(entry.material(), "minecraft:purple_stained_glass") || Pnx.idEq(entry.material(), "minecraft:magenta_stained_glass")) {
                     Pnx.setType(under1, froglight);
                 } else {
                     Pnx.setType(under1, deepslateBricks);
@@ -597,10 +597,10 @@ public class AlchemistSchematicManager {
         List<SchematicEntry> deferredDecorations = new ArrayList<>();
         for (SchematicEntry entry : entries) {
             String mat = entry.material();
-            if (mat == "minecraft:lantern"
-                    || mat == "minecraft:soul_lantern"
-                    || mat == "minecraft:torch"
-                    || mat == "minecraft:brewing_stand"
+            if (Pnx.idEq(mat, "minecraft:lantern")
+                    || Pnx.idEq(mat, "minecraft:soul_lantern")
+                    || Pnx.idEq(mat, "minecraft:torch")
+                    || Pnx.idEq(mat, "minecraft:brewing_stand")
                     || mat.contains("amethyst_cluster")) {
                 deferredDecorations.add(entry);
                 continue;
@@ -684,13 +684,13 @@ public class AlchemistSchematicManager {
             return null;
         }
         Level w = clickedBlock.getLevel();
-        BlockPosKey directKey = new BlockPosKey(w.getName(), clickedBlock.getX(), clickedBlock.getY(), clickedBlock.getZ());
+        BlockPosKey directKey = new BlockPosKey(w.getName(), clickedBlock.getFloorX(), clickedBlock.getFloorY(), clickedBlock.getFloorZ());
         if (activeReagentNodes.containsKey(directKey)) {
             return clickedBlock;
         }
-        BlockPosKey aboveKey = new BlockPosKey(w.getName(), clickedBlock.getX(), clickedBlock.getY() + 1, clickedBlock.getZ());
+        BlockPosKey aboveKey = new BlockPosKey(w.getName(), clickedBlock.getFloorX(), clickedBlock.getFloorY() + 1, clickedBlock.getFloorZ());
         if (activeReagentNodes.containsKey(aboveKey)) {
-            return w.getBlock(clickedBlock.getX(), clickedBlock.getY() + 1, clickedBlock.getZ());
+            return w.getBlock(clickedBlock.getFloorX(), clickedBlock.getFloorY() + 1, clickedBlock.getFloorZ());
         }
         return null;
     }
@@ -701,9 +701,9 @@ public class AlchemistSchematicManager {
         }
         return activeReagentNodes.get(new BlockPosKey(
                 nodeBlock.getLevel().getName(),
-                nodeBlock.getX(),
-                nodeBlock.getY(),
-                nodeBlock.getZ()
+                nodeBlock.getFloorX(),
+                nodeBlock.getFloorY(),
+                nodeBlock.getFloorZ()
         ));
     }
 
@@ -716,9 +716,9 @@ public class AlchemistSchematicManager {
         }
         BlockPosKey key = new BlockPosKey(
                 nodeBlock.getLevel().getName(),
-                nodeBlock.getX(),
-                nodeBlock.getY(),
-                nodeBlock.getZ()
+                nodeBlock.getFloorX(),
+                nodeBlock.getFloorY(),
+                nodeBlock.getFloorZ()
         );
         BrushTier tier = activeReagentNodes.remove(key);
         if (tier != null) {
@@ -740,9 +740,9 @@ public class AlchemistSchematicManager {
         }
         return centralCauldronBlocks.contains(new BlockPosKey(
                 block.getLevel().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 
@@ -757,8 +757,8 @@ public class AlchemistSchematicManager {
 
         // 1. Лёгкое бурление над центром Котла (всего 4 частицы в секунду вместо 32)
         Location centerCauldron = activeCenterOrigin.clone().add(0, 1.8, 0);
-        Pnx.particle(centerCauldron);
-        Pnx.particle(centerCauldron);
+        Pnx.particle(centerCauldron, "spell");
+        Pnx.particle(centerCauldron, "enchant");
 
         // 2. Аккуратная подсветка выросших реагентов (по 2-3 частицы на реагент — не нагружает FPS)
         for (Map.Entry<BlockPosKey, BrushTier> entry : activeReagentNodes.entrySet()) {
@@ -779,7 +779,7 @@ public class AlchemistSchematicManager {
 
     private void placeSchematicBlock(Level world, int bx, int by, int bz, String mat) {
         Block block = world.getBlock(bx, by, bz);
-        if (block.getId() != mat) {
+        if (!Pnx.idEq(block, mat)) {
             recordBlockIfNotSaved(block);
             Pnx.setType(block, mat);
         }
@@ -790,16 +790,16 @@ public class AlchemistSchematicManager {
     private void recordBlockIfNotSaved(Block block) {
         BlockPosKey key = new BlockPosKey(
                 block.getLevel().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         );
         if (activeArenaBlocks.add(key)) {
             activePasteHistory.add(new SavedBlock(
                     block.getLevel(),
-                    block.getX(),
-                    block.getY(),
-                    block.getZ(),
+                    block.getFloorX(),
+                    block.getFloorY(),
+                    block.getFloorZ(),
                     BlockData.of(block).clone()
             ));
         }
@@ -811,9 +811,9 @@ public class AlchemistSchematicManager {
         }
         return activeArenaBlocks.contains(new BlockPosKey(
                 block.getLevel().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 

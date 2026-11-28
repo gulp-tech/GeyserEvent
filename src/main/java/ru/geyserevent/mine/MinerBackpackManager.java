@@ -247,7 +247,7 @@ public class MinerBackpackManager {
     public void syncVisualBackpacks() {
         AncientMineManager mineMgr = plugin.getAncientMineManager();
         if (mineMgr == null || !mineMgr.isMineActive()) {
-            clearAllVisualBackpacks();
+            despawnAllVisualBackpacks(false);
             return;
         }
 
@@ -298,6 +298,12 @@ public class MinerBackpackManager {
         }
         UUID uuid = player.getUniqueId();
         boolean hasStand = visualBackpackStands.containsKey(uuid);
+        long now = System.currentTimeMillis();
+        Long last = moveSyncCooldown.get(uuid);
+        if (last != null && now - last < 150L && hasStand) {
+            return;
+        }
+        moveSyncCooldown.put(uuid, now);
         AncientMineManager mineMgr = plugin.getAncientMineManager();
         if (mineMgr == null || !mineMgr.isMineActive() || player.isAlive() == false || player.getGamemode() == Player.SPECTATOR) {
             // Оптимизация: раньше removeVisualBackpack вызывался на КАЖДОЕ движение игрока,
@@ -351,8 +357,12 @@ public class MinerBackpackManager {
                 return;
             }
             stand = created;
+            stand.setNameTag("");
             stand.setNameTagVisible(false);
+            stand.setNameTagAlwaysVisible(false);
             stand.setImmobile(true);
+            stand.setGravity(0.0f);
+            Pnx.setInvisible(stand, true);
             PersistentDataContainer.ofEntity(stand).set(visualBackpackKey, PersistentDataType.BYTE, (byte) 1);
             PersistentDataContainer.ofEntity(stand).set(visualBackpackOwnerKey, PersistentDataType.STRING, uuid.toString());
             if (stand.getArmorInventory() != null) {
@@ -360,6 +370,7 @@ public class MinerBackpackManager {
             }
             stand.spawnToAll();
             player.mountEntity(stand);
+            player.setNameTagAlwaysVisible(true);
             visualBackpackStands.put(uuid, stand);
 
             int lvl = getBackpackLevel(uuid);
@@ -370,6 +381,7 @@ public class MinerBackpackManager {
             ));
         } else if (stand.getRiding() != player) {
             player.mountEntity(stand);
+            player.setNameTagAlwaysVisible(true);
         }
     }
 
@@ -399,7 +411,7 @@ public class MinerBackpackManager {
                 if (!isBackpackStand) {
                     var armor = stand.getArmorInventory();
                     Item helmet = armor == null ? null : armor.getHelmet();
-                    if (helmet != null && "minecraft:turtle_helmet".equals(helmet.getId())) {
+                    if (Pnx.idEq(helmet, "minecraft:turtle_helmet")) {
                         isBackpackStand = true;
                     }
                 }
@@ -449,7 +461,7 @@ public class MinerBackpackManager {
         }
         var armor = stand.getArmorInventory();
         Item helmet = armor == null ? null : armor.getHelmet();
-        return helmet != null && "minecraft:turtle_helmet".equals(helmet.getId());
+        return Pnx.idEq(helmet, "minecraft:turtle_helmet");
     }
 
     private Item createVisualBackpackModelItem(int level) {
@@ -480,6 +492,7 @@ public class MinerBackpackManager {
             return;
         }
         lastSyncedYaw.remove(player.getUniqueId());
+        moveSyncCooldown.remove(player.getUniqueId());
         EntityArmorStand stand = visualBackpackStands.remove(player.getUniqueId());
         if (stand != null) {
             player.dismountEntity(stand);
@@ -490,18 +503,36 @@ public class MinerBackpackManager {
     }
 
     public void clearAllVisualBackpacks() {
+        despawnAllVisualBackpacks(true);
+    }
+
+    public void shutdownVisualBackpacks() {
         if (backpackSyncTask != null) {
             backpackSyncTask.cancel();
             backpackSyncTask = null;
         }
-        for (EntityArmorStand stand : visualBackpackStands.values()) {
+        despawnAllVisualBackpacks(true);
+    }
+
+    private void despawnAllVisualBackpacks(boolean purgeOrphans) {
+        for (Map.Entry<UUID, EntityArmorStand> entry : visualBackpackStands.entrySet()) {
+            EntityArmorStand stand = entry.getValue();
+            Player owner = Bukkit.getPlayer(entry.getKey());
             if (stand != null && (!stand.isClosed())) {
+                if (owner != null) {
+                    try {
+                        owner.dismountEntity(stand);
+                    } catch (Throwable ignored) {
+                    }
+                }
                 Pnx.remove(stand);
             }
         }
         visualBackpackStands.clear();
         lastSyncedYaw.clear();
-        purgeOrphanedBackpackStands();
+        if (purgeOrphans) {
+            purgeOrphanedBackpackStands();
+        }
     }
 
     // =========================================================================
@@ -531,7 +562,7 @@ public class MinerBackpackManager {
     }
 
     public MineOreType getMineOreType(Item item) {
-        if (item == null || item.getId() == "minecraft:air" || !ItemMeta.has(item)) {
+        if (item == null || Pnx.isAir(item) || !ItemMeta.has(item)) {
             return null;
         }
         ItemMeta meta = ItemMeta.of(item);
@@ -569,7 +600,7 @@ public class MinerBackpackManager {
                 }
             }
         }
-        Item cursor = player.getCursorInventory().getItem();
+        Item cursor = Pnx.cursorItem(player);
         if (isMineOreOrGeode(cursor)) {
             total += cursor.getCount();
         }
@@ -597,8 +628,8 @@ public class MinerBackpackManager {
             player.getInventory().setItemInOffhand(Item.AIR);
             removed = true;
         }
-        if (player.getCursorInventory() != null && isMineOreOrGeode(player.getCursorInventory().getItem())) {
-            player.getCursorInventory().clear(0, true);
+        if (isMineOreOrGeode(Pnx.cursorItem(player))) {
+            Pnx.clearCursor(player);
             removed = true;
         }
         return removed;
@@ -893,7 +924,7 @@ public class MinerBackpackManager {
                         case LEGENDARY -> 35;
                     });
                     Item reward = plugin.getBrushLootManager().rollLootForMine(tier);
-                    if (reward != null && reward.getId() != "minecraft:air") {
+                    if (reward != null && !Pnx.idEq(reward, "minecraft:air")) {
                         Item[] left = player.getInventory().addItem(reward);
                         if (left != null) {
                             for (Item l : left) {
@@ -903,7 +934,7 @@ public class MinerBackpackManager {
                     }
                     if (bonusPct > 0 && java.util.concurrent.ThreadLocalRandom.current().nextInt(100) < bonusPct) {
                         Item extra = plugin.getBrushLootManager().rollLootForMine(tier);
-                        if (extra != null && extra.getId() != "minecraft:air") {
+                        if (extra != null && !Pnx.idEq(extra, "minecraft:air")) {
                             Item[] left = player.getInventory().addItem(extra);
                             if (left != null) {
                                 for (Item l : left) {

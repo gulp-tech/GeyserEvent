@@ -733,7 +733,7 @@ public class InfernalRiftManager {
         }
 
         PluginConfig cfg = plugin.getPluginConfig();
-        targetCenter.getChunk().load(true);
+        Pnx.loadChunk(targetCenter);
 
         this.active = true;
         this.defeated = false;
@@ -1003,7 +1003,7 @@ public class InfernalRiftManager {
                 return;
             }
 
-            if (player.getInventory().firstEmpty() == -1) {
+            if (Pnx.firstEmpty(player.getInventory()) == -1) {
                 Pnx.play(player.getLocation(), Sound.MOB_VILLAGER_NO);
                 player.sendMessage(ColorUtil.color("&e┠ &cОсвободите место в инвентаре для получения кисточки!"));
                 return;
@@ -1056,7 +1056,7 @@ public class InfernalRiftManager {
                 player.sendMessage(msg);
                 return;
             }
-            if (player.getInventory().firstEmpty() == -1) {
+            if (Pnx.firstEmpty(player.getInventory()) == -1) {
                 Pnx.play(player.getLocation(), Sound.MOB_VILLAGER_NO);
                 player.sendMessage(ColorUtil.color("&e┠ &cОсвободите место в инвентаре!"));
                 return;
@@ -1813,7 +1813,7 @@ public class InfernalRiftManager {
         }
         dir.normalize();
         Location point = eye.clone().add(dir.multiply(2.0));
-        Pnx.particle(point);
+        Pnx.particle(point, "spark");
     }
 
     public void togglePlayerGps(Player player) {
@@ -1896,7 +1896,7 @@ public class InfernalRiftManager {
 
             int y = world.getHighestBlockAt(x, z);
             String mat = world.getBlock(x, y, z).getId();
-            if (Pnx.isAir(mat) || mat == "minecraft:water" || mat == "minecraft:lava" || mat == "minecraft:magma_block") {
+            if (Pnx.isAir(mat) || Pnx.idEq(mat, "minecraft:water") || Pnx.idEq(mat, "minecraft:lava") || Pnx.idEq(mat, "minecraft:magma_block")) {
                 continue;
             }
             if (mat.toUpperCase().contains("LEAVES")) {

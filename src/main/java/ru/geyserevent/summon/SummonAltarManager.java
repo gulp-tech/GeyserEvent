@@ -191,11 +191,11 @@ public final class SummonAltarManager {
         }
         PluginConfig cfg = plugin.getPluginConfig();
         Block base = center.getLevelBlock();
-        boolean alreadyAltar = base.getId() == cfg.getSummonAltarBlock();
-        if (!alreadyAltar && !Pnx.isAir(base) && !base.isLiquid()) {
+        boolean alreadyAltar = Pnx.idEq(base, cfg.getSummonAltarBlock());
+        if (!alreadyAltar && !Pnx.isAir(base) && !Pnx.liquid(base)) {
             // если в точке уже что-то стоит — ставим на блок выше
             // (но если это только что поставленный предмет-призывалка — оставляем как есть)
-            base = base.getRelative(0, 1, 0);
+            base = Pnx.offset(base, 0, 1, 0);
         }
         Pnx.setType(base, cfg.getSummonAltarBlock());
 
@@ -206,9 +206,9 @@ public final class SummonAltarManager {
             int dz = PYLON_OFFSETS[i][1];
             Location pylonLoc = base.getLocation().clone().add(dx, 0, dz);
             Block pylon = pylonLoc.getLevelBlock();
-            if (Pnx.isAir(pylon) || pylon.isLiquid()) {
+            if (Pnx.isAir(pylon) || Pnx.liquid(pylon)) {
                 // под пилоном должна быть твёрдая опора
-                Block below = pylon.getRelative(0, -1, 0);
+                Block below = Pnx.offset(pylon, 0, -1, 0);
                 if (Pnx.isAir(below)) {
                     Pnx.setType(below, "minecraft:polished_deepslate");
                 }
@@ -216,7 +216,7 @@ public final class SummonAltarManager {
             }
         }
 
-        Altar altar = new Altar(base.getLevel().getName(), base.getX(), base.getY(), base.getZ());
+        Altar altar = new Altar(base.getLevel().getName(), base.getFloorX(), base.getFloorY(), base.getFloorZ());
         for (Altar existing : altars) {
             if (existing.key().equals(altar.key())) {
                 return true;
@@ -304,7 +304,7 @@ public final class SummonAltarManager {
                 continue;
             }
             for (int[] off : PYLON_OFFSETS) {
-                if (base.clone().add(off[0], 0, off[1]).getBlock().getLocation().equals(loc.getLevelBlock().getLocation())) {
+                if (base.clone().add(off[0], 0, off[1]).getLevelBlock().getLocation().equals(loc.getLevelBlock().getLocation())) {
                     return a;
                 }
             }
@@ -572,8 +572,8 @@ public final class SummonAltarManager {
         if (w == null) {
             return;
         }
-        Pnx.particle(loc);
-        Pnx.particle(loc.clone().add(0, 1.0, 0));
+        Pnx.particle(loc, "enchant");
+        Pnx.particle(loc.clone().add(0, 1.0, 0), "portal");
         if (secondsLeft % 10 == 0) {
             Pnx.play(loc, Sound.BEACON_AMBIENT);
         }

@@ -160,7 +160,7 @@ public class RiftSchematicManager {
                             continue;
                         }
                         String mat = palette.get(symbol);
-                        if (mat != null && mat != "minecraft:air") {
+                        if (mat != null && !Pnx.idEq(mat, "minecraft:air")) {
                             int dx = c - halfX;
                             blockMap.put(dx + ":" + dy + ":" + dz, new RelativeBlock(dx, dy, dz, mat));
                         }
@@ -275,7 +275,7 @@ public class RiftSchematicManager {
                     }
                     Block block = world.getBlock(bx, by, bz);
                     String type = block.getId();
-                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")) {
                         continue;
                     }
                     captureAndSet(world, bx, by, bz, "minecraft:air", capturedCoords);
@@ -285,10 +285,10 @@ public class RiftSchematicManager {
 
         List<RelativeBlock> deferredPortalAndFire = new ArrayList<>();
         for (RelativeBlock rel : loadedBlocks) {
-            if (rel.material() == "minecraft:nether_portal"
-                    || rel.material() == "minecraft:soul_fire"
-                    || rel.material() == "minecraft:fire"
-                    || rel.material() == "minecraft:soul_lantern") {
+            if (Pnx.idEq(rel.material(), "minecraft:nether_portal")
+                    || Pnx.idEq(rel.material(), "minecraft:soul_fire")
+                    || Pnx.idEq(rel.material(), "minecraft:fire")
+                    || Pnx.idEq(rel.material(), "minecraft:soul_lantern")) {
                 deferredPortalAndFire.add(rel);
                 continue;
             }
@@ -320,9 +320,21 @@ public class RiftSchematicManager {
         if (capturedCoords.add(key)) {
             savedBlocks.add(new SavedBlock(world, bx, by, bz, current));
         }
-        world.setBlock(bx, by, bz, org.powernukkitx.block.Block.get(Pnx.id(material)), true, false);
+        setWorldBlock(world, bx, by, bz, material);
         if (Pnx.idEq(material, "nether_portal")) {
             portalBlockKeys.add(key);
+        }
+    }
+
+    private void setWorldBlock(Level world, int x, int y, int z, String material) {
+        try {
+            Block placed = Block.get(Pnx.id(material));
+            if (placed == null) {
+                return;
+            }
+            world.setBlock(x, y, z, placed, true, false);
+        } catch (Throwable ignored) {
+            plugin.getLogger().warning("Схема: не удалось поставить " + material + " (" + x + "," + y + "," + z + ")");
         }
     }
 
@@ -338,8 +350,7 @@ public class RiftSchematicManager {
                 if (Pnx.idEq(b.getId(), saved.blockId())) {
                     continue;
                 }
-                saved.world().setBlock(saved.x(), saved.y(), saved.z(),
-                        org.powernukkitx.block.Block.get(Pnx.id(saved.blockId())), true, false);
+                setWorldBlock(saved.world(), saved.x(), saved.y(), saved.z(), saved.blockId());
             }
         }
         savedBlocks.clear();

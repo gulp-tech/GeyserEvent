@@ -73,9 +73,9 @@ public class EventPlayerCommand implements CommandExecutor {
                     sender.sendMessage(ColorUtil.color("&e┠ &fДо конца: &#E0C912"
                             + ColorUtil.formatDuration(ny.getSecondsRemaining())));
                     sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                            + ny.getCenterLocation().getBlockX() + " "
-                            + ny.getCenterLocation().getBlockY() + " "
-                            + ny.getCenterLocation().getBlockZ()));
+                            + ny.getCenterLocation().getFloorX() + " "
+                            + ny.getCenterLocation().getFloorY() + " "
+                            + ny.getCenterLocation().getFloorZ()));
                     sender.sendMessage(ColorUtil.color("&e┠ &7Обмен подарков: &#E0C912/gifts"));
                     return true;
                 }
@@ -86,9 +86,9 @@ public class EventPlayerCommand implements CommandExecutor {
                     sender.sendMessage(ColorUtil.color("&e┠ &fДо конца: &#E0C912"
                             + ColorUtil.formatDuration(fishing.getSecondsRemaining())));
                     sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                            + fishing.getCenterLocation().getBlockX() + " "
-                            + fishing.getCenterLocation().getBlockY() + " "
-                            + fishing.getCenterLocation().getBlockZ()));
+                            + fishing.getCenterLocation().getFloorX() + " "
+                            + fishing.getCenterLocation().getFloorY() + " "
+                            + fishing.getCenterLocation().getFloorZ()));
                     sender.sendMessage(ColorUtil.color("&e┠ &7Варп: &#E0C912/warp fishing &7· возьмите удочку у рыбака"));
                     return true;
                 }
@@ -100,9 +100,9 @@ public class EventPlayerCommand implements CommandExecutor {
                     sender.sendMessage(ColorUtil.color("&e┠ &fДо конца: &#E0C912"
                             + ColorUtil.formatDuration(ronaldo.getSecondsRemaining())));
                     sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                            + ronaldo.getCenterLocation().getBlockX() + " "
-                            + ronaldo.getCenterLocation().getBlockY() + " "
-                            + ronaldo.getCenterLocation().getBlockZ()));
+                            + ronaldo.getCenterLocation().getFloorX() + " "
+                            + ronaldo.getCenterLocation().getFloorY() + " "
+                            + ronaldo.getCenterLocation().getFloorZ()));
                     sender.sendMessage(ColorUtil.color("&e┠ &7Варп: &#E0C912/warp ronaldo &7· 8 мин · без клонов"));
                     return true;
                 }
@@ -113,9 +113,9 @@ public class EventPlayerCommand implements CommandExecutor {
                     sender.sendMessage(ColorUtil.color("&e┠ &fДо конца: &#E0C912"
                             + ColorUtil.formatDuration(skibidi.getSecondsRemaining())));
                     sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                            + skibidi.getCenterLocation().getBlockX() + " "
-                            + skibidi.getCenterLocation().getBlockY() + " "
-                            + skibidi.getCenterLocation().getBlockZ()));
+                            + skibidi.getCenterLocation().getFloorX() + " "
+                            + skibidi.getCenterLocation().getFloorY() + " "
+                            + skibidi.getCenterLocation().getFloorZ()));
                     sender.sendMessage(ColorUtil.color("&e┠ &fСледующая волна: &#E0C912"
                             + ColorUtil.formatDuration(skibidi.getSecondsToNextWave())));
                     sender.sendMessage(ColorUtil.color("&e┠ &7Волны 2–5 · урон 30 / 40 · за убийство 30 / 50 ур."));
@@ -128,9 +128,9 @@ public class EventPlayerCommand implements CommandExecutor {
                     sender.sendMessage(ColorUtil.color("&e┠ &fДо конца: &#E0C912"
                             + ColorUtil.formatDuration(wind.getSecondsRemaining())));
                     sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912"
-                            + wind.getCenterLocation().getBlockX() + " "
-                            + wind.getCenterLocation().getBlockY() + " "
-                            + wind.getCenterLocation().getBlockZ()));
+                            + wind.getCenterLocation().getFloorX() + " "
+                            + wind.getCenterLocation().getFloorY() + " "
+                            + wind.getCenterLocation().getFloorZ()));
                     sender.sendMessage(ColorUtil.color("&e┠ &7Лут вылетает из жерла гейзера — сундуков нет"));
                     return true;
                 }
@@ -156,7 +156,7 @@ public class EventPlayerCommand implements CommandExecutor {
                 if (mineMgr != null && mineMgr.isMineActive()) {
                     var loc = mineMgr.getCenterLocation();
                     sender.sendMessage(ColorUtil.color("&e┠ &#FFB81CШахта Древних &8(&fПостоянный ивент&8)"));
-                    sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912" + loc.getBlockX() + " " + loc.getBlockY() + " " + loc.getBlockZ()));
+                    sender.sendMessage(ColorUtil.color("&e┠ &fКоординаты: &#E0C912" + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()));
                     sender.sendMessage(ColorUtil.color("&e┠ &fЖеод в жиле: &#34D711" + mineMgr.getActiveGeodeCount()
                             + " шт. &8| &fОбновление руд: &#E0C912" + ColorUtil.formatDuration(mineMgr.getSecondsUntilFullRegen())));
                 } else {

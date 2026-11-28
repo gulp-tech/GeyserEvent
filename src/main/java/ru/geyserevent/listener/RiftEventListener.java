@@ -207,6 +207,7 @@ public class RiftEventListener implements Listener {
         brushStrokeCooldown.remove(player.getUniqueId());
         villagerClickCooldown.remove(player.getUniqueId());
         zoneCheckCooldown.remove(player.getUniqueId());
+        portalMessageCooldown.remove(player.getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -221,6 +222,7 @@ public class RiftEventListener implements Listener {
         brushStrokeCooldown.remove(player.getUniqueId());
         villagerClickCooldown.remove(player.getUniqueId());
         zoneCheckCooldown.remove(player.getUniqueId());
+        portalMessageCooldown.remove(player.getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -444,7 +446,7 @@ public class RiftEventListener implements Listener {
                 return;
             }
             if (plugin.getNewYearEventManager().isHoldingGift(player)
-                    || plugin.getNewYearEventManager().isGift(player.getCursorInventory().getItem())) {
+                    || plugin.getNewYearEventManager().isGift(Pnx.cursorItem(player))) {
                 if (openedInv instanceof ShulkerBoxInventory
                         || openedInv instanceof ChestInventory
                         || openedInv instanceof DoubleChestInventory
@@ -480,7 +482,7 @@ public class RiftEventListener implements Listener {
             return;
         }
         if (!plugin.getNewYearEventManager().isHoldingGift(player)
-                && !plugin.getNewYearEventManager().isGift(player.getCursorInventory().getItem())) {
+                && !plugin.getNewYearEventManager().isGift(Pnx.cursorItem(player))) {
             return;
         }
         player.getTopWindow().ifPresent(top -> {
@@ -585,8 +587,8 @@ public class RiftEventListener implements Listener {
         // Постоянный ивент «Шахта Древних» (0 ~ 0): клик по наковальне/кузнице в центре раскалывает жеоду
         if (plugin.getAncientMineManager() != null && plugin.getAncientMineManager().isInsideMineTerritory(block.getLocation())) {
             String m = block.getId();
-            if (m == "minecraft:anvil" || m == "minecraft:chipped_anvil" || m == "minecraft:damaged_anvil"
-                    || m == "minecraft:smithing_table" || m == "minecraft:blast_furnace") {
+            if (Pnx.idEq(m, "minecraft:anvil") || Pnx.idEq(m, "minecraft:chipped_anvil") || Pnx.idEq(m, "minecraft:damaged_anvil")
+                    || Pnx.idEq(m, "minecraft:smithing_table") || Pnx.idEq(m, "minecraft:blast_furnace")) {
                 event.setCancelled(true);
                 triggerBlacksmithClickDebounced(event.getPlayer());
                 return;
@@ -689,8 +691,8 @@ public class RiftEventListener implements Listener {
         nodeBlock.getLevel().addSound(effectLoc, Sound.BREAK_AMETHYST_CLUSTER, 1.3f, 1.2f);
         nodeBlock.getLevel().addSound(effectLoc, Sound.RANDOM_POP, 1.0f, 1.3f);
         // Оптимизация FPS: частицы сбора видит только сам игрок
-        Pnx.particle(effectLoc);
-        Pnx.particle(effectLoc.clone().add(0, 0.4, 0));
+        Pnx.particle(effectLoc, "spark");
+        Pnx.particle(effectLoc.clone().add(0, 0.4, 0), "enchant");
 
         String ab = ColorUtil.color(
                 "&aСобран: " + plugin.getBrushLootManager().getReagentDisplayName(tier)
@@ -739,7 +741,7 @@ public class RiftEventListener implements Listener {
             blockExcavationStep.put(blockKey, step);
             block.getLevel().addSound(effectLoc, Sound.HIT_SAND, 1.2f, 0.9f + (step * 0.15f));
             // Оптимизация FPS: частицы раскопки видит только сам игрок (на пляже может быть много копающих)
-            Pnx.particle(effectLoc);
+            Pnx.particle(effectLoc, "smoke");
 
             String progressBars = (step == 1) ? "&6■&7□□" : "&6■■&7□";
             String ab = ColorUtil.color("&eРаскопка песка: " + progressBars + " &8(&f" + step + "/3&8)");

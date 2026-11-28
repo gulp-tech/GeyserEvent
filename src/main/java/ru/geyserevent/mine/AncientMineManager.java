@@ -113,7 +113,7 @@ public class AncientMineManager {
 
     public record BlockKey(String world, int x, int y, int z) {
         public static BlockKey of(Block block) {
-            return new BlockKey(block.getLevel().getName(), block.getX(), block.getY(), block.getZ());
+            return new BlockKey(block.getLevel().getName(), block.getFloorX(), block.getFloorY(), block.getFloorZ());
         }
 
         public static BlockKey of(Level world, int x, int y, int z) {
@@ -507,7 +507,7 @@ public class AncientMineManager {
         for (BlockKey oreKey : mineableOreSpots) {
             String veinMat = defaultOreMaterials.getOrDefault(oreKey, "minecraft:deepslate_gold_ore");
             Block b = w.getBlock(oreKey.x(), oreKey.y(), oreKey.z());
-            if (b.getId() != veinMat) {
+            if (!Pnx.idEq(b, veinMat)) {
                 Pnx.setType(b, veinMat);
             }
         }
@@ -516,8 +516,8 @@ public class AncientMineManager {
         for (BlockKey oldKey : activeGeodeBlocks) {
             Block b = w.getBlock(oldKey.x(), oldKey.y(), oldKey.z());
             Pnx.setType(b, "minecraft:amethyst_block");
-            Block above = b.getRelative(BlockFace.UP);
-            if (above.getId() == "minecraft:amethyst_cluster" || above.getId() == "minecraft:large_amethyst_bud") {
+            Block above = b.getSide(BlockFace.UP);
+            if (Pnx.idEq(above, "minecraft:amethyst_cluster") || Pnx.idEq(above, "minecraft:large_amethyst_bud")) {
                 Pnx.setType(above, "minecraft:air");
             }
         }
@@ -533,8 +533,8 @@ public class AncientMineManager {
                 Block b = w.getBlock(ox + off.dx(), oy + off.dy(), oz + off.dz());
                 Pnx.setType(b, "minecraft:budding_amethyst");
 
-                Block above = b.getRelative(BlockFace.UP);
-                if (above.getId() == "minecraft:air" || above.getId() == "minecraft:amethyst_cluster") {
+                Block above = b.getSide(BlockFace.UP);
+                if (Pnx.idEq(above, "minecraft:air") || Pnx.idEq(above, "minecraft:amethyst_cluster")) {
                     Pnx.setType(above, "minecraft:amethyst_cluster");
                 }
                 activeGeodeBlocks.add(BlockKey.of(b));
@@ -545,7 +545,7 @@ public class AncientMineManager {
             Pnx.play(centerLocation, Sound.CHIME_AMETHYST_BLOCK);
             Pnx.play(centerLocation, Sound.RANDOM_ANVIL_LAND);
             // Используем END_ROD вместо FLASH (т.к. FLASH в Purpur 26.2 требует Color!)
-            Pnx.particle(centerLocation);
+            Pnx.particle(centerLocation, "enchant");
         }
 
         if (announceInChat) {
@@ -574,8 +574,8 @@ public class AncientMineManager {
         }
         BlockKey key = BlockKey.of(block);
 
-        if (!activeGeodeBlocks.contains(key) && block.getId() == "minecraft:amethyst_cluster") {
-            Block below = block.getRelative(BlockFace.DOWN);
+        if (!activeGeodeBlocks.contains(key) && Pnx.idEq(block, "minecraft:amethyst_cluster")) {
+            Block below = block.getSide(BlockFace.DOWN);
             BlockKey belowKey = BlockKey.of(below);
             if (activeGeodeBlocks.contains(belowKey)) {
                 mineGeodeNode(player, below, belowKey);
@@ -607,8 +607,8 @@ public class AncientMineManager {
 
         activeGeodeBlocks.remove(key);
         Pnx.setType(geodeBlock, "minecraft:amethyst_block");
-        Block above = geodeBlock.getRelative(BlockFace.UP);
-        if (above.getId() == "minecraft:amethyst_cluster" || above.getId() == "minecraft:large_amethyst_bud") {
+        Block above = geodeBlock.getSide(BlockFace.UP);
+        if (Pnx.idEq(above, "minecraft:amethyst_cluster") || Pnx.idEq(above, "minecraft:large_amethyst_bud")) {
             Pnx.setType(above, "minecraft:air");
         }
 
@@ -704,8 +704,8 @@ public class AncientMineManager {
             return true;
         }
         String m = block.getId();
-        if (m == "minecraft:anvil" || m == "minecraft:chipped_anvil" || m == "minecraft:damaged_anvil"
-                || m == "minecraft:blast_furnace" || m == "minecraft:smithing_table") {
+        if (Pnx.idEq(m, "minecraft:anvil") || Pnx.idEq(m, "minecraft:chipped_anvil") || Pnx.idEq(m, "minecraft:damaged_anvil")
+                || Pnx.idEq(m, "minecraft:blast_furnace") || Pnx.idEq(m, "minecraft:smithing_table")) {
             return isInsideMineProtection(block.getLocation());
         }
         return false;
@@ -1382,10 +1382,10 @@ public class AncientMineManager {
 
             BlockKey key = BlockKey.of(w, x, y, z);
             String m = entry.blockData().getId();
-            if (m != "minecraft:air") {
+            if (!Pnx.idEq(m, "minecraft:air")) {
                 protectedBlocks.add(key);
             }
-            if (m == "minecraft:anvil" || m == "minecraft:chipped_anvil" || m == "minecraft:damaged_anvil") {
+            if (Pnx.idEq(m, "minecraft:anvil") || Pnx.idEq(m, "minecraft:chipped_anvil") || Pnx.idEq(m, "minecraft:damaged_anvil")) {
                 anvilStations.add(key);
             }
             if (!entry.geodeSpot() && MineOreType.fromBlockMaterial(m) != null) {
@@ -1408,9 +1408,9 @@ public class AncientMineManager {
             for (int dy = low - 1; dy >= low - 3; dy--) {
                 Block b = w.getBlock(ox + dx, oy + dy, oz + dz);
                 String type = b.getId();
-                if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air"
-                        || isFoliageOrTree(type) || type == "minecraft:water" || type == "minecraft:lava") {
-                    String use = (low - dy) <= 3 && fill == "minecraft:dirt" ? "minecraft:dirt" : "minecraft:stone";
+                if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")
+                        || isFoliageOrTree(type) || Pnx.idEq(type, "minecraft:water") || Pnx.idEq(type, "minecraft:lava")) {
+                    String use = (low - dy) <= 3 && Pnx.idEq(fill, "minecraft:dirt") ? "minecraft:dirt" : "minecraft:stone";
                     Pnx.setType(b, use);
                     protectedBlocks.add(BlockKey.of(b));
                 } else if (b.isSolid()) {
@@ -1444,7 +1444,7 @@ public class AncientMineManager {
                 for (int y = top; y >= bottom; y--) {
                     Block b = world.getBlock(centerX + dx, y, centerZ + dz);
                     String m = b.getId();
-                    if (m == "minecraft:bedrock" || m == "minecraft:end_portal" || m == "minecraft:end_portal_frame") {
+                    if (Pnx.idEq(m, "minecraft:bedrock") || Pnx.idEq(m, "minecraft:end_portal") || Pnx.idEq(m, "minecraft:end_portal_frame")) {
                         continue;
                     }
                     if (!Pnx.isAir(m)) {
@@ -1483,14 +1483,14 @@ public class AncientMineManager {
                 protectedBlocks.add(BlockKey.of(step));
                 for (int h = 1; h <= 2; h++) {
                     Block head = w.getBlock(ox + dx, oy + dy + h, oz + dz);
-                    if (head.getId() != "minecraft:air" && (isCraterRock(head.getId())
-                            || head.getId() == "minecraft:grass_block"
-                            || head.getId() == "minecraft:dirt"
+                    if (!Pnx.idEq(head, "minecraft:air") && (isCraterRock(head.getId())
+                            || Pnx.idEq(head, "minecraft:grass_block")
+                            || Pnx.idEq(head, "minecraft:dirt")
                             || isFoliageOrTree(head.getId())
-                            || head.getId() == "minecraft:stone_bricks"
-                            || head.getId() == "minecraft:stone_brick_stairs"
-                            || head.getId() == "minecraft:stone_brick_wall"
-                            || head.getId() == "minecraft:cobblestone_stairs")) {
+                            || Pnx.idEq(head, "minecraft:stone_bricks")
+                            || Pnx.idEq(head, "minecraft:stone_brick_stairs")
+                            || Pnx.idEq(head, "minecraft:stone_brick_wall")
+                            || Pnx.idEq(head, "minecraft:cobblestone_stairs"))) {
                         Pnx.setType(head, "minecraft:air");
                     }
                 }
@@ -1499,15 +1499,15 @@ public class AncientMineManager {
     }
 
     private boolean isCraterRock(String m) {
-        return m == "minecraft:stone" || m == "minecraft:andesite" || m == "minecraft:granite"
-                || m == "minecraft:diorite" || m == "minecraft:cobblestone" || m == "minecraft:deepslate"
-                || m == "minecraft:tuff";
+        return Pnx.idEq(m, "minecraft:stone") || Pnx.idEq(m, "minecraft:andesite") || Pnx.idEq(m, "minecraft:granite")
+                || Pnx.idEq(m, "minecraft:diorite") || Pnx.idEq(m, "minecraft:cobblestone") || Pnx.idEq(m, "minecraft:deepslate")
+                || Pnx.idEq(m, "minecraft:tuff");
     }
 
     private boolean isExposedToAir(Block block) {
         for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.UP}) {
-            String n = block.getRelative(face).getId();
-            if (Pnx.isAir(n) || n == "minecraft:cave_air") {
+            String n = block.getSide(face).getId();
+            if (Pnx.isAir(n) || Pnx.idEq(n, "minecraft:cave_air")) {
                 return true;
             }
         }
@@ -1537,8 +1537,8 @@ public class AncientMineManager {
                 for (int y = topY; y >= rimY - 22; y--) {
                     Block b = w.getBlock(ox + dx, y, oz + dz);
                     String t = b.getId();
-                    if (Pnx.isAir(t) || t == "minecraft:cave_air" || t == "minecraft:void_air"
-                            || t == "minecraft:water" || t == "minecraft:lava" || isFoliageOrTree(t)) {
+                    if (Pnx.isAir(t) || Pnx.idEq(t, "minecraft:cave_air") || Pnx.idEq(t, "minecraft:void_air")
+                            || Pnx.idEq(t, "minecraft:water") || Pnx.idEq(t, "minecraft:lava") || isFoliageOrTree(t)) {
                         if (y == topY) {
                             Pnx.setType(b, dist <= 22.0 ? "minecraft:grass_block" : "minecraft:dirt");
                         } else if (y >= topY - 2) {
@@ -1619,15 +1619,15 @@ public class AncientMineManager {
             if (!isCraterRock(b.getId()) && MineOreType.fromBlockMaterial(b.getId()) != null) {
                 continue;
             }
-            if (!b.getRelative(BlockFace.UP).isAir()) {
+            if (!b.getSide(BlockFace.UP).isAir()) {
                 continue;
             }
             if (ThreadLocalRandom.current().nextInt(8) != 0) {
                 continue;
             }
-            int dx = b.getX() - origin.getFloorX();
-            int dy = b.getY() - origin.getFloorY();
-            int dz = b.getZ() - origin.getFloorZ();
+            int dx = b.getFloorX() - origin.getFloorX();
+            int dy = b.getFloorY() - origin.getFloorY();
+            int dz = b.getFloorZ() - origin.getFloorZ();
             geodePoolOffsets.add(new Offset(dx, dy, dz));
             extraGeodes++;
         }

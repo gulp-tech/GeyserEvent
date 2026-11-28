@@ -389,7 +389,7 @@ public class BeachSchematicManager {
                 for (int dy = 1; dy <= 10; dy++) {
                     Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
                     String type = b.getId();
-                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")) {
                         continue;
                     }
                     recordBlockIfNotSaved(b);
@@ -417,7 +417,7 @@ public class BeachSchematicManager {
         // 3. Строим основные блоки пляжа, лагерей и пальм
         for (SchematicEntry entry : entries) {
             String mat = entry.material();
-            if (mat == "minecraft:lantern" || mat == "minecraft:soul_lantern" || mat == "minecraft:torch") {
+            if (Pnx.idEq(mat, "minecraft:lantern") || Pnx.idEq(mat, "minecraft:soul_lantern") || Pnx.idEq(mat, "minecraft:torch")) {
                 deferredDecorations.add(entry);
                 continue;
             }
@@ -435,14 +435,14 @@ public class BeachSchematicManager {
 
     private void placeSchematicBlock(Level world, int bx, int by, int bz, String mat) {
         Block block = world.getBlock(bx, by, bz);
-        if (block.getId() != mat) {
+        if (!Pnx.idEq(block, mat)) {
             recordBlockIfNotSaved(block);
             Pnx.setType(block, mat);
         }
 
         // Leaf persistence is a Java-edition flag; Bedrock ignores it.
 
-        if (mat == "minecraft:suspicious_sand" || mat == "minecraft:sand") {
+        if (Pnx.idEq(mat, "minecraft:suspicious_sand") || Pnx.idEq(mat, "minecraft:sand")) {
             excavatableBlocks.add(new BlockPosKey(world.getName(), bx, by, bz));
         }
     }
@@ -450,16 +450,16 @@ public class BeachSchematicManager {
     private void recordBlockIfNotSaved(Block block) {
         BlockPosKey key = new BlockPosKey(
                 block.getLevel().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         );
         if (activeArenaBlocks.add(key)) {
             activePasteHistory.add(new SavedBlock(
                     block.getLevel(),
-                    block.getX(),
-                    block.getY(),
-                    block.getZ(),
+                    block.getFloorX(),
+                    block.getFloorY(),
+                    block.getFloorZ(),
                     BlockData.of(block).clone()
             ));
         }
@@ -471,9 +471,9 @@ public class BeachSchematicManager {
         }
         return activeArenaBlocks.contains(new BlockPosKey(
                 block.getLevel().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 
@@ -482,14 +482,14 @@ public class BeachSchematicManager {
             return false;
         }
         String mat = block.getId();
-        if (mat != "minecraft:suspicious_sand" && mat != "minecraft:sand") {
+        if (!Pnx.idEq(mat, "minecraft:suspicious_sand") && !Pnx.idEq(mat, "minecraft:sand")) {
             return false;
         }
         return excavatableBlocks.contains(new BlockPosKey(
                 block.getLevel().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 
@@ -501,9 +501,9 @@ public class BeachSchematicManager {
             return;
         }
         Level world = block.getLevel();
-        int x = block.getX();
-        int y = block.getY();
-        int z = block.getZ();
+        int x = block.getFloorX();
+        int y = block.getFloorY();
+        int z = block.getFloorZ();
         BlockPosKey key = new BlockPosKey(world.getName(), x, y, z);
 
         Pnx.setType(block, "minecraft:smooth_sandstone");

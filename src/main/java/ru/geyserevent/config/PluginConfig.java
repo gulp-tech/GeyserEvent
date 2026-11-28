@@ -900,7 +900,7 @@ public class PluginConfig {
     }
 
     private static String remapAlienUfo(String type) {
-        if (type == "minecraft:vindicator" || type == "minecraft:evoker" || type == "minecraft:armor_stand") {
+        if ("minecraft:vindicator".equals(type) || "minecraft:evoker".equals(type) || "minecraft:armor_stand".equals(type)) {
             return "minecraft:ghast";
         }
         return type == null ? "minecraft:ghast" : type;

@@ -613,7 +613,7 @@ public class BrushLootManager {
     }
 
     public boolean isFishingRod(Item item) {
-        if (item == null || item.getId() != "minecraft:fishing_rod" || !ItemMeta.has(item)) {
+        if (item == null || !Pnx.idEq(item, "minecraft:fishing_rod") || !ItemMeta.has(item)) {
             return false;
         }
         ItemMeta meta = ItemMeta.of(item);
@@ -649,8 +649,8 @@ public class BrushLootManager {
         if (isFishingRod(inv.getItemInOffhand())) {
             count += inv.getItemInOffhand().getCount();
         }
-        if (isFishingRod(player.getCursorInventory().getItem())) {
-            count += player.getCursorInventory().getItem().getCount();
+        if (isFishingRod(Pnx.cursorItem(player))) {
+            count += Pnx.cursorItem(player).getCount();
         }
         return count;
     }
@@ -671,8 +671,8 @@ public class BrushLootManager {
             inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
-        if (isFishingRod(player.getCursorInventory().getItem())) {
-            player.getCursorInventory().clearAll();
+        if (isFishingRod(Pnx.cursorItem(player))) {
+            Pnx.clearCursor(player);
             removed = true;
         }
         return removed;
@@ -855,7 +855,7 @@ public class BrushLootManager {
         if (getBrushTier(off) != null) {
             count += off.getCount();
         }
-        Item cursor = player.getCursorInventory().getItem();
+        Item cursor = Pnx.cursorItem(player);
         if (getBrushTier(cursor) != null) {
             count += cursor.getCount();
         }
@@ -885,8 +885,8 @@ public class BrushLootManager {
             inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
-        if (isTemporaryEventItem(player.getCursorInventory().getItem())) {
-            player.getCursorInventory().clearAll();
+        if (isTemporaryEventItem(Pnx.cursorItem(player))) {
+            Pnx.clearCursor(player);
             removed = true;
         }
         return removed;
@@ -911,8 +911,8 @@ public class BrushLootManager {
             inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
-        if (isGeodeItem(player.getCursorInventory().getItem())) {
-            player.getCursorInventory().clearAll();
+        if (isGeodeItem(Pnx.cursorItem(player))) {
+            Pnx.clearCursor(player);
             removed = true;
         }
         return removed;
@@ -937,8 +937,8 @@ public class BrushLootManager {
             inv.setItemInOffhand(Item.AIR);
             removed = true;
         }
-        if (getBrushTier(player.getCursorInventory().getItem()) != null) {
-            player.getCursorInventory().clearAll();
+        if (getBrushTier(Pnx.cursorItem(player)) != null) {
+            Pnx.clearCursor(player);
             removed = true;
         }
         return removed;
