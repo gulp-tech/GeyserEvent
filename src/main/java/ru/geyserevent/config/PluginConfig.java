@@ -6,6 +6,7 @@ import org.powernukkitx.utils.ConfigSection;
 import org.powernukkitx.utils.Config;
 import org.powernukkitx.item.Item;
 import ru.geyserevent.pnx.Pnx;
+import ru.geyserevent.pnx.Ids;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.event.EventType;
 import ru.geyserevent.util.ColorUtil;
@@ -528,8 +529,8 @@ public class PluginConfig {
             for (String key : sec.getKeys(false)) {
                 ConfigSection itemSec = section(sec, key);
                 if (itemSec == null) continue;
-                String mat = Pnx.id(itemSec.getString("material", ""));
-                if (Pnx.isAir(mat)) continue;
+                String mat = Ids.id(itemSec.getString("material", ""));
+                if (Ids.isAir(mat)) continue;
                 double chance = itemSec.getDouble("chance", 25.0);
                 int min = Math.max(1, itemSec.getInt("min", 1));
                 int max = Math.max(min, itemSec.getInt("max", min));
@@ -541,7 +542,7 @@ public class PluginConfig {
 
     private String parseMaterial(String name, String fallback) {
         if (name == null) return fallback;
-        String mat = Pnx.id(name.trim().toUpperCase());
+        String mat = Ids.id(name.trim().toUpperCase());
         return mat != null ? mat : fallback;
     }
 
@@ -803,7 +804,7 @@ public class PluginConfig {
                     ConfigSection itemSec = section(lootSec, key);
                     if (itemSec == null) continue;
                     String mat = material(itemSec.getString("material", "DIAMOND"), "minecraft:diamond");
-                    if (mat == null || Pnx.isAir(mat)) continue;
+                    if (mat == null || Ids.isAir(mat)) continue;
                     int min = Math.max(1, itemSec.getInt("min", 1));
                     int max = Math.max(min, itemSec.getInt("max", min));
                     double chance = Math.max(0.0, Math.min(100.0, itemSec.getDouble("chance", 25.0)));
@@ -865,7 +866,7 @@ public class PluginConfig {
     }
 
     private static String NetheriteIngot() {
-        String mat = Pnx.id("NETHERITE_INGOT");
+        String mat = Ids.id("NETHERITE_INGOT");
         return mat != null ? mat : "minecraft:diamond";
     }
 
@@ -890,7 +891,7 @@ public class PluginConfig {
             return fallback;
         }
         try {
-            return Pnx.id(raw);
+            return Ids.id(raw);
         } catch (IllegalArgumentException ex) {
             return fallback;
         }
@@ -1068,10 +1069,10 @@ public class PluginConfig {
     private boolean mergeVanillaSection(Config cfg, String path, List<AlienLootItem> current, List<VanillaEventLoot.Entry> vanilla) {
         Set<String> have = new HashSet<>();
         for (AlienLootItem item : current) {
-            if (item.customItem() != null && !Pnx.isAir(item.customItem())) {
+            if (item.customItem() != null && !Ids.isAir(item.customItem().getId())) {
                 have.add(VanillaEventLoot.signature(item.customItem()));
             } else if (item.material() != null) {
-                have.add(Pnx.bukkitName(item.material()));
+                have.add(Ids.bukkitName(item.material()));
             }
         }
         boolean wrote = false;
@@ -1086,7 +1087,7 @@ public class PluginConfig {
             }
             i++;
             String mat = entry.item().getId();
-            appendVanillaItem(cfg, path, "g_" + Pnx.bukkitName(mat).toLowerCase(Locale.ROOT) + "_" + i, entry, current);
+            appendVanillaItem(cfg, path, "g_" + Ids.bukkitName(mat).toLowerCase(Locale.ROOT) + "_" + i, entry, current);
             have.add(sign);
             wrote = true;
         }
@@ -1096,7 +1097,7 @@ public class PluginConfig {
     private void appendVanillaItem(Config cfg, String path, String key, VanillaEventLoot.Entry entry, List<AlienLootItem> list) {
         Item stack = entry.item().clone();
         int amount = Math.max(1, stack.getCount());
-        cfg.set(path + "." + key + ".material", Pnx.bukkitName(stack.getId()));
+        cfg.set(path + "." + key + ".material", Ids.bukkitName(stack.getId()));
         cfg.set(path + "." + key + ".min", amount);
         cfg.set(path + "." + key + ".max", amount);
         cfg.set(path + "." + key + ".chance", entry.chance());
@@ -1115,7 +1116,7 @@ public class PluginConfig {
             }
             Item custom = null;
             String mat = material(itemSec.getString("material", "IRON_INGOT"), "minecraft:iron_ingot");
-            if (Pnx.isAir(mat)) {
+            if (Ids.isAir(mat)) {
                 continue;
             }
             int min = Math.max(1, itemSec.getInt("min", 1));
@@ -1139,7 +1140,7 @@ public class PluginConfig {
             return fallback;
         }
         try {
-            return Pnx.id(raw);
+            return Ids.id(raw);
         } catch (IllegalArgumentException ex) {
             return fallback;
         }

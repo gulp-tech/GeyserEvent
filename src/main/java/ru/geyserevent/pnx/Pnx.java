@@ -39,46 +39,21 @@ import java.util.function.BiConsumer;
  */
 public final class Pnx {
 
-    public static final String AIR = "minecraft:air";
-    public static final Item AIR_ITEM = Item.AIR;
+    public static final String AIR = Ids.AIR;
 
     private Pnx() {
     }
 
     public static String id(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return AIR;
-        }
-        String value = raw.trim().toLowerCase(Locale.ROOT).replace(' ', '_');
-        int colon = value.indexOf(':');
-        if (colon >= 0) {
-            value = value.substring(colon + 1);
-        }
-        return "minecraft:" + value;
+        return Ids.id(raw);
     }
 
     public static String bukkitName(String id) {
-        if (id == null || id.isBlank()) {
-            return "AIR";
-        }
-        String value = id.trim();
-        int colon = value.indexOf(':');
-        if (colon >= 0) {
-            value = value.substring(colon + 1);
-        }
-        int bracket = value.indexOf('[');
-        if (bracket >= 0) {
-            value = value.substring(0, bracket);
-        }
-        return value.toUpperCase(Locale.ROOT);
+        return Ids.bukkitName(id);
     }
 
     public static boolean isAir(String id) {
-        if (id == null || id.isBlank()) {
-            return true;
-        }
-        String name = bukkitName(id);
-        return name.equals("AIR") || name.equals("CAVE_AIR") || name.equals("VOID_AIR") || name.equals("LIGHT");
+        return Ids.isAir(id);
     }
 
     public static boolean isAir(Item item) {
@@ -136,9 +111,12 @@ public final class Pnx {
         if (entity == null) {
             return;
         }
-        Effect effect = Effect.get(id(name));
-        if (effect != null) {
-            entity.removeEffect(effect.getId());
+        try {
+            Effect effect = Effect.get(id(name));
+            if (effect != null) {
+                entity.removeEffect(effect.getType());
+            }
+        } catch (Throwable ignored) {
         }
     }
 
