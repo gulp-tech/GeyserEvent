@@ -766,7 +766,7 @@ public final class GravityHoardManager {
         for (int i = 0; i < lines.length; i++) {
             Location lineLoc = Pnx.add(base, 0, 0.28 * (lines.length - 1 - i), 0);
             String text = lines[i];
-            Entity spawned = Entity.createEntity("ArmorStand", lineLoc);
+            Entity spawned = Pnx.spawn(lineLoc, "armor_stand");
             if (!(spawned instanceof EntityArmorStand stand)) {
                 if (spawned != null) {
                     spawned.close();

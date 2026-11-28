@@ -368,8 +368,8 @@ public final class NewYearEventManager {
         }
         Location mouth = sackLocation();
         if (mouth != null && mouth.getLevel() != null) {
-            mouth.getLevel().addSound(mouth, Sound.NOTE_CHIME, 0.55f, 1.35f);
-            mouth.getLevel().addSound(mouth, Sound.RANDOM_POP, 0.35f, 0.6f);
+            Pnx.play(mouth, Sound.NOTE_CHIME, 0.55f, 1.35f);
+            Pnx.play(mouth, Sound.RANDOM_POP, 0.35f, 0.6f);
         }
     }
 

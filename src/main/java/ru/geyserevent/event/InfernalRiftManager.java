@@ -914,7 +914,7 @@ public class InfernalRiftManager {
             if (brushCountdownSeconds <= 0) {
                 brushReadyToClaim = true;
                 if (bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
-                    bossHomeLocation.getLevel().addSound(bossHomeLocation, Sound.RANDOM_ORB, 1.5f, 1.2f);
+                    Pnx.play(bossHomeLocation, Sound.RANDOM_ORB, 1.5f, 1.2f);
                 }
             }
         }
@@ -941,7 +941,7 @@ public class InfernalRiftManager {
 
         // 1. Периодический звук бурления центрального котла
         if (secondsElapsed % 5 == 0 && bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
-            bossHomeLocation.getLevel().addSound(bossHomeLocation, Sound.BUBBLE_UP, 1.2f, 0.9f);
+            Pnx.play(bossHomeLocation, Sound.BUBBLE_UP, 1.2f, 0.9f);
         }
 
         // 2. Рост новых нестабильных Реагентов на 16 пьедесталах болота (ускоряется под конец ивента!)
@@ -962,7 +962,7 @@ public class InfernalRiftManager {
             if (brushCountdownSeconds <= 0) {
                 brushReadyToClaim = true;
                 if (bossHomeLocation != null && bossHomeLocation.getLevel() != null) {
-                    bossHomeLocation.getLevel().addSound(bossHomeLocation, Sound.RANDOM_POTION_BREWED, 1.5f, 1.2f);
+                    Pnx.play(bossHomeLocation, Sound.RANDOM_POTION_BREWED, 1.5f, 1.2f);
                 }
             }
         }
@@ -1198,7 +1198,7 @@ public class InfernalRiftManager {
             double maxDist = cfg.getBossLeashRadius();
             if (boss.getLocation().distanceSquared(bossHomeLocation) > maxDist * maxDist) {
                 boss.teleport(bossHomeLocation);
-                boss.getLevel().addSound(bossHomeLocation, Sound.MOB_ENDERMEN_PORTAL, 2.0f, 0.6f);
+                Pnx.play(bossHomeLocation, Sound.MOB_ENDERMEN_PORTAL, 2.0f, 0.6f);
             }
         }
 
@@ -1906,6 +1906,19 @@ public class InfernalRiftManager {
                 continue;
             }
             return Pnx.loc(world, x + 0.5, y, z + 0.5);
+        }
+        int cx = cfg.getCenterX();
+        int cz = cfg.getCenterZ();
+        int y = world.getHighestBlockAt(cx, cz);
+        if (y > world.getMinHeight() + 5 && y < world.getMaxHeight() - 15) {
+            return Pnx.loc(world, cx + 0.5, y, cz + 0.5);
+        }
+        try {
+            var spawn = world.getSafeSpawn();
+            if (spawn != null) {
+                return Pnx.loc(world, spawn.getX(), spawn.getY(), spawn.getZ());
+            }
+        } catch (Throwable ignored) {
         }
         return null;
     }

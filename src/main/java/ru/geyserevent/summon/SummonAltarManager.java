@@ -362,7 +362,7 @@ public final class SummonAltarManager {
                         + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()
                         + " \u2014 \u0431\u043e\u0441\u0441 \u043f\u043e\u044f\u0432\u0438\u0442\u0441\u044f \u0447\u0435\u0440\u0435\u0437 "
                         + formatTime(cfg.getSummonWaitSeconds()) + "!"));
-        loc.getLevel().addSound(loc, Sound.BEACON_ACTIVATE, 2.0f, 0.8f);
+        Pnx.play(loc, Sound.BEACON_ACTIVATE, 2.0f, 0.8f);
         Pnx.particle(loc);
         return null;
     }
@@ -444,7 +444,7 @@ public final class SummonAltarManager {
         Pnx.broadcast(ColorUtil.color(
                 "&e\u253c &6&l\u0410\u0414\u0421\u041a\u0418\u0419 \u0420\u0410\u0417\u041b\u041e\u041c \u041e\u0422\u041a\u0420\u042b\u0422! &f\u0411\u043e\u0441\u0441 \u043f\u0440\u0438\u0437\u0432\u0430\u043d \u0432 "
                         + loc.getFloorX() + " " + loc.getFloorY() + " " + loc.getFloorZ()));
-        loc.getLevel().addSound(loc, Sound.MOB_WITHER_SPAWN, 2.0f, 1.2f);
+        Pnx.play(loc, Sound.MOB_WITHER_SPAWN, 2.0f, 1.2f);
         Pnx.particle(loc);
 
         InfernalRiftManager manager = plugin.getRiftManager();

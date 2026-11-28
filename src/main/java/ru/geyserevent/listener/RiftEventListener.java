@@ -688,8 +688,8 @@ public class RiftEventListener implements Listener {
         player.getInventory().addItem(reagent);
 
         Location effectLoc = nodeBlock.getLocation().add(0.5, 0.5, 0.5);
-        nodeBlock.getLevel().addSound(effectLoc, Sound.BREAK_AMETHYST_CLUSTER, 1.3f, 1.2f);
-        nodeBlock.getLevel().addSound(effectLoc, Sound.RANDOM_POP, 1.0f, 1.3f);
+        Pnx.play(effectLoc, Sound.BREAK_AMETHYST_CLUSTER, 1.3f, 1.2f);
+        Pnx.play(effectLoc, Sound.RANDOM_POP, 1.0f, 1.3f);
         // Оптимизация FPS: частицы сбора видит только сам игрок
         Pnx.particle(effectLoc, "spark");
         Pnx.particle(effectLoc.clone().add(0, 0.4, 0), "enchant");
@@ -739,7 +739,7 @@ public class RiftEventListener implements Listener {
 
         if (step < 3) {
             blockExcavationStep.put(blockKey, step);
-            block.getLevel().addSound(effectLoc, Sound.HIT_SAND, 1.2f, 0.9f + (step * 0.15f));
+            Pnx.play(effectLoc, Sound.HIT_SAND, 1.2f, 0.9f + (step * 0.15f));
             // Оптимизация FPS: частицы раскопки видит только сам игрок (на пляже может быть много копающих)
             Pnx.particle(effectLoc, "smoke");
 
@@ -766,8 +766,8 @@ public class RiftEventListener implements Listener {
             plugin.getBrushLootManager().consumeBrushUse(player, handItem);
             plugin.getBeachSchematicManager().markBlockExcavatedAndScheduleRespawn(block);
 
-            block.getLevel().addSound(effectLoc, Sound.DIG_SAND, 1.2f, 1.1f);
-            block.getLevel().addSound(effectLoc, Sound.RANDOM_ORB, 1.0f, 1.3f);
+            Pnx.play(effectLoc, Sound.DIG_SAND, 1.2f, 1.1f);
+            Pnx.play(effectLoc, Sound.RANDOM_ORB, 1.0f, 1.3f);
             // Оптимизация FPS: частицы награды видит только сам игрок
             Pnx.particle(effectLoc);
             try {

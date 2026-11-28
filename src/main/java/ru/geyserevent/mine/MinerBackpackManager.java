@@ -349,7 +349,7 @@ public class MinerBackpackManager {
             }
             Item backpackModelItem = createVisualBackpackModelItem(getBackpackLevel(uuid));
             Location spawnLoc = Pnx.copy(pLoc);
-            Entity spawned = Entity.createEntity("ArmorStand", spawnLoc);
+            Entity spawned = Pnx.spawn(spawnLoc, "armor_stand");
             if (!(spawned instanceof EntityArmorStand created)) {
                 if (spawned != null) {
                     spawned.close();

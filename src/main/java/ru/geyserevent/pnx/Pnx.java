@@ -117,9 +117,13 @@ public final class Pnx {
         if (block == null || block.getLevel() == null) {
             return;
         }
-        block.getLevel().setBlock(
-                block.getFloorX(), block.getFloorY(), block.getFloorZ(),
-                Block.get(id(id)), true, true);
+        try {
+            // update=false: PNX 3.0.6 onBreak/onUpdate can try to drop EntityItem
+            block.getLevel().setBlock(
+                    block.getFloorX(), block.getFloorY(), block.getFloorZ(),
+                    Block.get(id(id)), true, false);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static boolean alive(Entity entity) {
@@ -379,11 +383,17 @@ public final class Pnx {
     }
 
     public static void play(Location location, Sound sound) {
+        play(location, sound, 1.0f, 1.0f);
+    }
+
+    public static void play(Location location, Sound sound, float volume, float pitch) {
         if (location == null || location.getLevel() == null || sound == null) {
             return;
         }
+        float vol = Math.max(0.0f, Math.min(1.0f, volume));
+        float pit = Math.max(0.0f, pitch);
         try {
-            location.getLevel().addSound(location, sound);
+            location.getLevel().addSound(location, sound, vol, pit);
         } catch (Throwable ignored) {
         }
     }
@@ -402,10 +412,16 @@ public final class Pnx {
     }
 
     public static void particle(Location location) {
+        if (location == null || location.getLevel() == null) {
+            return;
+        }
         addParticle(location, new FlameParticle(location));
     }
 
     public static void particle(Location location, String kind) {
+        if (location == null || location.getLevel() == null) {
+            return;
+        }
         if (kind == null || kind.isBlank()) {
             particle(location);
             return;
