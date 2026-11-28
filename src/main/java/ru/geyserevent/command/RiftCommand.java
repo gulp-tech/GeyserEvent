@@ -1,6 +1,7 @@
 package ru.geyserevent.command;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.level.Level;
 import org.powernukkitx.entity.EntityLiving;
@@ -1252,7 +1253,7 @@ public class RiftCommand implements CommandExecutor {
         for (BrushTier tier : tiers) {
             loot.clearLoot(tier, to);
             for (PluginConfig.AlienLootItem item : src) {
-                if (item.material() == null || item.material().isAir()) {
+                if (item.material() == null || Pnx.isAir(item.material())) {
                     continue;
                 }
                 if (onlyTier == BrushTier.LEGENDARY && !item.rare()) {
@@ -1273,7 +1274,7 @@ public class RiftCommand implements CommandExecutor {
         plugin.getConfig().set(root, null);
         int n = 0;
         for (PluginConfig.AlienLootItem item : flatLootItems(from)) {
-            if (item.material() == null || item.material().isAir()) {
+            if (item.material() == null || Pnx.isAir(item.material())) {
                 continue;
             }
             if (onlyTier == BrushTier.LEGENDARY && !item.rare()) {

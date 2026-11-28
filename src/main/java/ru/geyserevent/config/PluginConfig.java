@@ -264,6 +264,10 @@ public class PluginConfig {
         reload();
     }
 
+    private static ConfigSection section(Config parent, String key) {
+        return parent != null && parent.isSection(key) ? parent.getSection(key) : null;
+    }
+
     private static ConfigSection section(ConfigSection parent, String key) {
         return parent != null && parent.isSection(key) ? parent.getSection(key) : null;
     }
@@ -777,7 +781,7 @@ public class PluginConfig {
                     ConfigSection itemSec = section(lootSec, key);
                     if (itemSec == null) continue;
                     String mat = material(itemSec.getString("material", "DIAMOND"), "minecraft:diamond");
-                    if (mat == null || mat.isAir()) continue;
+                    if (mat == null || Pnx.isAir(mat)) continue;
                     int min = Math.max(1, itemSec.getInt("min", 1));
                     int max = Math.max(min, itemSec.getInt("max", min));
                     double chance = Math.max(0.0, Math.min(100.0, itemSec.getDouble("chance", 25.0)));

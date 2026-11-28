@@ -1,6 +1,7 @@
 package ru.geyserevent.event;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.scheduler.TaskHandler;
 import org.powernukkitx.item.Item;
 import org.powernukkitx.level.Level;
@@ -2036,7 +2037,7 @@ public class InfernalRiftManager {
 
             Block highest = world.getHighestBlockAt(x, z);
             String mat = highest.getId();
-            if (mat.isAir() || mat == "minecraft:water" || mat == "minecraft:lava" || mat == "minecraft:magma_block") {
+            if (Pnx.isAir(mat) || mat == "minecraft:water" || mat == "minecraft:lava" || mat == "minecraft:magma_block") {
                 continue;
             }
             if (mat.name().contains("LEAVES")) {

@@ -1,6 +1,7 @@
 package ru.geyserevent.command;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 
 import org.powernukkitx.command.Command;
 import org.powernukkitx.command.CommandExecutor;

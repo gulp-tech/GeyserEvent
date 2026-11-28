@@ -1,6 +1,7 @@
 package ru.geyserevent.mine;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.utils.ConfigSection;
 import org.powernukkitx.scheduler.TaskHandler;
 import org.powernukkitx.item.Item;
@@ -390,7 +391,7 @@ public class AncientMineManager {
     }
 
     private boolean isFoliageOrTree(String m) {
-        if (m == null || m.isAir()) {
+        if (m == null || Pnx.isAir(m)) {
             return false;
         }
         String n = m.name();
@@ -1407,7 +1408,7 @@ public class AncientMineManager {
             for (int dy = low - 1; dy >= low - 3; dy--) {
                 Block b = w.getBlock(ox + dx, oy + dy, oz + dz);
                 String type = b.getId();
-                if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air"
+                if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air"
                         || isFoliageOrTree(type) || type == "minecraft:water" || type == "minecraft:lava") {
                     String use = (low - dy) <= 3 && fill == "minecraft:dirt" ? "minecraft:dirt" : "minecraft:stone";
                     Pnx.setType(b, use);
@@ -1446,7 +1447,7 @@ public class AncientMineManager {
                     if (m == "minecraft:bedrock" || m == "minecraft:end_portal" || m == "minecraft:end_portal_frame") {
                         continue;
                     }
-                    if (!m.isAir()) {
+                    if (!Pnx.isAir(m)) {
                         Pnx.setType(b, "minecraft:air");
                     }
                 }
@@ -1510,7 +1511,7 @@ public class AncientMineManager {
     private boolean isExposedToAir(Block block) {
         for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.UP}) {
             String n = block.getRelative(face).getType();
-            if (n.isAir() || n == "minecraft:cave_air") {
+            if (Pnx.isAir(n) || n == "minecraft:cave_air") {
                 return true;
             }
         }
@@ -1540,7 +1541,7 @@ public class AncientMineManager {
                 for (int y = topY; y >= rimY - 22; y--) {
                     Block b = w.getBlock(ox + dx, y, oz + dz);
                     String t = b.getId();
-                    if (t.isAir() || t == "minecraft:cave_air" || t == "minecraft:void_air"
+                    if (Pnx.isAir(t) || t == "minecraft:cave_air" || t == "minecraft:void_air"
                             || t == "minecraft:water" || t == "minecraft:lava" || isFoliageOrTree(t)) {
                         if (y == topY) {
                             Pnx.setType(b, dist <= 22.0 ? "minecraft:grass_block" : "minecraft:dirt");

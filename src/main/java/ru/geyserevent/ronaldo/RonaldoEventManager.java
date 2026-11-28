@@ -864,7 +864,7 @@ public final class RonaldoEventManager {
             return;
         }
         for (PluginConfig.AlienLootItem item : loot) {
-            if (item.material() == null || item.material().isAir()) {
+            if (item.material() == null || Pnx.isAir(item.material())) {
                 continue;
             }
             if (random.nextDouble() * 100.0 > item.chancePercent()) {

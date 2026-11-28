@@ -1,6 +1,7 @@
 package ru.geyserevent.excavation;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.utils.ConfigSection;
 import org.powernukkitx.level.Level;
 
@@ -118,7 +119,7 @@ public class BeachSchematicManager {
                             continue;
                         }
                         String mat = palette.get(symbol);
-                        if (mat != null && !mat.isAir()) {
+                        if (mat != null && !Pnx.isAir(mat)) {
                             int dx = c - halfX;
                             blockMap.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
                         }
@@ -136,7 +137,7 @@ public class BeachSchematicManager {
                     ? String.valueOf(raw.get("material"))
                     : String.valueOf(raw.get("data"));
             String mat = resolveMaterial(matStr);
-            if (mat != null && !mat.isAir()) {
+            if (mat != null && !Pnx.isAir(mat)) {
                 blockMap.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
             }
         }
@@ -318,7 +319,7 @@ public class BeachSchematicManager {
     }
 
     private void putBlock(Map<String, SchematicEntry> map, int dx, int dy, int dz, String mat) {
-        if (mat != null && !mat.isAir()) {
+        if (mat != null && !Pnx.isAir(mat)) {
             map.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
         }
     }
@@ -388,7 +389,7 @@ public class BeachSchematicManager {
                 for (int dy = 1; dy <= 10; dy++) {
                     Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
                     String type = b.getId();
-                    if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
                     recordBlockIfNotSaved(b);

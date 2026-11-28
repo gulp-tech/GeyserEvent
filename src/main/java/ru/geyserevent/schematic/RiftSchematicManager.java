@@ -275,7 +275,7 @@ public class RiftSchematicManager {
                     }
                     Block block = world.getBlock(bx, by, bz);
                     String type = block.getId();
-                    if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
                     captureAndSet(world, bx, by, bz, "minecraft:air", capturedCoords);
@@ -489,7 +489,7 @@ public class RiftSchematicManager {
                 for (int dz = -radius; dz <= radius; dz++) {
                     Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
                     String type = block.getId();
-                    if (type.isAir()) {
+                    if (Pnx.isAir(type)) {
                         continue;
                     }
                     Map<String, Object> entry = new LinkedHashMap<>();

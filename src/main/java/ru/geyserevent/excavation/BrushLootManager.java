@@ -1,6 +1,7 @@
 package ru.geyserevent.excavation;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.item.Item;
 
 import ru.geyserevent.pnx.Pnx;
@@ -90,7 +91,7 @@ public class BrushLootManager {
     }
 
     public final void reload() {
-        FileConfiguration cfg = plugin.getConfig();
+        Config cfg = plugin.getConfig();
         lootByTier.clear();
         cauldronLootByTier.clear();
         mineLootByTier.clear();
@@ -157,7 +158,7 @@ public class BrushLootManager {
         }
     }
 
-    private List<BrushLootEntry> loadLootListFromConfig(FileConfiguration cfg, String path) {
+    private List<BrushLootEntry> loadLootListFromConfig(Config cfg, String path) {
         List<BrushLootEntry> entries = new ArrayList<>();
         List<Map<?, ?>> rawList = cfg.getMapList(path);
         for (Map<?, ?> map : rawList) {
@@ -169,7 +170,7 @@ public class BrushLootManager {
             }
             String matName = String.valueOf(map.get("material"));
             String mat = Materials.match(matName);
-            if (mat != null && !mat.isAir()) {
+            if (mat != null && !Pnx.isAir(mat)) {
                 int amount = Math.max(1, toInt(map.get("amount"), 1));
                 Item stack = Pnx.item(mat, amount);
                 Object nameObj = map.get("name");
@@ -258,21 +259,22 @@ public class BrushLootManager {
 
     private void addStack(List<BrushLootEntry> list, String material, int amount, double chance) {
         String mat = Materials.match(material);
-        if (mat == null || mat.isAir()) {
+        if (mat == null || Pnx.isAir(mat)) {
             return;
         }
-        String sign = VanillaEventLoot.signature(new Item(mat, Math.max(1, amount)));
+        Item created = Pnx.item(mat, Math.max(1, amount));
+        String sign = VanillaEventLoot.signature(created);
         for (BrushLootEntry existing : list) {
             if (sign.equals(VanillaEventLoot.signature(existing.item()))) {
                 return;
             }
         }
-        list.add(new BrushLootEntry(new Item(mat, Math.max(1, amount)), chance));
+        list.add(new BrushLootEntry(created, chance));
     }
 
     private void addGear(List<BrushLootEntry> list, String material, double chance, Object... enchPairs) {
         String mat = Materials.match(material);
-        if (mat == null || mat.isAir()) {
+        if (mat == null || Pnx.isAir(mat)) {
             return;
         }
         java.util.Map<String, Integer> enchants = new LinkedHashMap<>();
@@ -287,7 +289,7 @@ public class BrushLootManager {
 
     private boolean fillOrMergeBrush(List<BrushLootEntry> current, List<BrushLootEntry> defaults) {
         boolean stripped = current.removeIf(entry ->
-                entry.item() != null && VanillaEventLoot.isStarterJunk(entry.item().getType()));
+                entry.item() != null && VanillaEventLoot.isStarterJunk(entry.item().getId()));
         if (current.isEmpty()) {
             current.addAll(defaults);
             return true;

@@ -1,6 +1,7 @@
 package ru.geyserevent.cauldron;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.level.Level;
 
 import ru.geyserevent.pnx.Pnx;
@@ -119,7 +120,7 @@ public class AlchemistSchematicManager {
                     ? String.valueOf(raw.get("material"))
                     : String.valueOf(raw.get("data"));
             String mat = resolveMaterial(matStr);
-            if (mat != null && !mat.isAir()) {
+            if (mat != null && !Pnx.isAir(mat)) {
                 blockMap.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
             }
         }
@@ -490,7 +491,7 @@ public class AlchemistSchematicManager {
     }
 
     private void putBlock(Map<String, SchematicEntry> map, int dx, int dy, int dz, String mat) {
-        if (mat != null && !mat.isAir()) {
+        if (mat != null && !Pnx.isAir(mat)) {
             map.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
         }
     }
@@ -562,7 +563,7 @@ public class AlchemistSchematicManager {
                 for (int dy = 1; dy <= 10; dy++) {
                     Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
                     String type = b.getId();
-                    if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
                     recordBlockIfNotSaved(b);

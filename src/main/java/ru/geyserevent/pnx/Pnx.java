@@ -1,6 +1,7 @@
 package ru.geyserevent.pnx;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 
 import org.powernukkitx.Player;
 import org.powernukkitx.Server;
@@ -96,7 +97,9 @@ public final class Pnx {
         if (block == null || block.getLevel() == null) {
             return;
         }
-        block.getLevel().setBlock(block, Block.get(id(id)), true, true);
+        block.getLevel().setBlock(
+                block.getFloorX(), block.getFloorY(), block.getFloorZ(),
+                Block.get(id(id)), true, true);
     }
 
     public static boolean alive(Entity entity) {
@@ -258,14 +261,15 @@ public final class Pnx {
         if (location == null) {
             return null;
         }
-        return Location.fromObject(location, location.getLevel(), location.getYaw(), location.getPitch());
+        return new Location(location.getX(), location.getY(), location.getZ(),
+                location.getYaw(), location.getPitch(), location.getLevel());
     }
 
     public static Location add(Location location, double x, double y, double z) {
         if (location == null) {
             return null;
         }
-        return new Location(location.x + x, location.y + y, location.z + z,
+        return new Location(location.getX() + x, location.getY() + y, location.getZ() + z,
                 location.getYaw(), location.getPitch(), location.getLevel());
     }
 

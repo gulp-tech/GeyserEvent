@@ -1,6 +1,7 @@
 package ru.geyserevent.mine;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.utils.ConfigSection;
 import org.powernukkitx.scheduler.TaskHandler;
 import org.powernukkitx.level.Level;
@@ -72,7 +73,7 @@ public class MinerBackpackManager {
     private final Map<UUID, Integer> playerLevels = new HashMap<>();
     private final Map<UUID, Integer> playerForgePoints = new HashMap<>();
     private final Map<UUID, Integer> playerTotalMined = new HashMap<>();
-    private final Map<UUID, ArmorStand> visualBackpackStands = new HashMap<>();
+    private final Map<UUID, EntityArmorStand> visualBackpackStands = new HashMap<>();
     private final Map<UUID, Float> lastSyncedYaw = new HashMap<>();
     private final Map<UUID, Long> fullBackpackWarnCooldown = new HashMap<>();
 
@@ -266,7 +267,7 @@ public class MinerBackpackManager {
             var entry = it.next();
             if (!activeInside.contains(entry.getKey())) {
                 lastSyncedYaw.remove(entry.getKey());
-                ArmorStand stand = entry.getValue();
+                EntityArmorStand stand = entry.getValue();
                 Player p = Bukkit.getPlayer(entry.getKey());
                 if (stand != null) {
                     if (p != null) {
@@ -328,7 +329,7 @@ public class MinerBackpackManager {
         if (pLoc.getLevel() == null) {
             return;
         }
-        ArmorStand stand = visualBackpackStands.get(uuid);
+        EntityArmorStand stand = visualBackpackStands.get(uuid);
         if (stand == null || (stand.isClosed()) || !stand.getLevel().equals(pLoc.getLevel())) {
             if (stand != null) {
                 if (stand.getVehicle() != null) {
@@ -389,7 +390,7 @@ public class MinerBackpackManager {
     public void purgeOrphanedBackpackStands() {
         AncientMineManager mineMgr = plugin.getAncientMineManager();
         for (Level world : Bukkit.getWorlds()) {
-            for (ArmorStand stand : world.getEntitiesByClass(ArmorStand.class)) {
+            for (EntityArmorStand stand : world.getEntitiesByClass(ArmorStand.class)) {
                 boolean isBackpackStand = PersistentDataContainer.ofEntity(stand).has(visualBackpackKey, PersistentDataType.BYTE);
                 if (!isBackpackStand) {
                     EntityEquipment eq = stand.getEquipment();
@@ -422,11 +423,11 @@ public class MinerBackpackManager {
         }
     }
 
-    public boolean isActiveMountedBackpackStand(ArmorStand stand) {
+    public boolean isActiveMountedBackpackStand(EntityArmorStand stand) {
         if (stand == null || (stand.isClosed())) {
             return false;
         }
-        for (ArmorStand active : visualBackpackStands.values()) {
+        for (EntityArmorStand active : visualBackpackStands.values()) {
             if (active != null && active.getUniqueId().equals(stand.getUniqueId())) {
                 return true;
             }
@@ -435,7 +436,7 @@ public class MinerBackpackManager {
     }
 
     public boolean isVisualBackpackEntity(Entity entity) {
-        if (!(entity instanceof ArmorStand stand)) {
+        if (!(entity instanceof EntityArmorStand stand)) {
             return false;
         }
         if (PersistentDataContainer.ofEntity(stand).has(visualBackpackKey, PersistentDataType.BYTE)) {
@@ -460,7 +461,7 @@ public class MinerBackpackManager {
         if (player == null) {
             return;
         }
-        ArmorStand stand = visualBackpackStands.get(player.getUniqueId());
+        EntityArmorStand stand = visualBackpackStands.get(player.getUniqueId());
         if (stand != null && (!stand.isClosed())) {
             EntityEquipment equip = stand.getEquipment();
             if (equip != null) {
@@ -474,7 +475,7 @@ public class MinerBackpackManager {
             return;
         }
         lastSyncedYaw.remove(player.getUniqueId());
-        ArmorStand stand = visualBackpackStands.remove(player.getUniqueId());
+        EntityArmorStand stand = visualBackpackStands.remove(player.getUniqueId());
         if (stand != null) {
             player.removePassenger(stand);
             if ((!stand.isClosed())) {
@@ -488,7 +489,7 @@ public class MinerBackpackManager {
             backpackSyncTask.cancel();
             backpackSyncTask = null;
         }
-        for (ArmorStand stand : visualBackpackStands.values()) {
+        for (EntityArmorStand stand : visualBackpackStands.values()) {
             if (stand != null && (!stand.isClosed())) {
                 Pnx.remove(stand);
             }

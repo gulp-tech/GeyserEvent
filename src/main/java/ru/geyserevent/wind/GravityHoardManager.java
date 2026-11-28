@@ -658,7 +658,7 @@ public final class GravityHoardManager {
                 for (int dy = 1; dy <= CONE_HEIGHT + 2; dy++) {
                     Block block = world.getBlock(cx + dx, cy + dy, cz + dz);
                     String type = block.getId();
-                    if (type.isAir() || type == "minecraft:cave_air" || type == "minecraft:void_air") {
+                    if (Pnx.isAir(type) || type == "minecraft:cave_air" || type == "minecraft:void_air") {
                         continue;
                     }
                     saveOnce(block);

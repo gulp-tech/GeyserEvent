@@ -1,6 +1,7 @@
 package ru.geyserevent.newyear;
 
 import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
 import org.powernukkitx.level.Level;
 
 import ru.geyserevent.pnx.Pnx;
