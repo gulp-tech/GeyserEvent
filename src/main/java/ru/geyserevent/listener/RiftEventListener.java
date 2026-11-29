@@ -603,6 +603,18 @@ public class RiftEventListener implements Listener {
             return;
         }
 
+        InfernalRiftManager nearbyNpc = plugin.getRiftManager();
+        if (nearbyNpc != null && nearbyNpc.isActive()
+                && (nearbyNpc.getActiveEventType() == EventType.BEACH_EXCAVATION
+                || nearbyNpc.getActiveEventType() == EventType.ALCHEMIST_CAULDRON)) {
+            org.powernukkitx.entity.EntityLiving npc = nearbyNpc.getExcavationVillagerEntity();
+            if (npc != null && npc.getLocation().distanceSquared(block.getLocation()) <= 12.25) {
+                event.setCancelled(true);
+                triggerVillagerClickDebounced(event.getPlayer());
+                return;
+            }
+        }
+
         // Постоянный ивент «Шахта Древних» (0 ~ 0): клик по наковальне/кузнице в центре раскалывает жеоду
         if (plugin.getAncientMineManager() != null && plugin.getAncientMineManager().isInsideMineTerritory(block.getLocation())) {
             String m = block.getId();

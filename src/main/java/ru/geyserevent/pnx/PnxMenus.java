@@ -59,36 +59,23 @@ public final class PnxMenus {
                 colored.add(ru.geyserevent.util.ColorUtil.color(line));
             }
         }
-        return Items.named(Items.item(id, 1), ru.geyserevent.util.ColorUtil.color(name), colored);
+        Item stack = Items.item(id, 1);
+        if (Items.isAir(stack)) {
+            stack = Items.item("minecraft:chest", 1);
+        }
+        if (Items.isAir(stack)) {
+            stack = Items.item("minecraft:stone", 1);
+        }
+        return Items.named(stack, ru.geyserevent.util.ColorUtil.color(name), colored);
     }
 
     public static void open(Player player, FakeInventory inventory) {
         if (player == null || inventory == null || !player.isOnline()) {
             return;
         }
-        // ChestMenu (IWareQ FakeInventories): just addWindow, no force-close.
-        // forceClientCloseInventory() leaves inventoryOpen=true and addWindow returns -1.
         try {
-            player.getTopWindow().ifPresent(top -> {
-                if (top != inventory) {
-                    player.removeWindow(top);
-                }
-            });
+            player.addWindow(inventory);
         } catch (Throwable ignored) {
-        }
-        Runnable show = () -> {
-            if (!player.isOnline()) {
-                return;
-            }
-            try {
-                player.addWindow(inventory);
-            } catch (Throwable ignored) {
-            }
-        };
-        try {
-            Server.getInstance().getScheduler().scheduleDelayedTask(show, 1);
-        } catch (Throwable ignored) {
-            show.run();
         }
     }
 

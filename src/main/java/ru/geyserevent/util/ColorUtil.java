@@ -22,12 +22,42 @@ public final class ColorUtil {
         Matcher matcher = HEX_PATTERN.matcher(text);
         StringBuilder output = new StringBuilder();
         while (matcher.find()) {
-            StringBuilder replacement = new StringBuilder("§x");
-            for (char digit : matcher.group(1).toCharArray()) replacement.append('§').append(digit);
-            matcher.appendReplacement(output, Matcher.quoteReplacement(replacement.toString()));
+            matcher.appendReplacement(output, Matcher.quoteReplacement("§" + nearestLegacy(matcher.group(1))));
         }
         matcher.appendTail(output);
         return TextFormat.colorize('&', output.toString());
+    }
+
+    /** Bedrock/PNX item names do not support Java §x hex — map to nearest vanilla colour. */
+    private static char nearestLegacy(String hex) {
+        int rgb;
+        try {
+            rgb = Integer.parseInt(hex, 16);
+        } catch (Exception ex) {
+            return 'f';
+        }
+        int r = (rgb >> 16) & 0xFF;
+        int g = (rgb >> 8) & 0xFF;
+        int b = rgb & 0xFF;
+        int[][] palette = {
+                {0x00, 0x00, 0x00, '0'}, {0x00, 0x00, 0xAA, '1'}, {0x00, 0xAA, 0x00, '2'}, {0x00, 0xAA, 0xAA, '3'},
+                {0xAA, 0x00, 0x00, '4'}, {0xAA, 0x00, 0xAA, '5'}, {0xFF, 0xAA, 0x00, '6'}, {0xAA, 0xAA, 0xAA, '7'},
+                {0x55, 0x55, 0x55, '8'}, {0x55, 0x55, 0xFF, '9'}, {0x55, 0xFF, 0x55, 'a'}, {0x55, 0xFF, 0xFF, 'b'},
+                {0xFF, 0x55, 0x55, 'c'}, {0xFF, 0x55, 0xFF, 'd'}, {0xFF, 0xFF, 0x55, 'e'}, {0xFF, 0xFF, 0xFF, 'f'}
+        };
+        int best = Integer.MAX_VALUE;
+        char code = 'f';
+        for (int[] c : palette) {
+            int dr = r - c[0];
+            int dg = g - c[1];
+            int db = b - c[2];
+            int dist = dr * dr + dg * dg + db * db;
+            if (dist < best) {
+                best = dist;
+                code = (char) c[3];
+            }
+        }
+        return code;
     }
 
     /** Works natively with PNX Position/Vector3; reflection only accepts legacy location-shaped arguments during migration. */

@@ -1359,11 +1359,9 @@ public class BrushLootGuiManager {
     }
 
     private void openLater(Player player, FakeInventory inv) {
-        plugin.getServer().getScheduler().scheduleTask(plugin, () -> {
-            if (player.isOnline()) {
-                Pnx.open(player, inv);
-            }
-        });
+        if (player != null && player.isOnline()) {
+            Pnx.open(player, inv);
+        }
     }
 
     /**

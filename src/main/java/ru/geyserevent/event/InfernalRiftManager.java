@@ -93,6 +93,7 @@ public class InfernalRiftManager {
     private Location bossHomeLocation;
     private UUID bossUuid;
     private UUID villagerUuid;
+    private EntityLiving excavationNpc;
     private double bossCurrentHealth;
     private double bossMaxHealth;
 
@@ -762,6 +763,7 @@ public class InfernalRiftManager {
             this.brushCountdownSeconds = cfg.getExcavationBrushIntervalSeconds();
             this.brushReadyToClaim = false;
             EntityLiving villager = spawnExcavationVillager(this.bossHomeLocation);
+            this.excavationNpc = villager;
             this.villagerUuid = villager == null ? null : villager.getUniqueId();
 
             broadcastEventStart();
@@ -778,6 +780,7 @@ public class InfernalRiftManager {
             this.brushReadyToClaim = false;
             this.reagentSproutCooldownSeconds = getDynamicReagentSproutIntervalSeconds();
             EntityLiving alchemist = spawnAlchemistNpc(this.bossHomeLocation);
+            this.excavationNpc = alchemist;
             this.villagerUuid = alchemist == null ? null : alchemist.getUniqueId();
 
             broadcastEventStart();
@@ -868,23 +871,17 @@ public class InfernalRiftManager {
             activeTickTask.cancel();
         }
 
-        activeTickTask = new NukkitRunnable() {
-            @Override
-            public void run() {
+        activeTickTask = Pnx.repeat(plugin, () -> {
+            try {
                 if (!active || defeated) {
-                    cancel();
                     return;
                 }
-
                 secondsElapsed++;
                 PluginConfig cfg = plugin.getPluginConfig();
                 long now = System.currentTimeMillis() / 1000L;
-
-                // Каждые 5 минут (300 сек.) отправляем сообщение в чат о том, что идёт ивент!
                 if (secondsElapsed > 0 && secondsElapsed % 300 == 0 && getSecondsRemainingInEvent() >= 30) {
                     broadcastOngoingEventReminder();
                 }
-
                 if (activeEventType == EventType.BEACH_EXCAVATION) {
                     tickBeachExcavation(cfg, now);
                 } else if (activeEventType == EventType.ALCHEMIST_CAULDRON) {
@@ -892,8 +889,9 @@ public class InfernalRiftManager {
                 } else {
                     tickInfernalRift(cfg, now);
                 }
+            } catch (Throwable ignored) {
             }
-        }.runTaskTimer(plugin, 20L, 20L);
+        }, 20, 20);
     }
 
     private void tickBeachExcavation(PluginConfig cfg, long now) {
@@ -1498,6 +1496,7 @@ public class InfernalRiftManager {
             Pnx.remove(villager);
         }
         villagerUuid = null;
+        excavationNpc = null;
     }
 
     private void setEventChunksForceLoaded(Location center, boolean forceLoaded) {
@@ -1945,6 +1944,9 @@ public class InfernalRiftManager {
         if (entity == null) {
             return false;
         }
+        if (excavationNpc != null && excavationNpc == entity) {
+            return true;
+        }
         if (villagerUuid != null && villagerUuid.equals(entity.getUniqueId())) {
             return true;
         }
@@ -1963,12 +1965,28 @@ public class InfernalRiftManager {
     }
 
     public EntityLiving getExcavationVillagerEntity() {
-        if (villagerUuid == null) {
+        if (Pnx.alive(excavationNpc)) {
+            return excavationNpc;
+        }
+        if (villagerUuid != null) {
+            Entity ent = Bukkit.getEntity(villagerUuid);
+            if (ent instanceof EntityLiving living) {
+                excavationNpc = living;
+                return living;
+            }
+        }
+        if (bossHomeLocation == null || bossHomeLocation.getLevel() == null) {
             return null;
         }
-        Entity ent = Bukkit.getEntity(villagerUuid);
-        if (ent instanceof EntityLiving living) {
-            return living;
+        try {
+            for (Entity ent : bossHomeLocation.getLevel().getEntities()) {
+                if (ent instanceof EntityLiving living && isExcavationVillager(living)) {
+                    excavationNpc = living;
+                    villagerUuid = living.getUniqueId();
+                    return living;
+                }
+            }
+        } catch (Throwable ignored) {
         }
         return null;
     }
