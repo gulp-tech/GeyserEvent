@@ -214,9 +214,18 @@ public final class PnxChestGuis {
     private static boolean openWindow(Player player, Session session) {
         allowContainers(player);
         fill(session.view, session.source);
+        int src = countItems(session.source);
+        int dst = countItems(session.view);
+        try {
+            if (session.view.getHolder() instanceof BlockEntityChest named) {
+                named.setName(src + "/" + dst + " " + (session.source.getTitle() == null ? "" : session.source.getTitle()));
+                spawnTile(player, named);
+            }
+        } catch (Throwable ignored) {
+        }
         try {
             player.sendMessage(ru.geyserevent.util.ColorUtil.color(
-                    "&e┠ &7меню " + countItems(session.source) + " шт, сундук " + countItems(session.view) + " шт"));
+                    "&e┠ &7меню " + src + " шт, сундук " + dst + " шт"));
         } catch (Throwable ignored) {
         }
         int windowId = -1;
@@ -293,13 +302,14 @@ public final class PnxChestGuis {
             for (int i = 0; i < size; i++) {
                 slots.add(networkItem(view.getUnclonedItem(i)));
             }
-            sendContent(player, id, slots, ContainerEnumName.LEVEL_ENTITY_CONTAINER);
+            // Bedrock 1.26 BDS writes FullContainerName 0 (UNKNOWN), not LEVEL_ENTITY (7).
+            sendContent(player, id, slots, ContainerEnumName.UNKNOWN);
             for (int i = 0; i < size; i++) {
                 InventorySlotPacket slot = new InventorySlotPacket();
                 slot.setContainerID(id);
                 slot.setSlot(i);
                 slot.setItem(slots.get(i));
-                slot.setFullContainerName(new FullContainerName(ContainerEnumName.LEVEL_ENTITY_CONTAINER, null));
+                slot.setFullContainerName(new FullContainerName(ContainerEnumName.UNKNOWN, null));
                 try {
                     slot.setStorageItem(ItemData.AIR);
                 } catch (Throwable ignored) {
