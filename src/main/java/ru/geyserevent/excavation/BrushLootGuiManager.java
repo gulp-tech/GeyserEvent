@@ -184,7 +184,7 @@ public class BrushLootGuiManager {
     }
 
     public void openMainMenu(Player player) {
-        openMainMenuChest(player);
+        openMainMenuForm(player);
     }
 
     @SuppressWarnings("unused")
@@ -239,7 +239,19 @@ public class BrushLootGuiManager {
     }
 
     public void openEventList(Player player, GuiKind kind) {
-        openEventListChest(player, kind);
+        boolean loot = kind == GuiKind.LOOT;
+        PnxForms.menu(player, loot ? "&8Настройка лута" : "&8Настройка шансов",
+                "&7Режим: &e" + (loot ? "лут" : "шансы"),
+                List.of(
+                        PnxForms.btn("&e« Лут или шансы", () -> openMainMenu(player)),
+                        PnxForms.btn("&#FFD614Пляжные Раскопки", () -> openExcavationMenu(player, kind)),
+                        PnxForms.btn("&#C850FFКотёл Алхимика", () -> openCauldronMenu(player, kind)),
+                        PnxForms.btn("&#FFB81CШахта Древних", () -> openMineMenu(player, kind)),
+                        PnxForms.btn("&cНовый год", () -> openNewyearMenu(player, kind)),
+                        PnxForms.btn("&#7DF9FFГейзер", () -> openGeyserMenu(player, kind)),
+                        PnxForms.btn("&bРыбалка", () -> openFishingMenu(player, kind))
+                ));
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
     }
 
     @SuppressWarnings("deprecation")
@@ -363,7 +375,7 @@ public class BrushLootGuiManager {
 
     private void openCategoryMenu(Player player, LootCategory category, GuiKind kind, String icon, String borderMat,
                                   String title, String invTitle, List<String> extraLore) {
-        openCategoryMenuChest(player, category, kind, icon, borderMat, title, invTitle, extraLore);
+        openCategoryMenuForm(player, category, kind, icon, borderMat, title, invTitle, extraLore);
     }
 
     @SuppressWarnings("unused")
@@ -417,7 +429,7 @@ public class BrushLootGuiManager {
     }
 
     public void openGeyserMenu(Player player, GuiKind kind) {
-        openGeyserMenuChest(player, kind);
+        openGeyserMenuForm(player, kind);
     }
 
     @SuppressWarnings("unused")
@@ -472,7 +484,7 @@ public class BrushLootGuiManager {
     }
 
     public void openNewyearMenu(Player player, GuiKind kind) {
-        openNewyearMenuChest(player, kind);
+        openNewyearMenuForm(player, kind);
     }
 
     @SuppressWarnings("unused")
@@ -532,7 +544,7 @@ public class BrushLootGuiManager {
     }
 
     public void openFlatLootMenu(Player player, String path, String title, String icon, boolean yamlList, GuiKind kind, int page) {
-        openFlatLootMenuChest(player, path, title, icon, yamlList, kind, page);
+        openFlatLootMenuForm(player, path, title, icon, yamlList, kind, page);
     }
 
     @SuppressWarnings("unused")
@@ -881,7 +893,7 @@ public class BrushLootGuiManager {
     }
 
     public void openTierMenu(Player player, BrushTier tier, LootCategory category, GuiKind kind, int page) {
-        openTierMenuChest(player, tier, category, kind, page);
+        openTierMenuForm(player, tier, category, kind, page);
     }
 
     @SuppressWarnings("unused")

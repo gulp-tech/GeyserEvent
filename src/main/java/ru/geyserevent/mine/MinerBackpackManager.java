@@ -761,7 +761,11 @@ public class MinerBackpackManager {
     }
 
     public void openForgeAndBackpackMenu(Player player) {
-        openForgeAndBackpackMenuChest(player);
+        openForgeAndBackpackMenuForm(player);
+        try {
+            player.sendMessage(ColorUtil.color("&e┠ &fКузница: выберите действие на форме."));
+        } catch (Throwable ignored) {
+        }
     }
 
     @SuppressWarnings("unused")

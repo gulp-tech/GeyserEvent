@@ -860,7 +860,7 @@ public final class NewYearEventManager {
 
     @SuppressWarnings("deprecation")
     public void openExchangeMenu(Player player) {
-        openExchangeMenuChest(player);
+        openExchangeMenuForm(player);
     }
 
     @SuppressWarnings("unused")

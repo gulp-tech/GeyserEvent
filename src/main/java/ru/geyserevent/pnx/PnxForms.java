@@ -3,12 +3,13 @@ package ru.geyserevent.pnx;
 import org.powernukkitx.Player;
 import org.powernukkitx.Server;
 import org.powernukkitx.form.window.SimpleForm;
+import org.powernukkitx.plugin.Plugin;
 import ru.geyserevent.util.ColorUtil;
 
 import java.util.List;
 
 /**
- * Bedrock modal forms. FakeInventory chests often never open on PNX+AnyVersion.
+ * Bedrock modal forms. Chest GUIs on this PNX build never show items.
  */
 public final class PnxForms {
 
@@ -20,9 +21,16 @@ public final class PnxForms {
             return;
         }
         try {
-            player.getTopWindow().ifPresent(player::removeWindow);
-            player.forceClientCloseInventory();
-            player.setFakeInventoryOpen(false);
+            player.closeFormWindows();
+        } catch (Throwable ignored) {
+        }
+        try {
+            player.getTopWindow().ifPresent(top -> {
+                try {
+                    player.removeWindow(top);
+                } catch (Throwable ignored) {
+                }
+            });
         } catch (Throwable ignored) {
         }
         SimpleForm form = new SimpleForm(plain(title), plain(content));
@@ -41,15 +49,32 @@ public final class PnxForms {
                 });
             }
         }
-        try {
-            Server.getInstance().getScheduler().scheduleDelayedTask(() -> {
-                if (player.isOnline()) {
+        Runnable send = () -> {
+            if (!player.isOnline()) {
+                return;
+            }
+            try {
+                player.sendForm(form);
+            } catch (Throwable ignored) {
+                try {
                     form.send(player);
+                } catch (Throwable ignored2) {
                 }
-            }, 1);
+            }
+        };
+        Plugin plugin = null;
+        try {
+            plugin = Server.getInstance().getPluginManager().getPlugin("GeyserEvent");
         } catch (Throwable ignored) {
-            form.send(player);
         }
+        if (plugin != null) {
+            try {
+                Server.getInstance().getScheduler().scheduleDelayedTask(plugin, send, 1);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        send.run();
     }
 
     public static Btn btn(String text, Runnable action) {
