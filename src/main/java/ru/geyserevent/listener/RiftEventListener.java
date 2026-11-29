@@ -440,6 +440,9 @@ public class RiftEventListener implements Listener {
         if (openedInv instanceof org.powernukkitx.inventory.fake.FakeInventory) {
             return;
         }
+        if (ru.geyserevent.pnx.PnxChestGuis.isSessionInventory(openedInv)) {
+            return;
+        }
         if (openedInv instanceof TradeInventory
                 && plugin.getAncientMineManager() != null
                 && plugin.getAncientMineManager().isPlayerInsideMineZone(player.getLocation())) {
