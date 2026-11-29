@@ -767,6 +767,32 @@ public class MinerBackpackManager {
         int carried = countCarriedMineItems(player);
         int points = getForgePoints(uuid);
         int mined = getTotalMined(uuid);
+        ru.geyserevent.pnx.PnxForms.menu(player, "&8Кузница Древних и Рюкзак",
+                "&fРюкзак ур. " + level + "  &7вместимость " + carried + "/" + cap
+                        + "\n&fОчки кузни: &6" + points + "  &7вскопано " + mined,
+                java.util.List.of(
+                        ru.geyserevent.pnx.PnxForms.btn("&6Переплавить всю руду", () -> {
+                            smeltAllPlayerOres(player);
+                            openForgeAndBackpackMenu(player);
+                        }),
+                        ru.geyserevent.pnx.PnxForms.btn("&dРасколоть Древние Жеоды", () -> {
+                            crackAllPlayerGeodes(player);
+                            openForgeAndBackpackMenu(player);
+                        }),
+                        ru.geyserevent.pnx.PnxForms.btn("&eПрокачать рюкзак", () -> {
+                            upgradePlayerBackpack(player);
+                            openForgeAndBackpackMenu(player);
+                        })
+                ));
+    }
+
+    public void openForgeAndBackpackMenuChest(Player player) {
+        UUID uuid = player.getUniqueId();
+        int level = getBackpackLevel(uuid);
+        int cap = getBackpackCapacity(uuid);
+        int carried = countCarriedMineItems(player);
+        int points = getForgePoints(uuid);
+        int mined = getTotalMined(uuid);
 
         FakeInventory inv = Pnx.menu(ColorUtil.color("&8Кузница Древних и Рюкзак"), 27, (clicker, slot, incoming) -> {
             if (slot == 11) {

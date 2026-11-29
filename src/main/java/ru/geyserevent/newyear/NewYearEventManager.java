@@ -838,6 +838,18 @@ public final class NewYearEventManager {
     @SuppressWarnings("deprecation")
     public void openExchangeMenu(Player player) {
         sanitizePlayer(player);
+        ru.geyserevent.pnx.PnxForms.menu(player, "&8Обмен подарков",
+                "&7Нужен шалкер-подарок нужной редкости.",
+                java.util.List.of(
+                        ru.geyserevent.pnx.PnxForms.btn("&fОбычный подарок", () -> exchangeOne(player, "common")),
+                        ru.geyserevent.pnx.PnxForms.btn("&9Редкий подарок", () -> exchangeOne(player, "rare")),
+                        ru.geyserevent.pnx.PnxForms.btn("&dЭпический подарок", () -> exchangeOne(player, "epic")),
+                        ru.geyserevent.pnx.PnxForms.btn("&6Легендарный подарок", () -> exchangeOne(player, "legendary"))
+                ));
+    }
+
+    public void openExchangeMenuChest(Player player) {
+        sanitizePlayer(player);
         FakeInventory inv = Pnx.menu(ColorUtil.color("&8Обмен подарков"), 27, (clicker, slot, incoming) -> {
             String rarity = switch (slot) {
                 case 10 -> "common";

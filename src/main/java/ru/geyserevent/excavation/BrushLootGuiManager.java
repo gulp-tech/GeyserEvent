@@ -3,6 +3,7 @@ package ru.geyserevent.excavation;
 import ru.geyserevent.shim.*;
 
 import ru.geyserevent.pnx.Pnx;
+import ru.geyserevent.pnx.PnxForms;
 
 import org.powernukkitx.Server;
 import org.powernukkitx.level.Sound;
@@ -182,8 +183,18 @@ public class BrushLootGuiManager {
         return slot >= 0 && slot < top.getSize();
     }
 
-    @SuppressWarnings("deprecation")
     public void openMainMenu(Player player) {
+        PnxForms.menu(player, "&8Что настраиваем?",
+                "&7Лут — какие предметы падают.\n&7Шансы — проценты и редкость.",
+                List.of(
+                        PnxForms.btn("&aНастройка лута", () -> openEventList(player, GuiKind.LOOT)),
+                        PnxForms.btn("&6Настройка шансов", () -> openEventList(player, GuiKind.CHANCES))
+                ));
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+    }
+
+    @SuppressWarnings("deprecation")
+    public void openMainMenuChest(Player player) {
         FakeInventory inv = createGui(new HubHolder(), 27, ColorUtil.color("&8Что настраиваем?"));
         Item filler = createButton("minecraft:gray_stained_glass_pane", "&7", List.of());
         for (int i = 0; i < 27; i++) {
@@ -222,8 +233,26 @@ public class BrushLootGuiManager {
         Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
     }
 
-    @SuppressWarnings("deprecation")
     public void openEventList(Player player, GuiKind kind) {
+        boolean loot = kind == GuiKind.LOOT;
+        String mode = loot ? "лут" : "шансы";
+        PnxForms.menu(player, loot ? "&8Настройка лута" : "&8Настройка шансов",
+                "&7Режим: &e" + mode,
+                List.of(
+                        PnxForms.btn("&e« Лут или шансы", () -> openMainMenu(player)),
+                        PnxForms.btn("&#FFD614Пляжные Раскопки", () -> openExcavationMenu(player, kind)),
+                        PnxForms.btn("&7  обычная / эпик / легенда раскопок", () -> openExcavationMenu(player, kind)),
+                        PnxForms.btn("&#C850FFКотёл Алхимика", () -> openCauldronMenu(player, kind)),
+                        PnxForms.btn("&#FFB81CШахта Древних", () -> openMineMenu(player, kind)),
+                        PnxForms.btn("&cНовый год", () -> openNewyearMenu(player, kind)),
+                        PnxForms.btn("&#7DF9FFГейзер", () -> openGeyserMenu(player, kind)),
+                        PnxForms.btn("&bРыбалка", () -> openFishingMenu(player, kind))
+                ));
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+    }
+
+    @SuppressWarnings("deprecation")
+    public void openEventListChest(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
         FakeInventory inv = createGui(
                 new MainMenuHolder(kind),
@@ -341,8 +370,24 @@ public class BrushLootGuiManager {
                 List.of("&7Лут удочек трёх редкостей."));
     }
 
-    @SuppressWarnings("deprecation")
     private void openCategoryMenu(Player player, LootCategory category, GuiKind kind, String icon, String borderMat,
+                                  String title, String invTitle, List<String> extraLore) {
+        boolean loot = kind == GuiKind.LOOT;
+        PnxForms.menu(player, (loot ? "&8Лут: " : "&8Шансы: ") + title,
+                String.join("\n", extraLore),
+                List.of(
+                        PnxForms.btn("&fОбычная", () -> openTierMenu(player, BrushTier.COMMON, category, kind)),
+                        PnxForms.btn("&dЭпическая", () -> openTierMenu(player, BrushTier.EPIC, category, kind)),
+                        PnxForms.btn("&6Легендарная", () -> openTierMenu(player, BrushTier.LEGENDARY, category, kind)),
+                        PnxForms.btn(loot ? "&6Перейти к шансам" : "&aПерейти к луту",
+                                () -> openCategoryByKind(player, category, loot ? GuiKind.CHANCES : GuiKind.LOOT)),
+                        PnxForms.btn("&e« К списку ивентов", () -> openEventList(player, kind))
+                ));
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void openCategoryMenuChest(Player player, LootCategory category, GuiKind kind, String icon, String borderMat,
                                   String title, String invTitle, List<String> extraLore) {
         boolean loot = kind == GuiKind.LOOT;
         FakeInventory inv = createGui(
@@ -374,8 +419,23 @@ public class BrushLootGuiManager {
         Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
     }
 
-    @SuppressWarnings("deprecation")
     public void openGeyserMenu(Player player, GuiKind kind) {
+        boolean loot = kind == GuiKind.LOOT;
+        PnxForms.menu(player, loot ? "&8Лут: Гейзер" : "&8Шансы: Гейзер",
+                "&7Одна редкость на весь ивент. Выберите пул.",
+                List.of(
+                        PnxForms.btn("&fОбычный пул", () -> openFlatLootMenu(player, "wind.loot.common", "Гейзер · обычный", "minecraft:magma_block", false, kind)),
+                        PnxForms.btn("&9Редкий пул", () -> openFlatLootMenu(player, "wind.loot.rare", "Гейзер · редкий", "minecraft:magma_block", false, kind)),
+                        PnxForms.btn("&dЭпический пул", () -> openFlatLootMenu(player, "wind.loot.epic", "Гейзер · эпик", "minecraft:magma_block", false, kind)),
+                        PnxForms.btn("&6Легендарный пул", () -> openFlatLootMenu(player, "wind.loot.legendary", "Гейзер · легенда", "minecraft:magma_block", false, kind)),
+                        PnxForms.btn(loot ? "&6К шансам" : "&aК луту", () -> openGeyserMenu(player, loot ? GuiKind.CHANCES : GuiKind.LOOT)),
+                        PnxForms.btn("&e« К списку ивентов", () -> openEventList(player, kind))
+                ));
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+    }
+
+    @SuppressWarnings("deprecation")
+    public void openGeyserMenuChest(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
         FakeInventory inv = createGui(
                 new WindMenuHolder(kind),
@@ -409,8 +469,23 @@ public class BrushLootGuiManager {
         openLater(player, inv);
     }
 
-    @SuppressWarnings("deprecation")
     public void openNewyearMenu(Player player, GuiKind kind) {
+        boolean loot = kind == GuiKind.LOOT;
+        PnxForms.menu(player, loot ? "&8Лут: Новый год" : "&8Шансы: Новый год",
+                "&7Цвет шалкера = редкость подарка.",
+                List.of(
+                        PnxForms.btn("&fОбычный", () -> openFlatLootMenu(player, "newyear.loot.common", "Новый год · обычный", "minecraft:white_shulker_box", false, kind)),
+                        PnxForms.btn("&9Редкий", () -> openFlatLootMenu(player, "newyear.loot.rare", "Новый год · редкий", "minecraft:light_blue_shulker_box", false, kind)),
+                        PnxForms.btn("&dЭпический", () -> openFlatLootMenu(player, "newyear.loot.epic", "Новый год · эпик", "minecraft:magenta_shulker_box", false, kind)),
+                        PnxForms.btn("&6Легендарный", () -> openFlatLootMenu(player, "newyear.loot.legendary", "Новый год · легенда", "minecraft:red_shulker_box", false, kind)),
+                        PnxForms.btn(loot ? "&6К шансам" : "&aК луту", () -> openNewyearMenu(player, loot ? GuiKind.CHANCES : GuiKind.LOOT)),
+                        PnxForms.btn("&e« К списку ивентов", () -> openEventList(player, kind))
+                ));
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+    }
+
+    @SuppressWarnings("deprecation")
+    public void openNewyearMenuChest(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
         FakeInventory inv = createGui(
                 new NewyearMenuHolder(kind),
@@ -449,8 +524,46 @@ public class BrushLootGuiManager {
         openFlatLootMenu(player, path, title, icon, yamlList, kind, 0);
     }
 
-    @SuppressWarnings("deprecation")
     public void openFlatLootMenu(Player player, String path, String title, String icon, boolean yamlList, GuiKind kind, int page) {
+        boolean loot = kind == GuiKind.LOOT;
+        List<FlatLootEntry> preview = readFlatLoot(new FlatLootHolder(path, title, icon, yamlList, kind, 0));
+        int pages = Math.max(1, (preview.size() + VanillaEventLoot.PAGE_SIZE - 1) / VanillaEventLoot.PAGE_SIZE);
+        int safePage = Math.max(0, Math.min(page, pages - 1));
+        int from = safePage * VanillaEventLoot.PAGE_SIZE;
+        int to = Math.min(from + VanillaEventLoot.PAGE_SIZE, preview.size());
+        List<PnxForms.Btn> buttons = new ArrayList<>();
+        for (int i = from; i < to; i++) {
+            FlatLootEntry e = preview.get(i);
+            String name = e.stack() != null && e.stack().getCustomName() != null && !e.stack().getCustomName().isBlank()
+                    ? e.stack().getCustomName() : (e.material == null ? "предмет" : e.material);
+            buttons.add(PnxForms.btn("&f" + name + " &7· &a" + (int) e.chance + "%", () -> openFlatLootMenu(player, path, title, icon, yamlList, kind, safePage)));
+        }
+        if (loot) {
+            buttons.add(PnxForms.btn("&aДобавить предмет из руки", () -> {
+                Item hand = player.getInventory().getItemInMainHand();
+                if (hand == null || Pnx.isAir(hand)) {
+                    player.sendMessage(ColorUtil.color("&e┠ &cВозьмите предмет в руку."));
+                } else {
+                    addFlatLoot(player, new FlatLootHolder(path, title, icon, yamlList, kind, safePage), hand);
+                }
+                openFlatLootMenu(player, path, title, icon, yamlList, kind, safePage);
+            }));
+        }
+        buttons.add(PnxForms.btn(loot ? "&6К шансам" : "&aК предметам",
+                () -> openFlatLootMenu(player, path, title, icon, yamlList, loot ? GuiKind.CHANCES : GuiKind.LOOT, safePage)));
+        if (path.startsWith("wind.loot.")) {
+            buttons.add(PnxForms.btn("&e« Назад", () -> openGeyserMenu(player, kind)));
+        } else if (path.startsWith("newyear.loot.")) {
+            buttons.add(PnxForms.btn("&e« Назад", () -> openNewyearMenu(player, kind)));
+        } else {
+            buttons.add(PnxForms.btn("&e« Назад", () -> openEventList(player, kind)));
+        }
+        PnxForms.menu(player, (loot ? "&8Лут: " : "&8Шансы: ") + title, "&7Таблица лута.", buttons);
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+    }
+
+    @SuppressWarnings("deprecation")
+    public void openFlatLootMenuChest(Player player, String path, String title, String icon, boolean yamlList, GuiKind kind, int page) {
         boolean loot = kind == GuiKind.LOOT;
         List<FlatLootEntry> preview = readFlatLoot(new FlatLootHolder(path, title, icon, yamlList, kind, 0));
         int pages = Math.max(1, (preview.size() + VanillaEventLoot.PAGE_SIZE - 1) / VanillaEventLoot.PAGE_SIZE);
@@ -764,8 +877,68 @@ public class BrushLootGuiManager {
         openTierMenu(player, tier, category, kind, 0);
     }
 
-    @SuppressWarnings("deprecation")
     public void openTierMenu(Player player, BrushTier tier, LootCategory category, GuiKind kind, int page) {
+        BrushLootManager mgr = plugin.getBrushLootManager();
+        String titleLabel = mgr.getCategoryItemTitle(tier, category);
+        boolean loot = kind == GuiKind.LOOT;
+        List<BrushLootManager.BrushLootEntry> entries = mgr.getLootEntries(tier, category);
+        int pages = Math.max(1, (entries.size() + VanillaEventLoot.PAGE_SIZE - 1) / VanillaEventLoot.PAGE_SIZE);
+        int safePage = Math.max(0, Math.min(page, pages - 1));
+        int from = safePage * VanillaEventLoot.PAGE_SIZE;
+        int to = Math.min(from + VanillaEventLoot.PAGE_SIZE, entries.size());
+        List<PnxForms.Btn> buttons = new ArrayList<>();
+        for (int i = from; i < to; i++) {
+            BrushLootManager.BrushLootEntry entry = entries.get(i);
+            final int index = i;
+            String name = entry.item() == null ? "предмет" : (entry.item().getCustomName() == null || entry.item().getCustomName().isBlank()
+                    ? entry.item().getId() : entry.item().getCustomName());
+            buttons.add(PnxForms.btn("&f" + name + " &7· &a" + entry.chance() + "%" + (loot ? " &cудалить" : " &e+5%"), () -> {
+                if (loot) {
+                    mgr.removeLootItem(tier, index + 1, category);
+                } else {
+                    mgr.updateLootEntryChance(tier, index, entry.chance() + 5.0, category);
+                }
+                openTierMenu(player, tier, category, kind, safePage);
+            }));
+        }
+        if (loot) {
+            buttons.add(PnxForms.btn("&aДобавить предмет из руки", () -> {
+                Item hand = player.getInventory().getItemInMainHand();
+                if (hand == null || Pnx.isAir(hand)) {
+                    player.sendMessage(ColorUtil.color("&e┠ &cВозьмите предмет в руку."));
+                    openTierMenu(player, tier, category, kind, safePage);
+                    return;
+                }
+                mgr.addLootItem(tier, hand.clone(), 25.0, category);
+                openTierMenu(player, tier, category, kind, safePage);
+            }));
+            buttons.add(PnxForms.btn("&6К шансам этой редкости", () -> openTierMenu(player, tier, category, GuiKind.CHANCES, safePage)));
+        } else {
+            buttons.add(PnxForms.btn("&aВес +5%", () -> {
+                mgr.setTierWeight(tier, mgr.getTierWeight(tier, category) + 5.0, category);
+                openTierMenu(player, tier, category, kind, safePage);
+            }));
+            buttons.add(PnxForms.btn("&cВес -5%", () -> {
+                mgr.setTierWeight(tier, mgr.getTierWeight(tier, category) - 5.0, category);
+                openTierMenu(player, tier, category, kind, safePage);
+            }));
+            buttons.add(PnxForms.btn("&aК предметам этой редкости", () -> openTierMenu(player, tier, category, GuiKind.LOOT, safePage)));
+        }
+        if (safePage > 0) {
+            buttons.add(PnxForms.btn("&e« Страница " + safePage, () -> openTierMenu(player, tier, category, kind, safePage - 1)));
+        }
+        if (safePage < pages - 1) {
+            buttons.add(PnxForms.btn("&eСтраница " + (safePage + 2) + " »", () -> openTierMenu(player, tier, category, kind, safePage + 1)));
+        }
+        buttons.add(PnxForms.btn("&e« Назад", () -> openCategoryByKind(player, category, kind)));
+        PnxForms.menu(player, (loot ? "&8Лут: " : "&8Шансы: ") + titleLabel,
+                loot ? "&7Предмет в руке + кнопка «добавить»." : "&7Вес редкости и шансы предметов.",
+                buttons);
+        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+    }
+
+    @SuppressWarnings("deprecation")
+    public void openTierMenuChest(Player player, BrushTier tier, LootCategory category, GuiKind kind, int page) {
         BrushLootManager mgr = plugin.getBrushLootManager();
         String titleLabel = mgr.getCategoryItemTitle(tier, category);
         boolean loot = kind == GuiKind.LOOT;
