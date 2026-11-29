@@ -119,12 +119,59 @@ public final class PnxChestGuis {
         if (level == null) {
             return null;
         }
-        int[] spot = findSpot(level, player.getFloorX(), player.getFloorY(), player.getFloorZ());
+        boolean wide = source.getSize() > 27;
+        int[] spot = findSpot(level, player.getFloorX(), player.getFloorY(), player.getFloorZ(), wide);
         int x = spot[0];
         int y = spot[1];
         int z = spot[2];
         Block firstOld = copyBlock(level.getBlock(x, y, z));
         Block aboveOld = copyBlock(level.getBlock(x, y + 1, z));
+        Block secondOld = wide ? copyBlock(level.getBlock(x + 1, y, z)) : null;
+        putChest(level, x, y, z);
+        if (wide) {
+            putChest(level, x + 1, y, z);
+        }
+        clearAbove(level, x, y, z);
+        if (wide) {
+            clearAbove(level, x + 1, y, z);
+        }
+        BlockEntityChest chest = chestAt(level, x, y, z);
+        if (chest == null) {
+            Block at = level.getBlock(x, y, z);
+            rollback(level, x, y, z, firstOld, aboveOld, wide, secondOld);
+            throw new IllegalStateException("нет BlockEntity, блок=" + (at == null ? "null" : at.getId()));
+        }
+        try {
+            chest.unpair();
+        } catch (Throwable ignored) {
+        }
+        if (wide) {
+            BlockEntityChest pair = chestAt(level, x + 1, y, z);
+            if (pair != null) {
+                try {
+                    chest.pairWith(pair);
+                    pair.pairWith(chest);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        try {
+            chest.setName(source.getTitle() == null ? "" : source.getTitle());
+        } catch (Throwable ignored) {
+        }
+        spawnTile(player, chest);
+        Inventory view = chest.getInventory();
+        if (view == null) {
+            rollback(level, x, y, z, firstOld, aboveOld, wide, secondOld);
+            return null;
+        }
+        fill(view, source);
+        Session session = new Session(source, view, level, x, y, z, wide, firstOld, aboveOld, secondOld);
+        SESSIONS.put(player.getUniqueId(), session);
+        return session;
+    }
+
+    private static void putChest(Level level, int x, int y, int z) {
         Block chestBlock = Block.get("minecraft:chest");
         if (chestBlock == null) {
             throw new IllegalStateException("Block.get(chest) = null");
@@ -136,45 +183,29 @@ public final class PnxChestGuis {
         if (!ok) {
             throw new IllegalStateException("setBlock вернул false @ " + x + " " + y + " " + z);
         }
+    }
+
+    private static void clearAbove(Level level, int x, int y, int z) {
         if (!isReplaceable(level.getBlock(x, y + 1, z))) {
             try {
                 level.setBlock(x, y + 1, z, Block.get("minecraft:air"), true, true);
             } catch (Throwable ignored) {
             }
         }
-        BlockEntityChest chest = chestAt(level, x, y, z);
-        if (chest == null) {
-            Block at = level.getBlock(x, y, z);
-            rollback(level, x, y, z, firstOld, aboveOld);
-            throw new IllegalStateException("нет BlockEntity, блок=" + (at == null ? "null" : at.getId()));
-        }
-        try {
-            chest.unpair();
-        } catch (Throwable ignored) {
-        }
-        try {
-            chest.setName(source.getTitle() == null ? "" : source.getTitle());
-        } catch (Throwable ignored) {
-        }
+    }
+
+    private static void spawnTile(Player player, BlockEntityChest chest) {
         try {
             if (chest instanceof BlockEntitySpawnable spawnable) {
                 spawnable.spawnTo(player);
             }
         } catch (Throwable ignored) {
         }
-        Inventory view = chest.getInventory();
-        if (view == null) {
-            rollback(level, x, y, z, firstOld, aboveOld);
-            return null;
-        }
-        fill(view, source);
-        Session session = new Session(source, view, level, x, y, z, firstOld, aboveOld);
-        SESSIONS.put(player.getUniqueId(), session);
-        return session;
     }
 
     private static boolean openWindow(Player player, Session session) {
         allowContainers(player);
+        fill(session.view, session.source);
         int windowId = -1;
         try {
             windowId = player.addWindow(session.view, null);
@@ -193,16 +224,19 @@ public final class PnxChestGuis {
         if (windowId < 0) {
             return false;
         }
+        fill(session.view, session.source);
+        pushContents(player, session.view);
         Plugin plugin = plugin();
         if (plugin != null) {
-            Pnx.later(plugin, () -> {
-                if (!player.isOnline() || SESSIONS.get(player.getUniqueId()) != session) {
-                    return;
-                }
-                pushContents(player, session.view);
-            }, 2);
-        } else {
-            pushContents(player, session.view);
+            for (int delay : new int[]{2, 8}) {
+                Pnx.later(plugin, () -> {
+                    if (!player.isOnline() || SESSIONS.get(player.getUniqueId()) != session) {
+                        return;
+                    }
+                    fill(session.view, session.source);
+                    pushContents(player, session.view);
+                }, delay);
+            }
         }
         return true;
     }
@@ -237,35 +271,42 @@ public final class PnxChestGuis {
 
     private static void pushContents(Player player, Inventory view) {
         try {
-            view.sendContents(player);
-        } catch (Throwable ignored) {
-        }
-        try {
-            int n = view.getSize();
-            for (int i = 0; i < n; i++) {
-                view.sendSlot(i, player);
-            }
-        } catch (Throwable ignored) {
-        }
-        try {
             int id = player.getWindowId(view);
             if (id < 0) {
                 return;
             }
-            InventoryContentPacket packet = new InventoryContentPacket();
+            java.util.List<org.cloudburstmc.protocol.bedrock.data.inventory.ItemData> slots = new java.util.ArrayList<>();
             int size = view.getSize();
             for (int i = 0; i < size; i++) {
                 Item item = view.getUnclonedItem(i);
-                packet.getSlots().add(item == null ? Item.AIR.toNetwork() : item.toNetwork());
+                slots.add(item == null || item.isNull() ? Item.AIR.toNetwork() : item.toNetwork());
             }
-            packet.setContainerId(id);
-            packet.setFullContainerName(new FullContainerName(ContainerEnumName.INVENTORY_CONTAINER, null));
-            player.sendPacket(packet);
+            // Real chest / fake chest on Bedrock binds to LEVEL_ENTITY_CONTAINER.
+            // INVENTORY_CONTAINER is the player's own bag — that left the GUI empty.
+            sendContent(player, id, slots, ContainerEnumName.LEVEL_ENTITY_CONTAINER);
+            sendContent(player, id, slots, ContainerEnumName.BARREL_CONTAINER);
+            InventoryContentPacket raw = new InventoryContentPacket();
+            raw.getSlots().addAll(slots);
+            raw.setContainerId(id);
+            player.sendPacket(raw);
         } catch (Throwable ignored) {
         }
     }
 
-    private static int[] findSpot(Level level, int px, int py, int pz) {
+    private static void sendContent(
+            Player player,
+            int id,
+            java.util.List<org.cloudburstmc.protocol.bedrock.data.inventory.ItemData> slots,
+            ContainerEnumName name
+    ) {
+        InventoryContentPacket packet = new InventoryContentPacket();
+        packet.getSlots().addAll(slots);
+        packet.setContainerId(id);
+        packet.setFullContainerName(new FullContainerName(name, null));
+        player.sendPacket(packet);
+    }
+
+    private static int[] findSpot(Level level, int px, int py, int pz, boolean wide) {
         int[] dys = {2, 3, 1, 4, 5, 0};
         int[] dxs = {0, 1, -1, 0, 0};
         int[] dzs = {0, 0, 0, 1, -1};
@@ -280,7 +321,9 @@ public final class PnxChestGuis {
                     }
                 } catch (Throwable ignored) {
                 }
-                if (isReplaceable(level.getBlock(x, y, z)) && isReplaceable(level.getBlock(x, y + 1, z))) {
+                if (isReplaceable(level.getBlock(x, y, z)) && isReplaceable(level.getBlock(x, y + 1, z))
+                        && (!wide || (isReplaceable(level.getBlock(x + 1, y, z))
+                        && isReplaceable(level.getBlock(x + 1, y + 1, z))))) {
                     return new int[]{x, y, z};
                 }
             }
@@ -357,7 +400,8 @@ public final class PnxChestGuis {
         }
     }
 
-    private static void rollback(Level level, int x, int y, int z, Block firstOld, Block aboveOld) {
+    private static void rollback(Level level, int x, int y, int z, Block firstOld, Block aboveOld,
+                                 boolean wide, Block secondOld) {
         try {
             if (firstOld != null) {
                 level.setBlock(x, y, z, firstOld, true, true);
@@ -369,6 +413,14 @@ public final class PnxChestGuis {
                 level.setBlock(x, y + 1, z, aboveOld, true, true);
             }
         } catch (Throwable ignored) {
+        }
+        if (wide) {
+            try {
+                if (secondOld != null) {
+                    level.setBlock(x + 1, y, z, secondOld, true, true);
+                }
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -386,7 +438,8 @@ public final class PnxChestGuis {
             }
         } catch (Throwable ignored) {
         }
-        rollback(session.level, session.x, session.y, session.z, session.firstOld, session.aboveOld);
+        rollback(session.level, session.x, session.y, session.z, session.firstOld, session.aboveOld,
+                session.wide, session.secondOld);
     }
 
     private static Plugin plugin() {
@@ -441,8 +494,10 @@ public final class PnxChestGuis {
             int x,
             int y,
             int z,
+            boolean wide,
             Block firstOld,
-            Block aboveOld
+            Block aboveOld,
+            Block secondOld
     ) {
     }
 
