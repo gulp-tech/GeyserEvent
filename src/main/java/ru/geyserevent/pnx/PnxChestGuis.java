@@ -2,13 +2,16 @@ package ru.geyserevent.pnx;
 
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerEnumName;
 import org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName;
+import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryContentPacket;
+import org.cloudburstmc.protocol.bedrock.packet.InventorySlotPacket;
 import org.powernukkitx.Player;
 import org.powernukkitx.Server;
 import org.powernukkitx.block.Block;
 import org.powernukkitx.blockentity.BlockEntity;
 import org.powernukkitx.blockentity.BlockEntityChest;
 import org.powernukkitx.blockentity.BlockEntitySpawnable;
+import org.powernukkitx.inventory.BaseInventory;
 import org.powernukkitx.event.EventHandler;
 import org.powernukkitx.event.EventPriority;
 import org.powernukkitx.event.Listener;
@@ -196,8 +199,13 @@ public final class PnxChestGuis {
 
     private static void spawnTile(Player player, BlockEntityChest chest) {
         try {
-            if (chest instanceof BlockEntitySpawnable spawnable) {
+            if (!(chest instanceof BlockEntitySpawnable spawnable)) {
+                return;
+            }
+            if (player != null) {
                 spawnable.spawnTo(player);
+            } else {
+                spawnable.spawnToAll();
             }
         } catch (Throwable ignored) {
         }
@@ -206,6 +214,11 @@ public final class PnxChestGuis {
     private static boolean openWindow(Player player, Session session) {
         allowContainers(player);
         fill(session.view, session.source);
+        try {
+            player.sendMessage(ru.geyserevent.util.ColorUtil.color(
+                    "&e┠ &7меню " + countItems(session.source) + " шт, сундук " + countItems(session.view) + " шт"));
+        } catch (Throwable ignored) {
+        }
         int windowId = -1;
         try {
             windowId = player.addWindow(session.view, null);
@@ -275,35 +288,70 @@ public final class PnxChestGuis {
             if (id < 0) {
                 return;
             }
-            java.util.List<org.cloudburstmc.protocol.bedrock.data.inventory.ItemData> slots = new java.util.ArrayList<>();
+            java.util.List<ItemData> slots = new java.util.ArrayList<>();
             int size = view.getSize();
             for (int i = 0; i < size; i++) {
-                Item item = view.getUnclonedItem(i);
-                slots.add(item == null || item.isNull() ? Item.AIR.toNetwork() : item.toNetwork());
+                slots.add(networkItem(view.getUnclonedItem(i)));
             }
-            // Real chest / fake chest on Bedrock binds to LEVEL_ENTITY_CONTAINER.
-            // INVENTORY_CONTAINER is the player's own bag — that left the GUI empty.
             sendContent(player, id, slots, ContainerEnumName.LEVEL_ENTITY_CONTAINER);
-            sendContent(player, id, slots, ContainerEnumName.BARREL_CONTAINER);
-            InventoryContentPacket raw = new InventoryContentPacket();
-            raw.getSlots().addAll(slots);
-            raw.setContainerId(id);
-            player.sendPacket(raw);
+            for (int i = 0; i < size; i++) {
+                InventorySlotPacket slot = new InventorySlotPacket();
+                slot.setContainerID(id);
+                slot.setSlot(i);
+                slot.setItem(slots.get(i));
+                slot.setFullContainerName(new FullContainerName(ContainerEnumName.LEVEL_ENTITY_CONTAINER, null));
+                try {
+                    slot.setStorageItem(ItemData.AIR);
+                } catch (Throwable ignored) {
+                }
+                player.sendPacket(slot);
+            }
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static ItemData networkItem(Item item) {
+        if (item == null || item.isNull()) {
+            return ItemData.AIR;
+        }
+        try {
+            ItemData data = item.toNetwork();
+            return data == null ? ItemData.AIR : data;
+        } catch (Throwable ignored) {
+            return ItemData.AIR;
         }
     }
 
     private static void sendContent(
             Player player,
             int id,
-            java.util.List<org.cloudburstmc.protocol.bedrock.data.inventory.ItemData> slots,
+            java.util.List<ItemData> slots,
             ContainerEnumName name
     ) {
         InventoryContentPacket packet = new InventoryContentPacket();
-        packet.getSlots().addAll(slots);
+        packet.setSlots(slots);
         packet.setContainerId(id);
         packet.setFullContainerName(new FullContainerName(name, null));
+        try {
+            packet.setStorageItem(ItemData.AIR);
+        } catch (Throwable ignored) {
+        }
         player.sendPacket(packet);
+    }
+
+    private static int countItems(Inventory view) {
+        if (view == null) {
+            return 0;
+        }
+        int n = 0;
+        int size = view.getSize();
+        for (int i = 0; i < size; i++) {
+            Item item = view.getUnclonedItem(i);
+            if (item != null && !item.isNull()) {
+                n++;
+            }
+        }
+        return n;
     }
 
     private static int[] findSpot(Level level, int px, int py, int pz, boolean wide) {
@@ -387,16 +435,52 @@ public final class PnxChestGuis {
 
     private static void fill(Inventory view, FakeInventory source) {
         int n = Math.min(view.getSize(), source.getSize());
+        BlockEntityChest chest = null;
+        try {
+            if (view.getHolder() instanceof BlockEntityChest holder) {
+                chest = holder;
+            }
+        } catch (Throwable ignored) {
+        }
         for (int i = 0; i < n; i++) {
             Item item = source.getUnclonedItem(i);
+            if (item == null || item.isNull()) {
+                try {
+                    item = source.getItem(i);
+                } catch (Throwable ignored) {
+                }
+            }
             try {
                 if (item == null || item.isNull()) {
-                    view.clear(i);
+                    if (view instanceof BaseInventory base) {
+                        base.setItemInternal(i, Item.AIR);
+                    } else {
+                        view.clear(i);
+                    }
+                    if (chest != null) {
+                        chest.setItem(i, Item.AIR);
+                    }
                 } else {
-                    view.setItem(i, item.clone());
+                    Item copy = item.clone();
+                    if (view instanceof BaseInventory base) {
+                        base.setItemInternal(i, copy);
+                    } else {
+                        view.setItem(i, copy);
+                    }
+                    if (chest != null) {
+                        chest.setItem(i, copy);
+                    }
                 }
             } catch (Throwable ignored) {
             }
+        }
+        if (chest != null) {
+            try {
+                chest.saveNBT();
+                chest.setDirty();
+            } catch (Throwable ignored) {
+            }
+            spawnTile(null, chest);
         }
     }
 
