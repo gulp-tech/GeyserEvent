@@ -761,6 +761,11 @@ public class MinerBackpackManager {
     }
 
     public void openForgeAndBackpackMenu(Player player) {
+        openForgeAndBackpackMenuChest(player);
+    }
+
+    @SuppressWarnings("unused")
+    private void openForgeAndBackpackMenuForm(Player player) {
         UUID uuid = player.getUniqueId();
         int level = getBackpackLevel(uuid);
         int cap = getBackpackCapacity(uuid);

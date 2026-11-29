@@ -63,33 +63,32 @@ public final class PnxMenus {
     }
 
     public static void open(Player player, FakeInventory inventory) {
-        if (player == null || inventory == null) {
+        if (player == null || inventory == null || !player.isOnline()) {
             return;
         }
+        // ChestMenu (IWareQ FakeInventories): just addWindow, no force-close.
+        // forceClientCloseInventory() leaves inventoryOpen=true and addWindow returns -1.
         try {
-            player.getTopWindow().ifPresent(player::removeWindow);
+            player.getTopWindow().ifPresent(top -> {
+                if (top != inventory) {
+                    player.removeWindow(top);
+                }
+            });
         } catch (Throwable ignored) {
         }
-        try {
-            player.forceClientCloseInventory();
-        } catch (Throwable ignored) {
-        }
-        try {
-            player.setFakeInventoryOpen(false);
-        } catch (Throwable ignored) {
-        }
-        int id = -1;
-        try {
-            id = player.addWindow(inventory);
-        } catch (Throwable ignored) {
-        }
-        if (id < 0) {
+        Runnable show = () -> {
+            if (!player.isOnline()) {
+                return;
+            }
             try {
-                player.setFakeInventoryOpen(false);
-                player.forceClientCloseInventory();
                 player.addWindow(inventory);
             } catch (Throwable ignored) {
             }
+        };
+        try {
+            Server.getInstance().getScheduler().scheduleDelayedTask(show, 1);
+        } catch (Throwable ignored) {
+            show.run();
         }
     }
 

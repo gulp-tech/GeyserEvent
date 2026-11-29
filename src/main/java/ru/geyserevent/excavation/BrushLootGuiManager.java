@@ -184,6 +184,11 @@ public class BrushLootGuiManager {
     }
 
     public void openMainMenu(Player player) {
+        openMainMenuChest(player);
+    }
+
+    @SuppressWarnings("unused")
+    private void openMainMenuForm(Player player) {
         PnxForms.menu(player, "&8Что настраиваем?",
                 "&7Лут — какие предметы падают.\n&7Шансы — проценты и редкость.",
                 List.of(
@@ -234,21 +239,7 @@ public class BrushLootGuiManager {
     }
 
     public void openEventList(Player player, GuiKind kind) {
-        boolean loot = kind == GuiKind.LOOT;
-        String mode = loot ? "лут" : "шансы";
-        PnxForms.menu(player, loot ? "&8Настройка лута" : "&8Настройка шансов",
-                "&7Режим: &e" + mode,
-                List.of(
-                        PnxForms.btn("&e« Лут или шансы", () -> openMainMenu(player)),
-                        PnxForms.btn("&#FFD614Пляжные Раскопки", () -> openExcavationMenu(player, kind)),
-                        PnxForms.btn("&7  обычная / эпик / легенда раскопок", () -> openExcavationMenu(player, kind)),
-                        PnxForms.btn("&#C850FFКотёл Алхимика", () -> openCauldronMenu(player, kind)),
-                        PnxForms.btn("&#FFB81CШахта Древних", () -> openMineMenu(player, kind)),
-                        PnxForms.btn("&cНовый год", () -> openNewyearMenu(player, kind)),
-                        PnxForms.btn("&#7DF9FFГейзер", () -> openGeyserMenu(player, kind)),
-                        PnxForms.btn("&bРыбалка", () -> openFishingMenu(player, kind))
-                ));
-        Pnx.play(player.getLocation(), Sound.RANDOM_CLICK);
+        openEventListChest(player, kind);
     }
 
     @SuppressWarnings("deprecation")
@@ -372,6 +363,12 @@ public class BrushLootGuiManager {
 
     private void openCategoryMenu(Player player, LootCategory category, GuiKind kind, String icon, String borderMat,
                                   String title, String invTitle, List<String> extraLore) {
+        openCategoryMenuChest(player, category, kind, icon, borderMat, title, invTitle, extraLore);
+    }
+
+    @SuppressWarnings("unused")
+    private void openCategoryMenuForm(Player player, LootCategory category, GuiKind kind, String icon, String borderMat,
+                                  String title, String invTitle, List<String> extraLore) {
         boolean loot = kind == GuiKind.LOOT;
         PnxForms.menu(player, (loot ? "&8Лут: " : "&8Шансы: ") + title,
                 String.join("\n", extraLore),
@@ -420,6 +417,11 @@ public class BrushLootGuiManager {
     }
 
     public void openGeyserMenu(Player player, GuiKind kind) {
+        openGeyserMenuChest(player, kind);
+    }
+
+    @SuppressWarnings("unused")
+    private void openGeyserMenuForm(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
         PnxForms.menu(player, loot ? "&8Лут: Гейзер" : "&8Шансы: Гейзер",
                 "&7Одна редкость на весь ивент. Выберите пул.",
@@ -470,6 +472,11 @@ public class BrushLootGuiManager {
     }
 
     public void openNewyearMenu(Player player, GuiKind kind) {
+        openNewyearMenuChest(player, kind);
+    }
+
+    @SuppressWarnings("unused")
+    private void openNewyearMenuForm(Player player, GuiKind kind) {
         boolean loot = kind == GuiKind.LOOT;
         PnxForms.menu(player, loot ? "&8Лут: Новый год" : "&8Шансы: Новый год",
                 "&7Цвет шалкера = редкость подарка.",
@@ -525,6 +532,11 @@ public class BrushLootGuiManager {
     }
 
     public void openFlatLootMenu(Player player, String path, String title, String icon, boolean yamlList, GuiKind kind, int page) {
+        openFlatLootMenuChest(player, path, title, icon, yamlList, kind, page);
+    }
+
+    @SuppressWarnings("unused")
+    private void openFlatLootMenuForm(Player player, String path, String title, String icon, boolean yamlList, GuiKind kind, int page) {
         boolean loot = kind == GuiKind.LOOT;
         List<FlatLootEntry> preview = readFlatLoot(new FlatLootHolder(path, title, icon, yamlList, kind, 0));
         int pages = Math.max(1, (preview.size() + VanillaEventLoot.PAGE_SIZE - 1) / VanillaEventLoot.PAGE_SIZE);
@@ -869,6 +881,11 @@ public class BrushLootGuiManager {
     }
 
     public void openTierMenu(Player player, BrushTier tier, LootCategory category, GuiKind kind, int page) {
+        openTierMenuChest(player, tier, category, kind, page);
+    }
+
+    @SuppressWarnings("unused")
+    private void openTierMenuForm(Player player, BrushTier tier, LootCategory category, GuiKind kind, int page) {
         BrushLootManager mgr = plugin.getBrushLootManager();
         String titleLabel = mgr.getCategoryItemTitle(tier, category);
         boolean loot = kind == GuiKind.LOOT;

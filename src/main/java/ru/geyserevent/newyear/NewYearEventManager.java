@@ -860,6 +860,11 @@ public final class NewYearEventManager {
 
     @SuppressWarnings("deprecation")
     public void openExchangeMenu(Player player) {
+        openExchangeMenuChest(player);
+    }
+
+    @SuppressWarnings("unused")
+    private void openExchangeMenuForm(Player player) {
         sanitizePlayer(player);
         ru.geyserevent.pnx.PnxForms.menu(player, "&8Обмен подарков",
                 "&7Нужен шалкер-подарок нужной редкости.",
