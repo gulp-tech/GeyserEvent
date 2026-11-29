@@ -48,20 +48,13 @@ public final class PnxChestGuis {
             return;
         }
         Plugin plugin = plugin();
-        if (plugin == null) {
-            fallbackFake(player, source);
-            return;
+        if (plugin != null) {
+            bindListener(plugin);
         }
-        bindListener(plugin);
         restore(player);
-        Pnx.later(plugin, () -> {
-            if (!player.isOnline()) {
-                return;
-            }
-            if (!placeAndOpen(player, source) ) {
-                fallbackFake(player, source);
-            }
-        }, 1);
+        if (!placeAndOpen(player, source)) {
+            fallbackFake(player, source);
+        }
     }
 
     private static boolean placeAndOpen(Player player, FakeInventory source) {
@@ -115,44 +108,69 @@ public final class PnxChestGuis {
         fill(view, source);
         Session session = new Session(source, view, level, x, y, z, wide, firstOld, secondOld);
         SESSIONS.put(player.getUniqueId(), session);
-        int windowId = -1;
-        try {
-            windowId = player.addWindow(view);
-        } catch (Throwable ignored) {
-        }
-        if (windowId < 0) {
-            try {
-                player.getTopWindow().ifPresent(top -> {
-                    try {
-                        player.removeWindow(top);
-                    } catch (Throwable ignored) {
-                    }
-                });
-            } catch (Throwable ignored) {
-            }
-            try {
-                java.lang.reflect.Field field = player.getClass().getDeclaredField("inventoryOpen");
-                field.setAccessible(true);
-                field.setBoolean(player, false);
-            } catch (Throwable ignored) {
-            }
-            try {
-                windowId = player.addWindow(view);
-            } catch (Throwable ignored) {
-            }
-        }
+        int windowId = forceAddWindow(player, view);
         if (windowId < 0) {
             SESSIONS.remove(player.getUniqueId(), session);
             rollback(level, x, y, z, firstOld, secondOld, wide);
             return false;
         }
+        try {
+            view.sendContents(player);
+        } catch (Throwable ignored) {
+        }
         return true;
     }
 
-    private static void fallbackFake(Player player, FakeInventory source) {
+    private static int forceAddWindow(Player player, Inventory view) {
         try {
-            player.addWindow(source);
+            player.getAdventureSettings().set(
+                    org.powernukkitx.AdventureSettings.Type.OPEN_CONTAINERS, true);
+            player.getAdventureSettings().update();
         } catch (Throwable ignored) {
+        }
+        try {
+            java.lang.reflect.Field field = player.getClass().getDeclaredField("inventoryOpen");
+            field.setAccessible(true);
+            field.setBoolean(player, false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            player.setFakeInventoryOpen(false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            player.getTopWindow().ifPresent(top -> {
+                try {
+                    player.removeWindow(top);
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+        int windowId = -1;
+        try {
+            windowId = player.addWindow(view, null);
+        } catch (Throwable ignored) {
+            try {
+                windowId = player.addWindow(view);
+            } catch (Throwable ignored2) {
+            }
+        }
+        return windowId;
+    }
+
+    private static void fallbackFake(Player player, FakeInventory source) {
+        forceAddWindow(player, source);
+        try {
+            source.sendContents(player);
+        } catch (Throwable ignored) {
+        }
+        int size = source.getSize();
+        for (int i = 0; i < size; i++) {
+            try {
+                source.sendSlot(i, player);
+            } catch (Throwable ignored) {
+            }
         }
     }
 

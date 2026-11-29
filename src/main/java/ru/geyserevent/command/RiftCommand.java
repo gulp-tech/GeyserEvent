@@ -111,7 +111,6 @@ public class RiftCommand implements CommandExecutor {
                     sender.sendMessage(ColorUtil.color("&e┠ &cМеню доступно только в игре!"));
                     return true;
                 }
-                player.sendMessage(ColorUtil.color("&e┠ &fОткрываю меню лута..."));
                 handleLootSettingsMenu(player, args, label);
                 return true;
             }
