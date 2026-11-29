@@ -1,10 +1,5 @@
 package ru.geyserevent.pnx;
 
-import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerEnumName;
-import org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName;
-import org.cloudburstmc.protocol.bedrock.data.inventory.ItemData;
-import org.cloudburstmc.protocol.bedrock.packet.InventoryContentPacket;
-import org.cloudburstmc.protocol.bedrock.packet.InventorySlotPacket;
 import org.powernukkitx.Player;
 import org.powernukkitx.Server;
 import org.powernukkitx.block.Block;
@@ -223,11 +218,6 @@ public final class PnxChestGuis {
             }
         } catch (Throwable ignored) {
         }
-        try {
-            player.sendMessage(ru.geyserevent.util.ColorUtil.color(
-                    "&e┠ &7меню " + src + " шт, сундук " + dst + " шт"));
-        } catch (Throwable ignored) {
-        }
         int windowId = -1;
         try {
             windowId = player.addWindow(session.view, null);
@@ -247,18 +237,9 @@ public final class PnxChestGuis {
             return false;
         }
         fill(session.view, session.source);
-        pushContents(player, session.view);
-        Plugin plugin = plugin();
-        if (plugin != null) {
-            for (int delay : new int[]{2, 8}) {
-                Pnx.later(plugin, () -> {
-                    if (!player.isOnline() || SESSIONS.get(player.getUniqueId()) != session) {
-                        return;
-                    }
-                    fill(session.view, session.source);
-                    pushContents(player, session.view);
-                }, delay);
-            }
+        try {
+            session.view.sendContents(player);
+        } catch (Throwable ignored) {
         }
         return true;
     }
@@ -291,72 +272,14 @@ public final class PnxChestGuis {
         }
     }
 
-    private static void pushContents(Player player, Inventory view) {
-        try {
-            int id = player.getWindowId(view);
-            if (id < 0) {
-                return;
-            }
-            java.util.List<ItemData> slots = new java.util.ArrayList<>();
-            int size = view.getSize();
-            for (int i = 0; i < size; i++) {
-                slots.add(networkItem(view.getUnclonedItem(i)));
-            }
-            // Bedrock 1.26 BDS writes FullContainerName 0 (UNKNOWN), not LEVEL_ENTITY (7).
-            sendContent(player, id, slots, ContainerEnumName.UNKNOWN);
-            for (int i = 0; i < size; i++) {
-                InventorySlotPacket slot = new InventorySlotPacket();
-                slot.setContainerID(id);
-                slot.setSlot(i);
-                slot.setItem(slots.get(i));
-                slot.setFullContainerName(new FullContainerName(ContainerEnumName.UNKNOWN, null));
-                try {
-                    slot.setStorageItem(ItemData.AIR);
-                } catch (Throwable ignored) {
-                }
-                player.sendPacket(slot);
-            }
-        } catch (Throwable ignored) {
-        }
-    }
-
-    private static ItemData networkItem(Item item) {
-        if (item == null || item.isNull()) {
-            return ItemData.AIR;
-        }
-        try {
-            ItemData data = item.toNetwork();
-            return data == null ? ItemData.AIR : data;
-        } catch (Throwable ignored) {
-            return ItemData.AIR;
-        }
-    }
-
-    private static void sendContent(
-            Player player,
-            int id,
-            java.util.List<ItemData> slots,
-            ContainerEnumName name
-    ) {
-        InventoryContentPacket packet = new InventoryContentPacket();
-        packet.setSlots(slots);
-        packet.setContainerId(id);
-        packet.setFullContainerName(new FullContainerName(name, null));
-        try {
-            packet.setStorageItem(ItemData.AIR);
-        } catch (Throwable ignored) {
-        }
-        player.sendPacket(packet);
-    }
-
     private static int countItems(Inventory view) {
         if (view == null) {
             return 0;
         }
         int n = 0;
-        int size = view.getSize();
+        int size = view instanceof GuiFakeInventory gui ? gui.storedSize() : view.getSize();
         for (int i = 0; i < size; i++) {
-            Item item = view.getUnclonedItem(i);
+            Item item = view instanceof GuiFakeInventory gui ? gui.storedItem(i) : view.getUnclonedItem(i);
             if (item != null && !item.isNull()) {
                 n++;
             }
@@ -453,7 +376,13 @@ public final class PnxChestGuis {
         } catch (Throwable ignored) {
         }
         for (int i = 0; i < n; i++) {
-            Item item = source.getUnclonedItem(i);
+            Item item = null;
+            if (source instanceof GuiFakeInventory gui) {
+                item = gui.storedItem(i);
+            }
+            if (item == null || item.isNull()) {
+                item = source.getUnclonedItem(i);
+            }
             if (item == null || item.isNull()) {
                 try {
                     item = source.getItem(i);
