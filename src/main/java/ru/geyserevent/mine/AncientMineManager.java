@@ -1,35 +1,26 @@
 package ru.geyserevent.mine;
 
-import net.md_5.bungee.api.ChatMessageType;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.Particle;
-import org.bukkit.Sound;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.BlockFace;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.Directional;
-import org.bukkit.block.data.type.Stairs;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.ArmorStand;
-import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
-import org.bukkit.entity.Player;
-import org.bukkit.entity.Villager;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.potion.PotionEffect;
-import org.bukkit.potion.PotionEffectType;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask;
+import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
+import org.powernukkitx.utils.ConfigSection;
+import org.powernukkitx.scheduler.TaskHandler;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.level.Sound;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.math.BlockFace;
+import org.powernukkitx.entity.item.EntityArmorStand;
+import org.powernukkitx.entity.Entity;
+import org.powernukkitx.Player;
+import org.powernukkitx.entity.EntityLiving;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.boss.BossAbilityController;
 import ru.geyserevent.excavation.BrushTier;
-import ru.geyserevent.hook.WorldGuardHook;
 import ru.geyserevent.mine.MinerBackpackManager.MineOreType;
 import ru.geyserevent.util.ColorUtil;
 
@@ -61,7 +52,7 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public class AncientMineManager {
 
-    private static final int CURRENT_MINE_SCHEMA_VERSION = 12;
+    private static final int CURRENT_MINE_SCHEMA_VERSION = 13;
     public static final int MINE_RADIUS = 24;
     public static final double MINE_ZONE_LIMIT = 26.5;
     /** Верхняя кромка crater-lobby (трава). Origin ставится так, чтобы кромка была на уровне земли. */
@@ -87,15 +78,16 @@ public class AncientMineManager {
     private final Set<BlockKey> protectedBlocks = new HashSet<>();
     private final Set<BlockKey> activeGeodeBlocks = new HashSet<>();
     private final Set<BlockKey> mineableOreSpots = new HashSet<>();
-    private final Map<BlockKey, Material> defaultOreMaterials = new HashMap<>();
+    private final Map<BlockKey, String> defaultOreMaterials = new HashMap<>();
     private final Set<BlockKey> anvilStations = new HashSet<>();
 
     private Location centerLocation;
     private UUID blacksmithUuid;
     private final List<UUID> hologramUuids = new ArrayList<>();
 
-    private BukkitTask mainTickTask;
-    private BukkitTask particleTask;
+    private TaskHandler mainTickTask;
+    private TaskHandler particleTask;
+    private TaskHandler blacksmithPinTask;
     private int secondsUntilFullRegen = 180;
     private int regenCycleCounter = 0;
     private boolean richVeinActive = false;
@@ -114,11 +106,6 @@ public class AncientMineManager {
      */
     private long lastBlacksmithEventCheckMillis = 0L;
 
-    /**
-     * Счётчик до очередной мягкой проверки региона WorldGuard (раз в 5 минут).
-     */
-    private int worldGuardCheckCountdown = 300;
-
     public record BlockEntry(int dx, int dy, int dz, BlockData blockData, boolean geodeSpot) {
     }
 
@@ -127,10 +114,10 @@ public class AncientMineManager {
 
     public record BlockKey(String world, int x, int y, int z) {
         public static BlockKey of(Block block) {
-            return new BlockKey(block.getWorld().getName(), block.getX(), block.getY(), block.getZ());
+            return new BlockKey(block.getLevel().getName(), block.getFloorX(), block.getFloorY(), block.getFloorZ());
         }
 
-        public static BlockKey of(World world, int x, int y, int z) {
+        public static BlockKey of(Level world, int x, int y, int z) {
             return new BlockKey(world.getName(), x, y, z);
         }
     }
@@ -158,9 +145,9 @@ public class AncientMineManager {
         }
 
         String worldName = plugin.getConfig().getString("ancient-mine.world", plugin.getPluginConfig().getWorldName());
-        World world = Bukkit.getWorld(worldName);
+        Level world = Pnx.world(worldName);
         if (world == null && !Bukkit.getWorlds().isEmpty()) {
-            world = Bukkit.getWorlds().get(0);
+            world = Bukkit.getWorlds().iterator().next();
         }
         if (world == null) {
             plugin.getLogger().warning("Не найден мир для постоянного ивента «Шахта Древних»!");
@@ -172,18 +159,15 @@ public class AncientMineManager {
 
         for (int cx = (centerX - MINE_RADIUS - 16) >> 4; cx <= (centerX + MINE_RADIUS + 16) >> 4; cx++) {
             for (int cz = (centerZ - MINE_RADIUS - 16) >> 4; cz <= (centerZ + MINE_RADIUS + 16) >> 4; cz++) {
-                Chunk ch = world.getChunkAt(cx, cz);
-                if (!ch.isLoaded()) {
-                    ch.load(true);
-                }
+                world.loadChunk(cx, cz, true);
             }
         }
 
         Integer preservedCenterY = null;
         boolean schemaUpgrade = false;
         if (backupFile.exists()) {
-            YamlConfiguration backupYml = YamlConfiguration.loadConfiguration(backupFile);
-            if (backupYml.contains("center-y")) {
+            Config backupYml = Pnx.yaml(backupFile);
+            if (backupYml.get("center-y") != null) {
                 preservedCenterY = backupYml.getInt("center-y");
             }
             int backupSchemaVer = backupYml.getInt("backup-schema-version", 1);
@@ -207,98 +191,72 @@ public class AncientMineManager {
             int rimY = resolveTerrainY(world, centerX, centerZ);
             centerY = rimY - RIM_DY;
         }
-        this.centerLocation = new Location(world, centerX + 0.5, centerY, centerZ + 0.5);
+        this.centerLocation = Pnx.loc(world, centerX + 0.5, centerY, centerZ + 0.5);
 
         purgeOldMineEntities(world, centerX, centerY, centerZ);
         if (plugin.getMinerBackpackManager() != null) {
             plugin.getMinerBackpackManager().purgeOrphanedBackpackStands();
         }
 
-        if (schemaUpgrade) {
-            clearLeftoverMineVolume(world, centerX, centerZ, centerY + RIM_DY);
-        }
-
         restoreOrCaptureTerrain(world, centerX, centerZ, false);
+        clearLeftoverMineVolume(world, centerX, centerZ, centerY + RIM_DY);
         pasteMineSchematic(this.centerLocation);
 
         spawnOrVerifyBlacksmith();
         this.secondsUntilFullRegen = getRegenIntervalSeconds();
         regenerateVeinsAndGeodes(true, false);
-        syncWorldGuardMineRegion();
 
         this.mineActive = true;
         startTasks();
+
+        Location rim = getSafeRimLocation();
+        if (rim != null) {
+            try {
+                world.setSpawnLocation(rim);
+            } catch (Throwable ignored) {
+            }
+            for (Player online : world.getPlayers().values()) {
+                rescueIfBuried(online);
+            }
+        }
 
         plugin.getLogger().info("Постоянный ивент «Шахта Древних (crater-lobby, v9)» активен на "
                 + centerX + " " + centerY + " " + centerZ + " (" + world.getName()
                 + "), кромка Y=" + (centerY + RIM_DY) + "!");
     }
 
-    /**
-     * WorldGuard: вокруг «Шахты Древних» создаётся/обновляется собственный регион
-     * «geyserevent_mine» с высоким приоритетом и флагами build/interact = allow,
-     * поэтому регионы WorldGuard НЕ мешают ломать руды и Древние жеоды,
-     * а также открывать меню Древнего Кузнеца.
-     */
-    private void syncWorldGuardMineRegion() {
-        if (centerLocation == null || centerLocation.getWorld() == null) {
-            return;
+    public Location getSafeRimLocation() {
+        if (centerLocation == null || centerLocation.getLevel() == null) {
+            return null;
         }
-        if (!plugin.getPluginConfig().isWorldGuardSyncMineRegion()) {
-            return;
-        }
-        WorldGuardHook hook = plugin.getWorldGuardHook();
-        if (hook == null || !hook.isAvailable()) {
-            return;
-        }
-        try {
-            boolean applied = hook.syncMineRegion(
-                    centerLocation.getWorld(),
-                    centerLocation.getBlockX(),
-                    centerLocation.getBlockY(),
-                    centerLocation.getBlockZ(),
-                    MINE_RADIUS + 4,
-                    centerLocation.getBlockY() - 18,
-                    centerLocation.getBlockY() + 24
-            );
-            if (applied) {
-                plugin.getLogger().info("WorldGuard: регион " + WorldGuardHook.REGION_ID
-                        + " вокруг Шахты Древних обновлён (руды и жеоды ломаются без ограничений).");
-            }
-        } catch (Throwable throwable) {
-            plugin.getLogger().warning("Не удалось применить регион WorldGuard для Шахты Древних: "
-                    + throwable.getMessage());
-        }
+        return Pnx.loc(
+                centerLocation.getLevel(),
+                centerLocation.getX(),
+                centerLocation.getFloorY() + RIM_DY + 1.0,
+                centerLocation.getZ()
+        );
     }
 
-    /**
-     * Мягкая самопроверка раз в 5 минут: если админ или другой плагин удалил/изменил регион
-     * {@value WorldGuardHook#REGION_ID}, он будет пересоздан. Если регион на месте — не делает ничего.
-     */
-    private void verifyWorldGuardMineRegion() {
-        if (centerLocation == null || centerLocation.getWorld() == null) {
+    public void rescueIfBuried(Player player) {
+        if (!mineActive || player == null || !player.isOnline() || centerLocation == null || player.getLocation() == null) {
             return;
         }
-        if (!plugin.getPluginConfig().isWorldGuardSyncMineRegion()) {
+        Location loc = player.getLocation();
+        if (!isPlayerInsideMineZone(loc) && !isInsideMineProtection(loc)) {
             return;
         }
-        WorldGuardHook hook = plugin.getWorldGuardHook();
-        if (hook == null || !hook.isAvailable()) {
+        Location rim = getSafeRimLocation();
+        if (rim == null) {
             return;
         }
-        try {
-            hook.ensureMineRegion(
-                    centerLocation.getWorld(),
-                    centerLocation.getBlockX(),
-                    centerLocation.getBlockY(),
-                    centerLocation.getBlockZ(),
-                    MINE_RADIUS + 4,
-                    centerLocation.getBlockY() - 18,
-                    centerLocation.getBlockY() + 24
-            );
-        } catch (Throwable ignored) {
-            // Любая ошибка WorldGuard не должна ломать ивент
+        Block feet = loc.getLevelBlock();
+        Block head = Pnx.offset(feet, 0, 1, 0);
+        boolean buried = Pnx.isSolid(feet) || Pnx.isSolid(head);
+        boolean inPit = loc.getY() < rim.getY() - 0.5;
+        if (!buried && !inPit) {
+            return;
         }
+        player.teleport(rim);
     }
 
     /**
@@ -315,46 +273,52 @@ public class AncientMineManager {
         spawnOrVerifyBlacksmith();
     }
 
-    private void purgeOldMineEntities(World world, int centerX, int centerY, int centerZ) {
+    private void purgeOldMineEntities(Level world, int centerX, int centerY, int centerZ) {
         int baseCx = centerX >> 4;
         int baseCz = centerZ >> 4;
         // Удерживаем все 4 центральных чанка вокруг (0 ~ 0): (-1,-1), (-1,0), (0,-1), (0,0)
         for (int cx = baseCx - 1; cx <= baseCx; cx++) {
             for (int cz = baseCz - 1; cz <= baseCz; cz++) {
-                Chunk c = world.getChunkAt(cx, cz);
-                c.load(true);
-                c.setForceLoaded(true);
+                world.loadChunk(cx, cz, true);
             }
         }
 
         for (int cx = baseCx - 3; cx <= baseCx + 3; cx++) {
             for (int cz = baseCz - 3; cz <= baseCz + 3; cz++) {
-                Chunk ch = world.getChunkAt(cx, cz);
-                if (!ch.isLoaded()) {
-                    ch.load(true);
+                world.loadChunk(cx, cz, true);
+                var loaded = world.getChunkEntities(cx, cz);
+                if (loaded == null) {
+                    continue;
                 }
-                for (Entity entity : ch.getEntities()) {
-                    if (entity instanceof Player || entity instanceof org.bukkit.entity.Item) {
+                for (Entity entity : loaded.values()) {
+                    if (entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
                         continue;
                     }
-                    if (entity instanceof Villager || entity instanceof ArmorStand) {
-                        entity.remove();
+                    if (entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                            || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2
+                            || entity instanceof org.powernukkitx.entity.item.EntityArmorStand) {
+                        Pnx.remove(entity);
                     } else if (isInsideMineProtection(entity.getLocation())) {
-                        entity.remove();
+                        Pnx.remove(entity);
                     }
                 }
             }
         }
 
-        Location center = new Location(world, centerX + 0.5, centerY, centerZ + 0.5);
-        for (Entity entity : world.getNearbyEntities(center, 60.0, 40.0, 60.0)) {
-            if (entity instanceof Player || entity instanceof org.bukkit.entity.Item) {
-                continue;
-            }
-            if (entity instanceof Villager || entity instanceof ArmorStand) {
-                entity.remove();
-            } else if (isInsideMineProtection(entity.getLocation())) {
-                entity.remove();
+        Location center = Pnx.loc(world, centerX + 0.5, centerY, centerZ + 0.5);
+        var nearby = world.getEntities(center, 60.0, true);
+        if (nearby != null) {
+            for (Entity entity : nearby) {
+                if (entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
+                    continue;
+                }
+                if (entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                        || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2
+                        || entity instanceof org.powernukkitx.entity.item.EntityArmorStand) {
+                    Pnx.remove(entity);
+                } else if (isInsideMineProtection(entity.getLocation())) {
+                    Pnx.remove(entity);
+                }
             }
         }
         blacksmithUuid = null;
@@ -366,56 +330,57 @@ public class AncientMineManager {
      * когда игрок подходит к 0 ~ 0. Сразу удаляет любые старые ArmorStand и лишних жителей во всех
      * соседних чанках (-3..+3), чтобы у игрока не проседал FPS при приближении к НПС!
      */
-    public void onChunkEntitiesLoaded(Chunk chunk, List<Entity> entities) {
-        if (centerLocation == null || centerLocation.getWorld() == null || chunk == null) {
+    public void onChunkEntitiesLoaded(org.powernukkitx.level.Level level, int chunkX, int chunkZ, List<Entity> entities) {
+        if (centerLocation == null || centerLocation.getLevel() == null || level == null) {
             return;
         }
-        if (!chunk.getWorld().equals(centerLocation.getWorld())) {
+        if (!level.equals(centerLocation.getLevel())) {
             return;
         }
-        int baseCx = centerLocation.getBlockX() >> 4;
-        int baseCz = centerLocation.getBlockZ() >> 4;
-        if (Math.abs(chunk.getX() - baseCx) > 3 || Math.abs(chunk.getZ() - baseCz) > 3) {
+        int baseCx = centerLocation.getFloorX() >> 4;
+        int baseCz = centerLocation.getFloorZ() >> 4;
+        if (Math.abs(chunkX - baseCx) > 3 || Math.abs(chunkZ - baseCz) > 3) {
             return;
         }
 
         Location npcLoc = blacksmithLocation();
         for (Entity entity : entities) {
-            if (entity == null || entity instanceof Player || entity instanceof org.bukkit.entity.Item) {
+            if (entity == null || entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
                 continue;
             }
-            if (entity instanceof ArmorStand stand) {
+            if (entity instanceof org.powernukkitx.entity.item.EntityArmorStand stand) {
                 if (plugin.getMinerBackpackManager() == null
                         || !plugin.getMinerBackpackManager().isActiveMountedBackpackStand(stand)) {
-                    stand.remove();
+                    Pnx.remove(stand);
                 }
                 continue;
             }
-            if (entity instanceof Villager v) {
-                if (blacksmithUuid != null && v.getUniqueId().equals(blacksmithUuid) && v.isValid() && !v.isDead()) {
+            if (entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                    || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2) {
+                if (blacksmithUuid != null && entity.getUniqueId().equals(blacksmithUuid) && !entity.isClosed() && entity.isAlive()) {
                     continue;
                 }
-                if (blacksmithUuid == null && v.isValid() && !v.isDead() && v.getLocation().distanceSquared(npcLoc) <= 16.0) {
-                    blacksmithUuid = v.getUniqueId();
+                if (blacksmithUuid == null && !entity.isClosed() && entity.isAlive() && entity.getLocation().distanceSquared(npcLoc) <= 16.0) {
+                    blacksmithUuid = entity.getUniqueId();
                     continue;
                 }
-                v.remove();
+                Pnx.remove(entity);
                 continue;
             }
             if (isInsideMineProtection(entity.getLocation())) {
-                entity.remove();
+                Pnx.remove(entity);
             }
         }
     }
 
-    private int resolveGroundY(World world, int x, int z) {
+    private int resolveGroundY(Level world, int x, int z) {
         int configuredY = plugin.getConfig().getInt("ancient-mine.center-y", -9999);
         if (configuredY != -9999) {
             return configuredY;
         }
         if (backupFile.exists()) {
-            YamlConfiguration yml = YamlConfiguration.loadConfiguration(backupFile);
-            if (yml.contains("center-y")) {
+            Config yml = Pnx.yaml(backupFile);
+            if (yml.exists("center-y")) {
                 return yml.getInt("center-y", 64);
             }
         }
@@ -425,7 +390,7 @@ public class AncientMineManager {
     /**
      * Высота поверхности земли ВОКРУГ шахты (не по листьям джунглей и не по висящему острову на 0 0).
      */
-    private int resolveTerrainY(World world, int x, int z) {
+    private int resolveTerrainY(Level world, int x, int z) {
         int[][] offsets = {
                 {36, 0}, {-36, 0}, {0, 36}, {0, -36},
                 {32, 32}, {32, -32}, {-32, 32}, {-32, -32},
@@ -446,10 +411,10 @@ public class AncientMineManager {
         return samples.get(samples.size() / 2);
     }
 
-    private int scanSolidSurfaceY(World world, int x, int z) {
-        int highest = world.getHighestBlockYAt(x, z);
+    private int scanSolidSurfaceY(Level world, int x, int z) {
+        int highest = world.getHighestBlockAt(x, z);
         for (int y = Math.min(world.getMaxHeight() - 2, highest + 2); y >= world.getMinHeight() + 8; y--) {
-            Material m = world.getBlockAt(x, y, z).getType();
+            String m = world.getBlock(x, y, z).getId();
             if (isTerrainSurface(m)) {
                 return y;
             }
@@ -457,11 +422,11 @@ public class AncientMineManager {
         return Integer.MIN_VALUE;
     }
 
-    private boolean isTerrainSurface(Material m) {
-        if (m == null || !m.isSolid()) {
+    private boolean isTerrainSurface(String m) {
+        if (m == null || Pnx.isAir(m)) {
             return false;
         }
-        String n = m.name();
+        String n = m.toUpperCase();
         if (n.contains("LEAVES") || n.contains("LOG") || n.contains("WOOD")
                 || n.contains("STEM") || n.contains("HYPHAE") || n.contains("FENCE")
                 || n.contains("SLAB") || n.contains("STAIR") || n.contains("PLANK")
@@ -472,11 +437,11 @@ public class AncientMineManager {
         return true;
     }
 
-    private boolean isFoliageOrTree(Material m) {
-        if (m == null || m.isAir()) {
+    private boolean isFoliageOrTree(String m) {
+        if (m == null || Pnx.isAir(m)) {
             return false;
         }
-        String n = m.name();
+        String n = m.toUpperCase();
         return n.contains("LEAVES") || n.contains("LOG") || n.contains("VINE")
                 || n.contains("BAMBOO") || n.contains("SAPLING") || n.contains("FERN")
                 || n.contains("FLOWER") || n.contains("MUSHROOM") || n.contains("COCOA")
@@ -497,10 +462,10 @@ public class AncientMineManager {
     private void startTasks() {
         stopTasks();
 
-        mainTickTask = new BukkitRunnable() {
+        mainTickTask = new NukkitRunnable() {
             @Override
             public void run() {
-                if (!mineActive || centerLocation == null || centerLocation.getWorld() == null) {
+                if (!mineActive || centerLocation == null || centerLocation.getLevel() == null) {
                     return;
                 }
                 spawnOrVerifyBlacksmith();
@@ -524,22 +489,22 @@ public class AncientMineManager {
                     }
                 }
 
-                // Раз в 5 минут мягко проверяем регион WorldGuard (не создаёт нагрузки:
-                // кэшированная рефлексия + один поиск региона по имени)
-                if (--worldGuardCheckCountdown <= 0) {
-                    worldGuardCheckCountdown = 300;
-                    verifyWorldGuardMineRegion();
-                }
             }
         }.runTaskTimer(plugin, 20L, 20L);
+
+        blacksmithPinTask = Pnx.repeat(plugin, this::pinLoadedBlacksmith, 1, 1);
     }
 
     private void notifyNearbyMiners(String message) {
-        if (centerLocation == null || centerLocation.getWorld() == null) {
+        if (centerLocation == null || centerLocation.getLevel() == null) {
             return;
         }
-        for (Player p : centerLocation.getWorld().getPlayers()) {
-            if (p.getLocation().distanceSquared(centerLocation) <= 65.0 * 65.0) {
+        var players = centerLocation.getLevel().getPlayers();
+        if (players == null) {
+            return;
+        }
+        for (Player p : players.values()) {
+            if (p != null && p.getLocation().distanceSquared(centerLocation) <= 65.0 * 65.0) {
                 p.sendMessage(message);
             }
         }
@@ -554,13 +519,17 @@ public class AncientMineManager {
             particleTask.cancel();
             particleTask = null;
         }
+        if (blacksmithPinTask != null) {
+            blacksmithPinTask.cancel();
+            blacksmithPinTask = null;
+        }
     }
 
     public void shutdownMine(boolean restoreTerrain) {
         stopTasks();
         removeBlacksmithAndHologram();
-        if (restoreTerrain && centerLocation != null && centerLocation.getWorld() != null) {
-            restoreOrCaptureTerrain(centerLocation.getWorld(), centerLocation.getBlockX(), centerLocation.getBlockZ(), true);
+        if (restoreTerrain && centerLocation != null && centerLocation.getLevel() != null) {
+            restoreOrCaptureTerrain(centerLocation.getLevel(), centerLocation.getFloorX(), centerLocation.getFloorZ(), true);
         }
         protectedBlocks.clear();
         activeGeodeBlocks.clear();
@@ -575,30 +544,30 @@ public class AncientMineManager {
      * и пробуждает Древние жеоды. Пишет оповещение в чат (без БоссБара).
      */
     public void regenerateVeinsAndGeodes(boolean silent, boolean announceInChat) {
-        if (centerLocation == null || centerLocation.getWorld() == null) {
+        if (centerLocation == null || centerLocation.getLevel() == null) {
             return;
         }
-        World w = centerLocation.getWorld();
-        int ox = centerLocation.getBlockX();
-        int oy = centerLocation.getBlockY();
-        int oz = centerLocation.getBlockZ();
+        Level w = centerLocation.getLevel();
+        int ox = centerLocation.getFloorX();
+        int oy = centerLocation.getFloorY();
+        int oz = centerLocation.getFloorZ();
 
         // 1. Восстанавливаем все рудные точки строго в их родной материал жилы (чтобы жилы были аккуратными!)
         for (BlockKey oreKey : mineableOreSpots) {
-            Material veinMat = defaultOreMaterials.getOrDefault(oreKey, Material.DEEPSLATE_GOLD_ORE);
-            Block b = w.getBlockAt(oreKey.x(), oreKey.y(), oreKey.z());
-            if (b.getType() != veinMat) {
-                b.setType(veinMat, false);
+            String veinMat = defaultOreMaterials.getOrDefault(oreKey, "minecraft:deepslate_gold_ore");
+            Block b = w.getBlock(oreKey.x(), oreKey.y(), oreKey.z());
+            if (!Pnx.idEq(b, veinMat)) {
+                Pnx.setType(b, veinMat);
             }
         }
 
         // 2. Сбрасываем старые жеоды в красивый аметистовый блок (без белых пятен кальцита!)
         for (BlockKey oldKey : activeGeodeBlocks) {
-            Block b = w.getBlockAt(oldKey.x(), oldKey.y(), oldKey.z());
-            b.setType(Material.AMETHYST_BLOCK, false);
-            Block above = b.getRelative(BlockFace.UP);
-            if (above.getType() == Material.AMETHYST_CLUSTER || above.getType() == Material.LARGE_AMETHYST_BUD) {
-                above.setType(Material.AIR, false);
+            Block b = w.getBlock(oldKey.x(), oldKey.y(), oldKey.z());
+            Pnx.setType(b, "minecraft:amethyst_block");
+            Block above = b.getSide(BlockFace.UP);
+            if (Pnx.idEq(above, "minecraft:amethyst_cluster") || Pnx.idEq(above, "minecraft:large_amethyst_bud")) {
+                Pnx.setType(above, "minecraft:air");
             }
         }
         activeGeodeBlocks.clear();
@@ -610,32 +579,32 @@ public class AncientMineManager {
 
             for (int i = 0; i < count; i++) {
                 Offset off = shuffled.get(i);
-                Block b = w.getBlockAt(ox + off.dx(), oy + off.dy(), oz + off.dz());
-                b.setType(Material.BUDDING_AMETHYST, false);
+                Block b = w.getBlock(ox + off.dx(), oy + off.dy(), oz + off.dz());
+                Pnx.setType(b, "minecraft:budding_amethyst");
 
-                Block above = b.getRelative(BlockFace.UP);
-                if (above.getType() == Material.AIR || above.getType() == Material.AMETHYST_CLUSTER) {
-                    above.setType(Material.AMETHYST_CLUSTER, false);
+                Block above = b.getSide(BlockFace.UP);
+                if (Pnx.idEq(above, "minecraft:air") || Pnx.idEq(above, "minecraft:amethyst_cluster")) {
+                    Pnx.setType(above, "minecraft:amethyst_cluster");
                 }
                 activeGeodeBlocks.add(BlockKey.of(b));
             }
         }
 
         if (!silent) {
-            w.playSound(centerLocation, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.4f, 1.05f);
-            w.playSound(centerLocation, Sound.BLOCK_ANVIL_LAND, 0.55f, 0.85f);
-            // Используем END_ROD вместо FLASH (т.к. FLASH в Purpur 26.2 требует org.bukkit.Color!)
-            w.spawnParticle(Particle.END_ROD, centerLocation.clone().add(0, 2.8, 0), 25, 0.8, 0.8, 0.8, 0.04);
+            Pnx.play(centerLocation, Sound.CHIME_AMETHYST_BLOCK);
+            Pnx.play(centerLocation, Sound.RANDOM_ANVIL_LAND);
+            // Используем END_ROD вместо FLASH (т.к. FLASH в Purpur 26.2 требует Color!)
+            Pnx.particle(centerLocation, "enchant");
         }
 
         if (announceInChat) {
             if (richVeinActive) {
-                Bukkit.broadcastMessage(ColorUtil.color(
+                Pnx.broadcast(ColorUtil.color(
                         "&e┠ " + plugin.getPluginConfig().getIconMine() + " &#FFB81C&lШахта Древних (0 ~ 0) &8» &fПробудилась &#34D711&lБОГАТАЯ РУДНАЯ ЖИЛА&f! В карьере обновились все руды и &d"
                                 + activeGeodeBlocks.size() + " древних жеод&f!"
                 ));
             } else {
-                Bukkit.broadcastMessage(ColorUtil.color(
+                Pnx.broadcast(ColorUtil.color(
                         "&e┠ " + plugin.getPluginConfig().getIconMine() + " &#FFB81CШахта Древних (0 ~ 0) &8» &fРудные жилы обновились! Пробудилось &a"
                                 + activeGeodeBlocks.size() + " древних жеод&f."
                 ));
@@ -649,13 +618,13 @@ public class AncientMineManager {
      * 2) Если это рудная жила — кастомная руда падает НА ПОЛ, а блок временно становится глубинным сланцем!
      */
     public boolean handleMineBlockBreak(Player player, Block block) {
-        if (!mineActive || centerLocation == null || !block.getWorld().equals(centerLocation.getWorld())) {
+        if (!mineActive || centerLocation == null || !block.getLevel().equals(centerLocation.getLevel())) {
             return false;
         }
         BlockKey key = BlockKey.of(block);
 
-        if (!activeGeodeBlocks.contains(key) && block.getType() == Material.AMETHYST_CLUSTER) {
-            Block below = block.getRelative(BlockFace.DOWN);
+        if (!activeGeodeBlocks.contains(key) && Pnx.idEq(block, "minecraft:amethyst_cluster")) {
+            Block below = block.getSide(BlockFace.DOWN);
             BlockKey belowKey = BlockKey.of(below);
             if (activeGeodeBlocks.contains(belowKey)) {
                 mineGeodeNode(player, below, belowKey);
@@ -669,7 +638,7 @@ public class AncientMineManager {
         }
 
         if (mineableOreSpots.contains(key)) {
-            MineOreType oreType = MineOreType.fromBlockMaterial(block.getType());
+            MineOreType oreType = MineOreType.fromBlockMaterial(block.getId());
             if (oreType != null) {
                 mineOreNode(player, block, oreType);
             }
@@ -686,37 +655,32 @@ public class AncientMineManager {
         }
 
         activeGeodeBlocks.remove(key);
-        geodeBlock.setType(Material.AMETHYST_BLOCK, false);
-        Block above = geodeBlock.getRelative(BlockFace.UP);
-        if (above.getType() == Material.AMETHYST_CLUSTER || above.getType() == Material.LARGE_AMETHYST_BUD) {
-            above.setType(Material.AIR, false);
+        Pnx.setType(geodeBlock, "minecraft:amethyst_block");
+        Block above = geodeBlock.getSide(BlockFace.UP);
+        if (Pnx.idEq(above, "minecraft:amethyst_cluster") || Pnx.idEq(above, "minecraft:large_amethyst_bud")) {
+            Pnx.setType(above, "minecraft:air");
         }
 
         BrushTier tier = rollGeodeTierForPlayer(player);
-        ItemStack geodeItem = plugin.getBrushLootManager().createGeodeItem(tier);
+        Item geodeItem = plugin.getBrushLootManager().createGeodeItem(tier);
 
         Location dropLoc = geodeBlock.getLocation().add(0.5, 0.65, 0.5);
-        geodeBlock.getWorld().dropItemNaturally(dropLoc, geodeItem);
+        geodeBlock.getLevel().dropItem(dropLoc, geodeItem);
         plugin.getMinerBackpackManager().incrementTotalMined(player.getUniqueId(), 1);
 
-        World w = geodeBlock.getWorld();
-        w.playSound(dropLoc, Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.0f, 1.15f);
-        w.playSound(dropLoc, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.3f);
+        Level w = geodeBlock.getLevel();
+        Pnx.play(dropLoc, Sound.BREAK_AMETHYST_CLUSTER);
+        Pnx.play(dropLoc, Sound.RANDOM_ORB);
         // Оптимизация FPS (v1.9.8): эффект добычи видит ТОЛЬКО сам игрок,
         // поэтому при 20 шахтёрах в карьере частиц на клиентах в 20 раз меньше
-        player.spawnParticle(Particle.WAX_OFF, dropLoc, 10, 0.25, 0.25, 0.25, 0.03);
+        Pnx.particle(dropLoc);
 
         String tierLabel = switch (tier) {
             case COMMON -> "&aКварцевая жеода";
             case EPIC -> "&dАметистовая жеода";
             case LEGENDARY -> "&6Магмовая жеода Древних";
         };
-        player.spigot().sendMessage(
-                ChatMessageType.ACTION_BAR,
-                TextComponent.fromLegacyText(ColorUtil.color(
-                        "&eВыбили: " + tierLabel + " &8(&fупала на пол! Подберите в рюкзак&8)"
-                ))
-        );
+        Pnx.actionBar(player, ColorUtil.color(tierLabel));
     }
 
     private void mineOreNode(Player player, Block oreBlock, MineOreType oreType) {
@@ -725,27 +689,22 @@ public class AncientMineManager {
             return;
         }
 
-        oreBlock.setType(Material.COBBLED_DEEPSLATE, false);
+        Pnx.setType(oreBlock, "minecraft:cobbled_deepslate");
 
-        ItemStack oreDrop = plugin.getMinerBackpackManager().createMineOreItem(oreType, 1);
+        Item oreDrop = plugin.getMinerBackpackManager().createMineOreItem(oreType, 1);
         Location dropLoc = oreBlock.getLocation().add(0.5, 0.55, 0.5);
-        oreBlock.getWorld().dropItemNaturally(dropLoc, oreDrop);
+        oreBlock.getLevel().dropItem(dropLoc, oreDrop);
         plugin.getMinerBackpackManager().incrementTotalMined(player.getUniqueId(), 1);
 
-        World w = oreBlock.getWorld();
-        w.playSound(dropLoc, Sound.BLOCK_DEEPSLATE_BREAK, 1.0f, 1.1f);
+        Level w = oreBlock.getLevel();
+        Pnx.play(dropLoc, Sound.DIG_DEEPSLATE);
         // Оптимизация FPS: частицы добычи только для самого игрока
-        player.spawnParticle(Particle.CRIT, dropLoc, 8, 0.22, 0.22, 0.22, 0.04);
+        Pnx.particle(dropLoc);
 
         int carried = plugin.getMinerBackpackManager().countCarriedMineItems(player);
         int maxCap = plugin.getMinerBackpackManager().getBackpackCapacity(player.getUniqueId());
         int lvl = plugin.getMinerBackpackManager().getBackpackLevel(player.getUniqueId());
-        player.spigot().sendMessage(
-                ChatMessageType.ACTION_BAR,
-                TextComponent.fromLegacyText(ColorUtil.color(
-                        "&eВскопано: " + oreType.getDisplayName() + " &8(&fна полу&8) &8| &6Рюкзак (Ур. " + lvl + "): &a" + carried + "&7/&a" + maxCap
-                ))
-        );
+        Pnx.actionBar(player, ColorUtil.color("&eРуда: " + carried + "/" + maxCap + " &8[&fур. " + lvl + "&8]"));
     }
 
     private BrushTier rollGeodeTierForPlayer(Player player) {
@@ -793,16 +752,16 @@ public class AncientMineManager {
         if (anvilStations.contains(BlockKey.of(block))) {
             return true;
         }
-        Material m = block.getType();
-        if (m == Material.ANVIL || m == Material.CHIPPED_ANVIL || m == Material.DAMAGED_ANVIL
-                || m == Material.BLAST_FURNACE || m == Material.SMITHING_TABLE) {
+        String m = block.getId();
+        if (Pnx.idEq(m, "minecraft:anvil") || Pnx.idEq(m, "minecraft:chipped_anvil") || Pnx.idEq(m, "minecraft:damaged_anvil")
+                || Pnx.idEq(m, "minecraft:blast_furnace") || Pnx.idEq(m, "minecraft:smithing_table")) {
             return isInsideMineProtection(block.getLocation());
         }
         return false;
     }
 
     public boolean isBlacksmithNpc(Entity entity) {
-        if (!(entity instanceof Villager)) {
+        if (!isVillagerNpc(entity)) {
             return false;
         }
         if (blacksmithUuid != null && blacksmithUuid.equals(entity.getUniqueId())) {
@@ -812,23 +771,23 @@ public class AncientMineManager {
     }
 
     public boolean isInsideMineProtection(Location loc) {
-        if (!mineActive || centerLocation == null || loc == null || loc.getWorld() == null) {
+        if (!mineActive || centerLocation == null || loc == null || loc.getLevel() == null) {
             return false;
         }
-        if (!loc.getWorld().equals(centerLocation.getWorld())) {
+        if (!loc.getLevel().equals(centerLocation.getLevel())) {
             return false;
         }
-        int dx = Math.abs(loc.getBlockX() - centerLocation.getBlockX());
-        int dz = Math.abs(loc.getBlockZ() - centerLocation.getBlockZ());
-        int dy = loc.getBlockY() - centerLocation.getBlockY();
+        int dx = Math.abs(loc.getFloorX() - centerLocation.getFloorX());
+        int dz = Math.abs(loc.getFloorZ() - centerLocation.getFloorZ());
+        int dy = loc.getFloorY() - centerLocation.getFloorY();
         return dx <= MINE_RADIUS + 1 && dz <= MINE_RADIUS + 1 && dy >= -14 && dy <= 18;
     }
 
     public boolean isPlayerInsideMineZone(Location loc) {
-        if (!mineActive || centerLocation == null || loc == null || loc.getWorld() == null) {
+        if (!mineActive || centerLocation == null || loc == null || loc.getLevel() == null) {
             return false;
         }
-        if (!loc.getWorld().equals(centerLocation.getWorld())) {
+        if (!loc.getLevel().equals(centerLocation.getLevel())) {
             return false;
         }
         double dx = loc.getX() - centerLocation.getX();
@@ -842,28 +801,32 @@ public class AncientMineManager {
     // =========================================================================
 
     public void spawnOrVerifyBlacksmith() {
-        if (centerLocation == null || centerLocation.getWorld() == null) {
+        if (centerLocation == null || centerLocation.getLevel() == null) {
             return;
         }
-        World w = centerLocation.getWorld();
+        Level w = centerLocation.getLevel();
         Location npcLoc = blacksmithLocation();
 
         // 1. Если в радиусе 64 блоков от 0 ~ 0 нет ни одного игрока — НЕ трогаем чанки и НЕ спавним НПС!
         //    Когда рядом нет игроков, чанки выгружают свои сущности (isEntitiesLoaded() == false),
         //    и попытка спавнить НПС каждую секунду накапливала сотни сущностей в чанке!
         boolean anyPlayerNear = false;
-        for (Player p : w.getPlayers()) {
-            if (p.isOnline() && p.getLocation().distanceSquared(npcLoc) <= 64.0 * 64.0) {
-                anyPlayerNear = true;
-                break;
+        var online = w.getPlayers();
+        if (online != null) {
+            for (Player p : online.values()) {
+                if (p != null && p.isOnline() && p.getLocation().distanceSquared(npcLoc) <= 64.0 * 64.0) {
+                    anyPlayerNear = true;
+                    break;
+                }
             }
         }
         if (!anyPlayerNear) {
             return;
         }
 
-        Chunk centerChunk = npcLoc.getChunk();
-        if (!centerChunk.isLoaded() || !centerChunk.isEntitiesLoaded()) {
+        int npcCx = npcLoc.getFloorX() >> 4;
+        int npcCz = npcLoc.getFloorZ() >> 4;
+        if (!w.isChunkLoaded(npcCx, npcCz)) {
             return;
         }
 
@@ -871,21 +834,9 @@ public class AncientMineManager {
         //    светится и виден — НЕ сканируем 25 чанков со всеми сущностями каждую секунду!
         //    Полный обход территории выполняется лишь раз в 16 секунд (редкая очистка).
         if (blacksmithUuid != null) {
-            Entity existing = Bukkit.getEntity(blacksmithUuid);
-            if (existing instanceof Villager smith && smith.isValid() && !smith.isDead()
-                    && smith.getWorld().equals(w)) {
-                if (smith.isGlowing()) {
-                    smith.setGlowing(false);
-                }
-                if (smith.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                    smith.removePotionEffect(PotionEffectType.INVISIBILITY);
-                }
-                if (smith.getLocation().distanceSquared(npcLoc) > 0.25) {
-                    smith.teleport(npcLoc);
-                }
-                // Полная очистка территории — не чаще раза в 15 секунд.
-                // Именно по счётчику вызовов раньше на busy-сервере (десятки телепортаций
-                // в секунду рядом с шахтой) сканы чанков повторялись слишком часто и лагали.
+            Entity existing = findLoadedEntity(w, blacksmithUuid);
+            if (isVillagerNpc(existing) && existing.isAlive() && existing.getLevel() != null && existing.getLevel().equals(w)) {
+                pinBlacksmith(existing);
                 if (System.currentTimeMillis() - lastBlacksmithCleanupMillis < 15_000L) {
                     return;
                 }
@@ -895,95 +846,141 @@ public class AncientMineManager {
         }
         lastBlacksmithCleanupMillis = System.currentTimeMillis();
 
-        // 3. Подиум Кузнеца на (0 ~ 0) стоит ровно на стыке 4 чанков: (-1,-1), (-1,0), (0,-1) и (0,0)!
-        //    Проходим по всем загруженным чанкам вокруг 0 ~ 0 (-2..+2), удаляем ВСЕ старые ArmorStand
-        //    и оставляем ровно ОДНОГО жителя!
-        int baseCx = centerLocation.getBlockX() >> 4;
-        int baseCz = centerLocation.getBlockZ() >> 4;
-        Villager validBlacksmith = null;
+        int baseCx = centerLocation.getFloorX() >> 4;
+        int baseCz = centerLocation.getFloorZ() >> 4;
+        Entity validBlacksmith = null;
 
         for (int cx = baseCx - 2; cx <= baseCx + 2; cx++) {
             for (int cz = baseCz - 2; cz <= baseCz + 2; cz++) {
                 if (!w.isChunkLoaded(cx, cz)) {
                     continue;
                 }
-                Chunk ch = w.getChunkAt(cx, cz);
-                if (!ch.isEntitiesLoaded()) {
+                var loaded = w.getChunkEntities(cx, cz);
+                if (loaded == null) {
                     continue;
                 }
-                for (Entity entity : ch.getEntities()) {
-                    if (entity instanceof Player || entity instanceof org.bukkit.entity.Item) {
+                for (Entity entity : loaded.values()) {
+                    if (entity instanceof Player || entity instanceof org.powernukkitx.entity.item.EntityItem) {
                         continue;
                     }
-                    if (entity instanceof ArmorStand stand) {
+                    if (entity instanceof org.powernukkitx.entity.item.EntityArmorStand stand) {
                         if (plugin.getMinerBackpackManager() == null
                                 || !plugin.getMinerBackpackManager().isActiveMountedBackpackStand(stand)) {
-                            stand.remove();
+                            Pnx.remove(stand);
                         }
                         continue;
                     }
-                    if (entity instanceof Villager v) {
-                        if (!v.isValid() || v.isDead()) {
-                            v.remove();
+                    if (isVillagerNpc(entity)) {
+                        if (entity.isClosed() || !entity.isAlive()) {
+                            Pnx.remove(entity);
                             continue;
                         }
                         if (validBlacksmith == null
-                                && ((blacksmithUuid != null && v.getUniqueId().equals(blacksmithUuid))
-                                || v.getLocation().distanceSquared(npcLoc) <= 16.0)) {
-                            validBlacksmith = v;
-                            this.blacksmithUuid = v.getUniqueId();
+                                && ((blacksmithUuid != null && entity.getUniqueId().equals(blacksmithUuid))
+                                || entity.getLocation().distanceSquared(npcLoc) <= 16.0)) {
+                            validBlacksmith = entity;
+                            this.blacksmithUuid = entity.getUniqueId();
                         } else {
-                            v.remove();
+                            Pnx.remove(entity);
                         }
                         continue;
                     }
                     if (isInsideMineProtection(entity.getLocation())) {
-                        entity.remove();
+                        Pnx.remove(entity);
                     }
                 }
             }
         }
 
-        if (validBlacksmith != null && validBlacksmith.isValid() && !validBlacksmith.isDead()) {
-            // Если Кузнец уже стоит на месте — НЕ отправляем лишние пакеты атрибутов/имени каждую секунду!
-            if (validBlacksmith.isGlowing()) {
-                validBlacksmith.setGlowing(false);
-            }
-            // Невидимость не работает на НПС: Кузнец ВСЕГДА виден игрокам,
-            // даже если по нему кинули сплэш/остаточное зелье невидимости.
-            if (validBlacksmith.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                validBlacksmith.removePotionEffect(PotionEffectType.INVISIBILITY);
-            }
-            if (validBlacksmith.getLocation().distanceSquared(npcLoc) > 0.25) {
-                validBlacksmith.teleport(npcLoc);
-            }
+        if (validBlacksmith != null && !validBlacksmith.isClosed() && validBlacksmith.isAlive()) {
+            pinBlacksmith(validBlacksmith);
             return;
         }
 
         removeBlacksmithAndHologram();
 
-        Villager v = (Villager) w.spawnEntity(npcLoc, EntityType.VILLAGER);
-        v.setProfession(Villager.Profession.WEAPONSMITH);
-        v.setVillagerType(Villager.Type.TAIGA);
-        v.setVillagerLevel(5);
-        v.setRecipes(java.util.Collections.emptyList());
-        v.setAdult();
-        v.setAI(false);
-        v.setAware(false);
-        v.setGravity(false);
-        v.setCollidable(false);
-        v.setInvulnerable(true);
-        v.setSilent(true);
-        v.setGlowing(false);
-        // Невидимость не работает на НПС: Древний Кузнец всегда виден игрокам
-        v.removePotionEffect(PotionEffectType.INVISIBILITY);
-        v.setRemoveWhenFarAway(false);
-        v.setPersistent(false);
-        v.setCustomName(ColorUtil.color("&#FFB81C&lДревний Кузнец &8[&aКузница и Рюкзак&8]"));
-        v.setCustomNameVisible(true);
+        Entity spawned = Pnx.spawn(npcLoc, "minecraft:villager_v2");
+        if (spawned == null) {
+            spawned = Pnx.spawn(npcLoc, "minecraft:villager");
+        }
+        if (spawned == null) {
+            return;
+        }
+        spawned.setNameTag(ColorUtil.color("&#FFB81C&lДревний Кузнец &8[&aКузница и Рюкзак&8]"));
+        spawned.setNameTagVisible(true);
+        Pnx.alwaysShowName(spawned);
+        if (spawned instanceof EntityLiving living) {
+            BossAbilityController.applyEntityScale(living, 1.0);
+        }
+        this.blacksmithUuid = spawned.getUniqueId();
+        pinBlacksmith(spawned);
+    }
 
-        BossAbilityController.applyEntityScale(v, 1.0);
-        this.blacksmithUuid = v.getUniqueId();
+    private void pinLoadedBlacksmith() {
+        if (!mineActive || centerLocation == null || centerLocation.getLevel() == null || blacksmithUuid == null) {
+            return;
+        }
+        Entity existing = findLoadedEntity(centerLocation.getLevel(), blacksmithUuid);
+        if (isVillagerNpc(existing) && existing.isAlive() && !existing.isClosed()) {
+            pinBlacksmith(existing);
+        }
+    }
+
+    private void pinBlacksmith(Entity entity) {
+        if (entity == null || entity.isClosed()) {
+            return;
+        }
+        try {
+            entity.setImmobile(true);
+        } catch (Throwable ignored) {
+        }
+        try {
+            entity.getClass().getMethod("setCanTrade", boolean.class).invoke(entity, false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            entity.getClass().getMethod("setProfession", int.class, boolean.class).invoke(entity, 0, true);
+        } catch (Throwable ignored) {
+        }
+        if (entity instanceof EntityLiving living) {
+            try {
+                living.setMovementSpeed(0.0f);
+            } catch (Throwable ignored) {
+            }
+            Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
+        }
+        try {
+            entity.setMotion(org.powernukkitx.math.Vector3.ZERO);
+        } catch (Throwable ignored) {
+        }
+        Location npcLoc = blacksmithLocation();
+        if (npcLoc != null) {
+            try {
+                entity.teleport(npcLoc);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static boolean isVillagerNpc(Entity entity) {
+        return entity instanceof org.powernukkitx.entity.passive.EntityVillager
+                || entity instanceof org.powernukkitx.entity.passive.EntityVillagerV2;
+    }
+
+    private Entity findLoadedEntity(Level world, UUID id) {
+        if (world == null || id == null) {
+            return null;
+        }
+        Entity[] all = world.getEntities();
+        if (all == null) {
+            return null;
+        }
+        for (Entity entity : all) {
+            if (entity != null && id.equals(entity.getUniqueId())) {
+                return entity;
+            }
+        }
+        return null;
     }
 
     private Location blacksmithLocation() {
@@ -996,7 +993,7 @@ public class AncientMineManager {
     private boolean areHologramsValid() {
         for (UUID id : hologramUuids) {
             Entity e = Bukkit.getEntity(id);
-            if (e == null || !e.isValid()) {
+            if (e == null || (e.isClosed())) {
                 return false;
             }
         }
@@ -1004,20 +1001,14 @@ public class AncientMineManager {
     }
 
     private void spawnHologramLine(Location loc, String text) {
-        if (loc.getWorld() == null) {
+        if (loc.getLevel() == null) {
             return;
         }
-        ArmorStand stand = loc.getWorld().spawn(loc, ArmorStand.class, s -> {
-            s.setVisible(false);
-            s.setGravity(false);
-            s.setMarker(true);
-            s.setSmall(true);
-            s.setBasePlate(false);
-            s.setCustomName(text);
-            s.setCustomNameVisible(true);
-            s.setInvulnerable(true);
-            s.setPersistent(false);
-        });
+        Entity stand = Pnx.spawn(loc, "minecraft:armor_stand");
+        if (stand == null) {
+            return;
+        }
+        Pnx.prepareHologram(stand, text);
         hologramUuids.add(stand.getUniqueId());
     }
 
@@ -1025,7 +1016,7 @@ public class AncientMineManager {
         for (UUID id : hologramUuids) {
             Entity e = Bukkit.getEntity(id);
             if (e != null) {
-                e.remove();
+                Pnx.remove(e);
             }
         }
         hologramUuids.clear();
@@ -1035,7 +1026,7 @@ public class AncientMineManager {
         if (blacksmithUuid != null) {
             Entity e = Bukkit.getEntity(blacksmithUuid);
             if (e != null) {
-                e.remove();
+                Pnx.remove(e);
             }
             blacksmithUuid = null;
         }
@@ -1048,7 +1039,7 @@ public class AncientMineManager {
 
     private void ensureDefaultMineSchematic() {
         if (schematicFile.exists()) {
-            YamlConfiguration existing = YamlConfiguration.loadConfiguration(schematicFile);
+            Config existing = Pnx.yaml(schematicFile);
             if (existing.getInt("schema-version", 1) >= CURRENT_MINE_SCHEMA_VERSION) {
                 return;
             }
@@ -1063,7 +1054,7 @@ public class AncientMineManager {
         } catch (IllegalArgumentException ignored) {
         }
 
-        YamlConfiguration yml = new YamlConfiguration();
+        Config yml = new org.powernukkitx.utils.Config();
         yml.set("schema-version", CURRENT_MINE_SCHEMA_VERSION);
         yml.set("name", "crater-lobby-no-jump-n-run");
         yml.set("size.width", 45);
@@ -1086,8 +1077,8 @@ public class AncientMineManager {
 
         try {
             yml.save(schematicFile);
-        } catch (IOException e) {
-            plugin.getLogger().severe("Не удалось сохранить ancient_mine.schem.yml: " + e.getMessage());
+        } catch (Throwable e) {
+            plugin.getLogger().error("Не удалось сохранить ancient_mine.schem.yml: " + e.getMessage());
         }
     }
 
@@ -1104,7 +1095,7 @@ public class AncientMineManager {
             ensureDefaultMineSchematic();
         }
 
-        YamlConfiguration yml = YamlConfiguration.loadConfiguration(schematicFile);
+        Config yml = Pnx.yaml(schematicFile);
         List<Map<?, ?>> list = yml.getMapList("blocks");
         for (Map<?, ?> raw : list) {
             try {
@@ -1141,7 +1132,7 @@ public class AncientMineManager {
             for (int dz = -MINE_RADIUS; dz <= MINE_RADIUS; dz++) {
                 if (Math.hypot(dx, dz) <= MINE_RADIUS + 0.5) {
                     for (int dy = 1; dy <= 11; dy++) {
-                        add(entries, dx, dy, dz, Material.AIR);
+                        add(entries, dx, dy, dz, "minecraft:air");
                     }
                 }
             }
@@ -1157,31 +1148,31 @@ public class AncientMineManager {
                 int ax = Math.abs(dx);
                 int az = Math.abs(dz);
 
-                add(entries, dx, -2, dz, Material.DEEPSLATE_BRICKS);
-                add(entries, dx, -1, dz, Material.POLISHED_DEEPSLATE);
+                add(entries, dx, -2, dz, "minecraft:deepslate_bricks");
+                add(entries, dx, -1, dz, "minecraft:polished_deepslate");
 
                 if (ax <= 6 && az <= 6) {
                     // Центральная площадь Ротонды Кузни
                     if (ax == 6 || az == 6 || ax == az) {
-                        add(entries, dx, 0, dz, Material.POLISHED_BLACKSTONE_BRICKS);
+                        add(entries, dx, 0, dz, "minecraft:polished_blackstone_bricks");
                     } else {
-                        add(entries, dx, 0, dz, Material.DEEPSLATE_TILES);
+                        add(entries, dx, 0, dz, "minecraft:deepslate_tiles");
                     }
                 } else if (ax <= 2 || az <= 2) {
                     // 4 главных проспекта (ширина 5 блоков)
                     if (ax == 0 || az == 0) {
-                        add(entries, dx, 0, dz, Material.CHISELED_DEEPSLATE);
+                        add(entries, dx, 0, dz, "minecraft:chiseled_deepslate");
                     } else if (ax == 2 || az == 2) {
-                        add(entries, dx, 0, dz, Material.POLISHED_BLACKSTONE_BRICKS);
+                        add(entries, dx, 0, dz, "minecraft:polished_blackstone_bricks");
                     } else {
-                        add(entries, dx, 0, dz, Material.POLISHED_DEEPSLATE);
+                        add(entries, dx, 0, dz, "minecraft:polished_deepslate");
                     }
                 } else {
                     // Пол в 4 шахтёрских секторах — ровный тёмный сланец и туф
                     if ((ax + az) % 3 == 0) {
-                        add(entries, dx, 0, dz, Material.DEEPSLATE_BRICKS);
+                        add(entries, dx, 0, dz, "minecraft:deepslate_bricks");
                     } else {
-                        add(entries, dx, 0, dz, Material.COBBLED_DEEPSLATE);
+                        add(entries, dx, 0, dz, "minecraft:cobbled_deepslate");
                     }
                 }
             }
@@ -1196,13 +1187,13 @@ public class AncientMineManager {
                 boolean isMainAvenue = (ax <= 2 || az <= 2);
 
                 if (dist >= 20.2 && dist <= 22.5 && !isMainAvenue) {
-                    add(entries, dx, 1, dz, Material.POLISHED_BLACKSTONE_BRICKS);
-                    add(entries, dx, 2, dz, Material.DEEPSLATE_BRICKS);
-                    add(entries, dx, 3, dz, Material.DEEPSLATE_BRICK_WALL);
+                    add(entries, dx, 1, dz, "minecraft:polished_blackstone_bricks");
+                    add(entries, dx, 2, dz, "minecraft:deepslate_bricks");
+                    add(entries, dx, 3, dz, "minecraft:deepslate_brick_wall");
                     if (dist >= 21.0 && (ax + az) % 4 == 0) {
-                        add(entries, dx, 3, dz, Material.CHISELED_POLISHED_BLACKSTONE);
-                        add(entries, dx, 4, dz, Material.SHROOMLIGHT);
-                        add(entries, dx, 5, dz, Material.DEEPSLATE_TILE_SLAB);
+                        add(entries, dx, 3, dz, "minecraft:chiseled_polished_blackstone");
+                        add(entries, dx, 4, dz, "minecraft:shroomlight");
+                        add(entries, dx, 5, dz, "minecraft:deepslate_tile_slab");
                     }
                 }
             }
@@ -1215,19 +1206,19 @@ public class AncientMineManager {
                 int gx = g[0] != 0 ? g[0] * 21 : side;
                 int gz = g[1] != 0 ? g[1] * 21 : side;
                 for (int y = 1; y <= 5; y++) {
-                    add(entries, gx, y, gz, y == 3 ? Material.CHISELED_DEEPSLATE : Material.POLISHED_BLACKSTONE_BRICKS);
+                    add(entries, gx, y, gz, y == 3 ? "minecraft:chiseled_deepslate" : "minecraft:polished_blackstone_bricks");
                 }
-                add(entries, gx, 6, gz, Material.SHROOMLIGHT);
-                add(entries, gx, 7, gz, Material.DEEPSLATE_BRICK_SLAB);
+                add(entries, gx, 6, gz, "minecraft:shroomlight");
+                add(entries, gx, 7, gz, "minecraft:deepslate_brick_slab");
             }
             for (int span = -2; span <= 2; span++) {
                 int bx = g[0] != 0 ? g[0] * 21 : span;
                 int bz = g[1] != 0 ? g[1] * 21 : span;
-                add(entries, bx, 6, bz, Material.POLISHED_BLACKSTONE_BRICKS);
-                add(entries, bx, 7, bz, Material.DEEPSLATE_TILE_SLAB);
+                add(entries, bx, 6, bz, "minecraft:polished_blackstone_bricks");
+                add(entries, bx, 7, bz, "minecraft:deepslate_tile_slab");
                 if (span == 0) {
-                    add(entries, bx, 5, bz, Material.CHAIN);
-                    add(entries, bx, 4, bz, Material.SOUL_LANTERN);
+                    add(entries, bx, 5, bz, "minecraft:chain");
+                    add(entries, bx, 4, bz, "minecraft:soul_lantern");
                 }
             }
         }
@@ -1239,11 +1230,11 @@ public class AncientMineManager {
                     {-d, -3}, {-d, 3}, {d, -3}, {d, 3}
             };
             for (int[] lc : lampCoords) {
-                add(entries, lc[0], 1, lc[1], Material.POLISHED_BLACKSTONE_BRICKS);
-                add(entries, lc[0], 2, lc[1], Material.DEEPSLATE_BRICK_WALL);
-                add(entries, lc[0], 3, lc[1], Material.DEEPSLATE_BRICK_WALL);
-                add(entries, lc[0], 4, lc[1], Material.CHISELED_DEEPSLATE);
-                add(entries, lc[0], 5, lc[1], Material.LANTERN);
+                add(entries, lc[0], 1, lc[1], "minecraft:polished_blackstone_bricks");
+                add(entries, lc[0], 2, lc[1], "minecraft:deepslate_brick_wall");
+                add(entries, lc[0], 3, lc[1], "minecraft:deepslate_brick_wall");
+                add(entries, lc[0], 4, lc[1], "minecraft:chiseled_deepslate");
+                add(entries, lc[0], 5, lc[1], "minecraft:lantern");
             }
         }
 
@@ -1254,20 +1245,20 @@ public class AncientMineManager {
         //    - Сектор SE (+1, +1): Алмазная жила + Древние обломки
         for (int sx : new int[]{-1, 1}) {
             for (int sz : new int[]{-1, 1}) {
-                Material primaryOre;
-                Material secondaryOre;
+                String primaryOre;
+                String secondaryOre;
                 if (sx < 0 && sz < 0) {
-                    primaryOre = Material.DEEPSLATE_IRON_ORE;
-                    secondaryOre = Material.DEEPSLATE_COPPER_ORE;
+                    primaryOre = "minecraft:deepslate_iron_ore";
+                    secondaryOre = "minecraft:deepslate_copper_ore";
                 } else if (sx > 0 && sz < 0) {
-                    primaryOre = Material.DEEPSLATE_GOLD_ORE;
-                    secondaryOre = Material.GILDED_BLACKSTONE;
+                    primaryOre = "minecraft:deepslate_gold_ore";
+                    secondaryOre = "minecraft:gilded_blackstone";
                 } else if (sx < 0 && sz > 0) {
-                    primaryOre = Material.DEEPSLATE_EMERALD_ORE;
-                    secondaryOre = Material.DEEPSLATE_GOLD_ORE;
+                    primaryOre = "minecraft:deepslate_emerald_ore";
+                    secondaryOre = "minecraft:deepslate_gold_ore";
                 } else {
-                    primaryOre = Material.DEEPSLATE_DIAMOND_ORE;
-                    secondaryOre = Material.ANCIENT_DEBRIS;
+                    primaryOre = "minecraft:deepslate_diamond_ore";
+                    secondaryOre = "minecraft:ancient_debris";
                 }
 
                 // 4a. Внешняя скальная порода сектора (чистый сланец и туф, без «конфетти»!)
@@ -1281,7 +1272,7 @@ public class AncientMineManager {
                         int dz = sz * az;
                         int height = dist >= 18.0 ? 3 : (dist >= 16.2 ? 2 : 1);
                         for (int y = 1; y <= height; y++) {
-                            Material rock = ((ax + az + y) % 3 == 0) ? Material.TUFF : Material.COBBLED_DEEPSLATE;
+                            String rock = ((ax + az + y) % 3 == 0) ? "minecraft:tuff" : "minecraft:cobbled_deepslate";
                             add(entries, dx, y, dz, rock);
                         }
                     }
@@ -1325,23 +1316,23 @@ public class AncientMineManager {
                 // 4e. Две цельные П-образные деревянные шахтёрские крепи (стойки на полу dy=1..3 + сплошная балка dy=4)
                 // Крепь №1: от (sx*7, sz*12) до (sx*11, sz*12)
                 for (int y = 1; y <= 3; y++) {
-                    add(entries, sx * 7, y, sz * 12, Material.DARK_OAK_LOG);
-                    add(entries, sx * 11, y, sz * 12, Material.DARK_OAK_LOG);
+                    add(entries, sx * 7, y, sz * 12, "minecraft:dark_oak_log");
+                    add(entries, sx * 11, y, sz * 12, "minecraft:dark_oak_log");
                 }
                 for (int span = 7; span <= 11; span++) {
-                    add(entries, sx * span, 4, sz * 12, Material.DARK_OAK_PLANKS);
+                    add(entries, sx * span, 4, sz * 12, "minecraft:dark_oak_planks");
                 }
-                add(entries, sx * 9, 3, sz * 12, Material.LANTERN);
+                add(entries, sx * 9, 3, sz * 12, "minecraft:lantern");
 
                 // Крепь №2: от (sx*12, sz*7) до (sx*12, sz*11)
                 for (int y = 1; y <= 3; y++) {
-                    add(entries, sx * 12, y, sz * 7, Material.DARK_OAK_LOG);
-                    add(entries, sx * 12, y, sz * 11, Material.DARK_OAK_LOG);
+                    add(entries, sx * 12, y, sz * 7, "minecraft:dark_oak_log");
+                    add(entries, sx * 12, y, sz * 11, "minecraft:dark_oak_log");
                 }
                 for (int span = 7; span <= 11; span++) {
-                    add(entries, sx * 12, 4, sz * span, Material.DARK_OAK_PLANKS);
+                    add(entries, sx * 12, 4, sz * span, "minecraft:dark_oak_planks");
                 }
-                add(entries, sx * 12, 3, sz * 9, Material.LANTERN);
+                add(entries, sx * 12, 3, sz * 9, "minecraft:lantern");
             }
         }
 
@@ -1355,38 +1346,38 @@ public class AncientMineManager {
                 {-11, 2, -15}, {11, 2, -15}, {-11, 2, 15}, {11, 2, 15}
         };
         for (int[] gc : geodeCoords) {
-            addGeodeSpot(entries, gc[0], gc[1], gc[2], Material.BUDDING_AMETHYST);
-            add(entries, gc[0], gc[1] + 1, gc[2], Material.AMETHYST_CLUSTER);
+            addGeodeSpot(entries, gc[0], gc[1], gc[2], "minecraft:budding_amethyst");
+            add(entries, gc[0], gc[1] + 1, gc[2], "minecraft:amethyst_cluster");
         }
 
         // 6. Центральный Подиум Древнего Кузнеца на 0 ~ 0 (dy = 1)
         //    На (0, 1, 0) — цельный блок CHISELED_POLISHED_BLACKSTONE, а ступени вокруг ведут ВВЕРХ к центру!
-        add(entries, 0, 1, 0, Material.CHISELED_POLISHED_BLACKSTONE);
-        addStair(entries, 0, 1, -1, Material.POLISHED_BLACKSTONE_BRICK_STAIRS, BlockFace.SOUTH);
-        addStair(entries, 0, 1, 1, Material.POLISHED_BLACKSTONE_BRICK_STAIRS, BlockFace.NORTH);
-        addStair(entries, -1, 1, 0, Material.POLISHED_BLACKSTONE_BRICK_STAIRS, BlockFace.EAST);
-        addStair(entries, 1, 1, 0, Material.POLISHED_BLACKSTONE_BRICK_STAIRS, BlockFace.WEST);
-        add(entries, -1, 1, -1, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
-        add(entries, 1, 1, -1, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
-        add(entries, -1, 1, 1, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
-        add(entries, 1, 1, 1, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
+        add(entries, 0, 1, 0, "minecraft:chiseled_polished_blackstone");
+        addStair(entries, 0, 1, -1, "minecraft:polished_blackstone_brick_stairs", BlockFace.SOUTH);
+        addStair(entries, 0, 1, 1, "minecraft:polished_blackstone_brick_stairs", BlockFace.NORTH);
+        addStair(entries, -1, 1, 0, "minecraft:polished_blackstone_brick_stairs", BlockFace.EAST);
+        addStair(entries, 1, 1, 0, "minecraft:polished_blackstone_brick_stairs", BlockFace.WEST);
+        add(entries, -1, 1, -1, "minecraft:polished_blackstone_brick_slab");
+        add(entries, 1, 1, -1, "minecraft:polished_blackstone_brick_slab");
+        add(entries, -1, 1, 1, "minecraft:polished_blackstone_brick_slab");
+        add(entries, 1, 1, 1, "minecraft:polished_blackstone_brick_slab");
 
         // 7. 4 Кузнечные Станции по углам площади и 8 Колонн Центральной Ротонды (dy = 1..6)
         for (int sx : new int[]{-1, 1}) {
             for (int sz : new int[]{-1, 1}) {
-                add(entries, sx * 4, 1, sz * 4, Material.ANVIL);
-                add(entries, sx * 5, 1, sz * 4, Material.LODESTONE);
-                add(entries, sx * 4, 1, sz * 5, Material.SMITHING_TABLE);
-                add(entries, sx * 5, 1, sz * 5, Material.CHISELED_POLISHED_BLACKSTONE);
+                add(entries, sx * 4, 1, sz * 4, "minecraft:anvil");
+                add(entries, sx * 5, 1, sz * 4, "minecraft:lodestone");
+                add(entries, sx * 4, 1, sz * 5, "minecraft:smithing_table");
+                add(entries, sx * 5, 1, sz * 5, "minecraft:chiseled_polished_blackstone");
 
                 // Угловые несущие колонны ротонды на (±6, ±6), dy = 1..6
                 for (int y = 1; y <= 6; y++) {
                     add(entries, sx * 6, y, sz * 6,
-                            (y == 1 || y == 6) ? Material.CHISELED_POLISHED_BLACKSTONE : Material.POLISHED_BLACKSTONE_BRICKS);
+                            (y == 1 || y == 6) ? "minecraft:chiseled_polished_blackstone" : "minecraft:polished_blackstone_bricks");
                 }
                 // Промежуточные колонны арок на (±6, ±3) и (±3, ±6), dy = 1..6
                 for (int y = 1; y <= 6; y++) {
-                    Material colMat = (y == 1 || y == 6) ? Material.CHISELED_DEEPSLATE : Material.DEEPSLATE_BRICK_WALL;
+                    String colMat = (y == 1 || y == 6) ? "minecraft:chiseled_deepslate" : "minecraft:deepslate_brick_wall";
                     add(entries, sx * 6, y, sz * 3, colMat);
                     add(entries, sx * 3, y, sz * 6, colMat);
                 }
@@ -1402,56 +1393,53 @@ public class AncientMineManager {
 
                 if (maxA == 7) {
                     // Внешний карниз крыши (dy = 6)
-                    add(entries, dx, 6, dz, Material.DEEPSLATE_TILE_SLAB);
+                    add(entries, dx, 6, dz, "minecraft:deepslate_tile_slab");
                 } else if (maxA == 6) {
                     // Несущее кольцо балок над колоннами (dy = 6) + первый ярус ската (dy = 7)
-                    add(entries, dx, 6, dz, Material.POLISHED_BLACKSTONE_BRICKS);
-                    add(entries, dx, 7, dz, Material.DEEPSLATE_TILE_SLAB);
+                    add(entries, dx, 6, dz, "minecraft:polished_blackstone_bricks");
+                    add(entries, dx, 7, dz, "minecraft:deepslate_tile_slab");
                 } else if (maxA == 5 || maxA == 4) {
                     // Второй сплошной ярус крыши (dy = 7)
-                    add(entries, dx, 7, dz, Material.DEEPSLATE_TILES);
+                    add(entries, dx, 7, dz, "minecraft:deepslate_tiles");
                     if (maxA == 4) {
-                        add(entries, dx, 8, dz, Material.DEEPSLATE_TILE_SLAB);
+                        add(entries, dx, 8, dz, "minecraft:deepslate_tile_slab");
                     }
                 } else if (maxA == 3 || maxA == 2) {
                     // Третий сплошной ярус крыши (dy = 8)
-                    add(entries, dx, 8, dz, Material.POLISHED_BLACKSTONE_BRICKS);
+                    add(entries, dx, 8, dz, "minecraft:polished_blackstone_bricks");
                     if (maxA == 2) {
-                        add(entries, dx, 9, dz, Material.DEEPSLATE_TILE_SLAB);
+                        add(entries, dx, 9, dz, "minecraft:deepslate_tile_slab");
                     }
                 } else {
                     // Центральный купол крыши (maxA <= 1, dy = 9)
-                    add(entries, dx, 9, dz, Material.CHISELED_POLISHED_BLACKSTONE);
-                    add(entries, dx, 10, dz, Material.DEEPSLATE_TILE_SLAB);
+                    add(entries, dx, 9, dz, "minecraft:chiseled_polished_blackstone");
+                    add(entries, dx, 10, dz, "minecraft:deepslate_tile_slab");
                 }
             }
         }
         // Люстра под куполом в центре ротонды
-        add(entries, 0, 9, 0, Material.SHROOMLIGHT);
-        add(entries, 0, 8, 0, Material.CHAIN);
-        add(entries, 0, 7, 0, Material.SOUL_LANTERN);
+        add(entries, 0, 9, 0, "minecraft:shroomlight");
+        add(entries, 0, 8, 0, "minecraft:chain");
+        add(entries, 0, 7, 0, "minecraft:soul_lantern");
 
         return new ArrayList<>(entries.values());
     }
 
-    private void add(Map<String, BlockEntry> map, int dx, int dy, int dz, Material mat) {
+    private void add(Map<String, BlockEntry> map, int dx, int dy, int dz, String mat) {
         map.put(dx + ":" + dy + ":" + dz, new BlockEntry(dx, dy, dz, Bukkit.createBlockData(mat), false));
     }
 
-    private void addGeodeSpot(Map<String, BlockEntry> map, int dx, int dy, int dz, Material mat) {
+    private void addGeodeSpot(Map<String, BlockEntry> map, int dx, int dy, int dz, String mat) {
         map.put(dx + ":" + dy + ":" + dz, new BlockEntry(dx, dy, dz, Bukkit.createBlockData(mat), true));
     }
 
-    private void addStair(Map<String, BlockEntry> map, int dx, int dy, int dz, Material mat, BlockFace facing) {
+    private void addStair(Map<String, BlockEntry> map, int dx, int dy, int dz, String mat, BlockFace facing) {
         BlockData data = Bukkit.createBlockData(mat);
-        if (data instanceof Directional dir) {
-            dir.setFacing(facing);
-        }
         map.put(dx + ":" + dy + ":" + dz, new BlockEntry(dx, dy, dz, data, false));
     }
 
     private void pasteMineSchematic(Location origin) {
-        World w = origin.getWorld();
+        Level w = origin.getLevel();
         if (w == null) {
             return;
         }
@@ -1461,9 +1449,9 @@ public class AncientMineManager {
         defaultOreMaterials.clear();
         anvilStations.clear();
 
-        int ox = origin.getBlockX();
-        int oy = origin.getBlockY();
-        int oz = origin.getBlockZ();
+        int ox = origin.getFloorX();
+        int oy = origin.getFloorY();
+        int oz = origin.getFloorZ();
 
         Map<String, Integer> lowestY = new HashMap<>();
         Map<String, Integer> highestY = new HashMap<>();
@@ -1473,17 +1461,17 @@ public class AncientMineManager {
             int x = ox + entry.dx();
             int y = oy + entry.dy();
             int z = oz + entry.dz();
-            Block block = w.getBlockAt(x, y, z);
-            if (!block.getBlockData().equals(entry.blockData())) {
-                block.setBlockData(entry.blockData(), false);
+            Block block = w.getBlock(x, y, z);
+            if (!BlockData.of(block).equals(entry.blockData())) {
+                entry.blockData().apply(block);
             }
 
             BlockKey key = BlockKey.of(w, x, y, z);
-            Material m = entry.blockData().getMaterial();
-            if (m != Material.AIR) {
+            String m = entry.blockData().getId();
+            if (!Pnx.idEq(m, "minecraft:air")) {
                 protectedBlocks.add(key);
             }
-            if (m == Material.ANVIL || m == Material.CHIPPED_ANVIL || m == Material.DAMAGED_ANVIL) {
+            if (Pnx.idEq(m, "minecraft:anvil") || Pnx.idEq(m, "minecraft:chipped_anvil") || Pnx.idEq(m, "minecraft:damaged_anvil")) {
                 anvilStations.add(key);
             }
             if (!entry.geodeSpot() && MineOreType.fromBlockMaterial(m) != null) {
@@ -1502,23 +1490,23 @@ public class AncientMineManager {
             int dz = Integer.parseInt(parts[1]);
             int low = lowestY.get(col);
             int high = highestY.get(col);
-            Material fill = high >= RIM_DY - 1 ? Material.DIRT : Material.STONE;
+            String fill = high >= RIM_DY - 1 ? "minecraft:dirt" : "minecraft:stone";
             for (int dy = low - 1; dy >= low - 3; dy--) {
-                Block b = w.getBlockAt(ox + dx, oy + dy, oz + dz);
-                Material type = b.getType();
-                if (type.isAir() || type == Material.CAVE_AIR || type == Material.VOID_AIR
-                        || isFoliageOrTree(type) || type == Material.WATER || type == Material.LAVA) {
-                    Material use = (low - dy) <= 3 && fill == Material.DIRT ? Material.DIRT : Material.STONE;
-                    b.setType(use, false);
+                Block b = w.getBlock(ox + dx, oy + dy, oz + dz);
+                String type = b.getId();
+                if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")
+                        || isFoliageOrTree(type) || Pnx.idEq(type, "minecraft:water") || Pnx.idEq(type, "minecraft:lava")) {
+                    String use = (low - dy) <= 3 && Pnx.idEq(fill, "minecraft:dirt") ? "minecraft:dirt" : "minecraft:stone";
+                    Pnx.setType(b, use);
                     protectedBlocks.add(BlockKey.of(b));
-                } else if (type.isSolid()) {
+                } else if (b.isSolid()) {
                     break;
                 }
             }
             for (int dy = high + 1; dy <= RIM_DY + 6; dy++) {
-                Block above = w.getBlockAt(ox + dx, oy + dy, oz + dz);
-                if (isFoliageOrTree(above.getType())) {
-                    above.setType(Material.AIR, false);
+                Block above = w.getBlock(ox + dx, oy + dy, oz + dz);
+                if (isFoliageOrTree(above.getId())) {
+                    Pnx.setType(above, "minecraft:air");
                 }
             }
         }
@@ -1531,8 +1519,8 @@ public class AncientMineManager {
     /**
      * Убирает висящий остров/старую шахту в цилиндре 0 0, чтобы crater сел в грунт.
      */
-    private void clearLeftoverMineVolume(World world, int centerX, int centerZ, int rimY) {
-        int top = Math.min(world.getMaxHeight() - 1, Math.max(world.getHighestBlockYAt(centerX, centerZ), rimY) + 16);
+    private void clearLeftoverMineVolume(Level world, int centerX, int centerZ, int rimY) {
+        int top = Math.min(world.getMaxHeight() - 1, Math.max(world.getHighestBlockAt(centerX, centerZ), rimY) + 16);
         int bottom = Math.max(world.getMinHeight() + 1, rimY - 22);
         for (int dx = -MINE_RADIUS - 1; dx <= MINE_RADIUS + 1; dx++) {
             for (int dz = -MINE_RADIUS - 1; dz <= MINE_RADIUS + 1; dz++) {
@@ -1540,13 +1528,13 @@ public class AncientMineManager {
                     continue;
                 }
                 for (int y = top; y >= bottom; y--) {
-                    Block b = world.getBlockAt(centerX + dx, y, centerZ + dz);
-                    Material m = b.getType();
-                    if (m == Material.BEDROCK || m == Material.END_PORTAL || m == Material.END_PORTAL_FRAME) {
+                    Block b = world.getBlock(centerX + dx, y, centerZ + dz);
+                    String m = b.getId();
+                    if (Pnx.idEq(m, "minecraft:bedrock") || Pnx.idEq(m, "minecraft:end_portal") || Pnx.idEq(m, "minecraft:end_portal_frame")) {
                         continue;
                     }
-                    if (!m.isAir()) {
-                        b.setType(Material.AIR, false);
+                    if (!Pnx.isAir(m)) {
+                        Pnx.setType(b, "minecraft:air");
                     }
                 }
             }
@@ -1559,13 +1547,13 @@ public class AncientMineManager {
      * Одна широкая каменная лестница по склону чаши (без кирпичной башни и перил).
      */
     private void buildCraterAscent(Location origin) {
-        World w = origin.getWorld();
+        Level w = origin.getLevel();
         if (w == null) {
             return;
         }
-        int ox = origin.getBlockX();
-        int oy = origin.getBlockY();
-        int oz = origin.getBlockZ();
+        int ox = origin.getFloorX();
+        int oy = origin.getFloorY();
+        int oz = origin.getFloorZ();
         int x1 = LIFT_DX;
         int x2 = LIFT_DX + LIFT_WIDTH - 1;
 
@@ -1573,43 +1561,39 @@ public class AncientMineManager {
             int dz = LIFT_START_DZ + t;
             int dy = FLOOR_DY + 1 + t;
             for (int dx = x1; dx <= x2; dx++) {
-                Block under = w.getBlockAt(ox + dx, oy + dy - 1, oz + dz);
-                under.setType(Material.STONE, false);
+                Block under = w.getBlock(ox + dx, oy + dy - 1, oz + dz);
+                Pnx.setType(under, "minecraft:stone");
                 protectedBlocks.add(BlockKey.of(under));
-                Block step = w.getBlockAt(ox + dx, oy + dy, oz + dz);
-                BlockData data = Bukkit.createBlockData(Material.STONE_STAIRS);
-                if (data instanceof Stairs stairs) {
-                    stairs.setFacing(BlockFace.SOUTH);
-                }
-                step.setBlockData(data, false);
+                Block step = w.getBlock(ox + dx, oy + dy, oz + dz);
+                Pnx.setType(step, "minecraft:stone_stairs");
                 protectedBlocks.add(BlockKey.of(step));
                 for (int h = 1; h <= 2; h++) {
-                    Block head = w.getBlockAt(ox + dx, oy + dy + h, oz + dz);
-                    if (head.getType() != Material.AIR && (isCraterRock(head.getType())
-                            || head.getType() == Material.GRASS_BLOCK
-                            || head.getType() == Material.DIRT
-                            || isFoliageOrTree(head.getType())
-                            || head.getType() == Material.STONE_BRICKS
-                            || head.getType() == Material.STONE_BRICK_STAIRS
-                            || head.getType() == Material.STONE_BRICK_WALL
-                            || head.getType() == Material.COBBLESTONE_STAIRS)) {
-                        head.setType(Material.AIR, false);
+                    Block head = w.getBlock(ox + dx, oy + dy + h, oz + dz);
+                    if (!Pnx.idEq(head, "minecraft:air") && (isCraterRock(head.getId())
+                            || Pnx.idEq(head, "minecraft:grass_block")
+                            || Pnx.idEq(head, "minecraft:dirt")
+                            || isFoliageOrTree(head.getId())
+                            || Pnx.idEq(head, "minecraft:stone_bricks")
+                            || Pnx.idEq(head, "minecraft:stone_brick_stairs")
+                            || Pnx.idEq(head, "minecraft:stone_brick_wall")
+                            || Pnx.idEq(head, "minecraft:cobblestone_stairs"))) {
+                        Pnx.setType(head, "minecraft:air");
                     }
                 }
             }
         }
     }
 
-    private boolean isCraterRock(Material m) {
-        return m == Material.STONE || m == Material.ANDESITE || m == Material.GRANITE
-                || m == Material.DIORITE || m == Material.COBBLESTONE || m == Material.DEEPSLATE
-                || m == Material.TUFF;
+    private boolean isCraterRock(String m) {
+        return Pnx.idEq(m, "minecraft:stone") || Pnx.idEq(m, "minecraft:andesite") || Pnx.idEq(m, "minecraft:granite")
+                || Pnx.idEq(m, "minecraft:diorite") || Pnx.idEq(m, "minecraft:cobblestone") || Pnx.idEq(m, "minecraft:deepslate")
+                || Pnx.idEq(m, "minecraft:tuff");
     }
 
     private boolean isExposedToAir(Block block) {
         for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST, BlockFace.UP}) {
-            Material n = block.getRelative(face).getType();
-            if (n.isAir() || n == Material.CAVE_AIR) {
+            String n = block.getSide(face).getId();
+            if (Pnx.isAir(n) || Pnx.idEq(n, "minecraft:cave_air")) {
                 return true;
             }
         }
@@ -1620,13 +1604,13 @@ public class AncientMineManager {
      * Засыпает обрыв/пещеру у кромки: снаружи пологий грунт, без каменного каньона.
      */
     private void sealOuterCliffs(Location origin) {
-        World w = origin.getWorld();
+        Level w = origin.getLevel();
         if (w == null) {
             return;
         }
-        int ox = origin.getBlockX();
-        int oy = origin.getBlockY();
-        int oz = origin.getBlockZ();
+        int ox = origin.getFloorX();
+        int oy = origin.getFloorY();
+        int oz = origin.getFloorZ();
         int rimY = oy + RIM_DY;
         for (int dx = -30; dx <= 30; dx++) {
             for (int dz = -30; dz <= 30; dz++) {
@@ -1637,18 +1621,18 @@ public class AncientMineManager {
                 int drop = (int) Math.round(Math.max(0.0, dist - 16.0) * 1.15);
                 int topY = rimY - drop;
                 for (int y = topY; y >= rimY - 22; y--) {
-                    Block b = w.getBlockAt(ox + dx, y, oz + dz);
-                    Material t = b.getType();
-                    if (t.isAir() || t == Material.CAVE_AIR || t == Material.VOID_AIR
-                            || t == Material.WATER || t == Material.LAVA || isFoliageOrTree(t)) {
+                    Block b = w.getBlock(ox + dx, y, oz + dz);
+                    String t = b.getId();
+                    if (Pnx.isAir(t) || Pnx.idEq(t, "minecraft:cave_air") || Pnx.idEq(t, "minecraft:void_air")
+                            || Pnx.idEq(t, "minecraft:water") || Pnx.idEq(t, "minecraft:lava") || isFoliageOrTree(t)) {
                         if (y == topY) {
-                            b.setType(dist <= 22.0 ? Material.GRASS_BLOCK : Material.DIRT, false);
+                            Pnx.setType(b, dist <= 22.0 ? "minecraft:grass_block" : "minecraft:dirt");
                         } else if (y >= topY - 2) {
-                            b.setType(Material.DIRT, false);
+                            Pnx.setType(b, "minecraft:dirt");
                         } else {
-                            b.setType(Material.STONE, false);
+                            Pnx.setType(b, "minecraft:stone");
                         }
-                    } else if (t.isSolid() && y < topY - 1) {
+                    } else if (b.isSolid() && y < topY - 1) {
                         break;
                     }
                 }
@@ -1656,12 +1640,12 @@ public class AncientMineManager {
         }
     }
 
-    private int surfaceRelY(World w, int ox, int oy, int oz, int dx, int dz) {
+    private int surfaceRelY(Level w, int ox, int oy, int oz, int dx, int dz) {
         for (int dy = RIM_DY; dy >= FLOOR_DY; dy--) {
-            Block b = w.getBlockAt(ox + dx, oy + dy, oz + dz);
-            if (b.getType().isSolid()) {
-                Block above = w.getBlockAt(ox + dx, oy + dy + 1, oz + dz);
-                if (above.getType().isAir() || isFoliageOrTree(above.getType())) {
+            Block b = w.getBlock(ox + dx, oy + dy, oz + dz);
+            if (Pnx.isSolid(b)) {
+                Block above = w.getBlock(ox + dx, oy + dy + 1, oz + dz);
+                if (Pnx.isAir(above) || isFoliageOrTree(above.getId())) {
                     return dy;
                 }
             }
@@ -1671,17 +1655,17 @@ public class AncientMineManager {
 
     /** Жилы руд в стенках кратера — в схеме crater-lobby руд нет. */
     private void plantOreVeins(Location origin) {
-        World w = origin.getWorld();
+        Level w = origin.getLevel();
         if (w == null) {
             return;
         }
         List<Block> exposed = new ArrayList<>();
         for (BlockKey key : new ArrayList<>(protectedBlocks)) {
-            Block b = w.getBlockAt(key.x(), key.y(), key.z());
-            if (!isCraterRock(b.getType())) {
+            Block b = w.getBlock(key.x(), key.y(), key.z());
+            if (!isCraterRock(b.getId())) {
                 continue;
             }
-            if (b.getY() < origin.getBlockY() + FLOOR_DY || b.getY() > origin.getBlockY() + RIM_DY - 1) {
+            if (b.getY() < origin.getFloorY() + FLOOR_DY || b.getY() > origin.getFloorY() + RIM_DY - 1) {
                 continue;
             }
             if (isExposedToAir(b)) {
@@ -1690,22 +1674,22 @@ public class AncientMineManager {
         }
         java.util.Collections.shuffle(exposed, ThreadLocalRandom.current());
         int oreCount = Math.min(96, Math.max(36, exposed.size() / 6));
-        Material[] ores = {
-                Material.DEEPSLATE_COPPER_ORE, Material.DEEPSLATE_COPPER_ORE, Material.DEEPSLATE_IRON_ORE,
-                Material.DEEPSLATE_IRON_ORE, Material.DEEPSLATE_GOLD_ORE, Material.DEEPSLATE_EMERALD_ORE,
-                Material.DEEPSLATE_DIAMOND_ORE, Material.ANCIENT_DEBRIS
+        String[] ores = {
+                "minecraft:deepslate_copper_ore", "minecraft:deepslate_copper_ore", "minecraft:deepslate_iron_ore",
+                "minecraft:deepslate_iron_ore", "minecraft:deepslate_gold_ore", "minecraft:deepslate_emerald_ore",
+                "minecraft:deepslate_diamond_ore", "minecraft:ancient_debris"
         };
         int placed = 0;
         for (int i = 0; i < exposed.size() && placed < oreCount; i++) {
             Block b = exposed.get(i);
-            if (MineOreType.fromBlockMaterial(b.getType()) != null) {
+            if (MineOreType.fromBlockMaterial(b.getId()) != null) {
                 continue;
             }
-            Material ore = ores[placed % ores.length];
+            String ore = ores[placed % ores.length];
             if (placed % 11 == 10) {
-                ore = Material.ANCIENT_DEBRIS;
+                ore = "minecraft:ancient_debris";
             }
-            b.setType(ore, false);
+            Pnx.setType(b, ore);
             BlockKey key = BlockKey.of(b);
             protectedBlocks.add(key);
             mineableOreSpots.add(key);
@@ -1718,32 +1702,32 @@ public class AncientMineManager {
             if (extraGeodes >= 24) {
                 break;
             }
-            if (!isCraterRock(b.getType()) && MineOreType.fromBlockMaterial(b.getType()) != null) {
+            if (!isCraterRock(b.getId()) && MineOreType.fromBlockMaterial(b.getId()) != null) {
                 continue;
             }
-            if (!b.getRelative(BlockFace.UP).getType().isAir()) {
+            if (!b.getSide(BlockFace.UP).isAir()) {
                 continue;
             }
             if (ThreadLocalRandom.current().nextInt(8) != 0) {
                 continue;
             }
-            int dx = b.getX() - origin.getBlockX();
-            int dy = b.getY() - origin.getBlockY();
-            int dz = b.getZ() - origin.getBlockZ();
+            int dx = b.getFloorX() - origin.getFloorX();
+            int dy = b.getFloorY() - origin.getFloorY();
+            int dz = b.getFloorZ() - origin.getFloorZ();
             geodePoolOffsets.add(new Offset(dx, dy, dz));
             extraGeodes++;
         }
         plugin.getLogger().info("Шахта Древних: посажено жил руды " + placed + ", жеод-точек +" + extraGeodes + ".");
     }
 
-    private void restoreOrCaptureTerrain(World world, int centerX, int centerZ, boolean forceRestoreOnly) {
+    private void restoreOrCaptureTerrain(Level world, int centerX, int centerZ, boolean forceRestoreOnly) {
         if (backupFile.exists()) {
             if (!forceRestoreOnly) {
                 // Бэкап ландшафта уже сохранён на диске — пропускаем повторное чтение/запись 40,000 блоков при рестарте!
                 return;
             }
-            YamlConfiguration yml = YamlConfiguration.loadConfiguration(backupFile);
-            ConfigurationSection sec = yml.getConfigurationSection("blocks");
+            Config yml = Pnx.yaml(backupFile);
+            ConfigSection sec = yml.getSection("blocks");
             if (sec != null) {
                 for (String key : sec.getKeys(false)) {
                     try {
@@ -1752,7 +1736,7 @@ public class AncientMineManager {
                         int y = Integer.parseInt(parts[1]);
                         int z = Integer.parseInt(parts[2]);
                         BlockData data = Bukkit.createBlockData(sec.getString(key, "minecraft:air"));
-                        world.getBlockAt(x, y, z).setBlockData(data, false);
+                        data.apply(world.getBlock(x, y, z));
                     } catch (Exception ignored) {
                     }
                 }
@@ -1764,31 +1748,30 @@ public class AncientMineManager {
             return;
         }
 
-        int centerY = (centerLocation != null && centerLocation.getWorld() == world)
-                ? centerLocation.getBlockY()
+        int centerY = (centerLocation != null && centerLocation.getLevel() == world)
+                ? centerLocation.getFloorY()
                 : resolveGroundY(world, centerX, centerZ);
-        YamlConfiguration backup = new YamlConfiguration();
+        Config backup = new org.powernukkitx.utils.Config();
         backup.set("backup-schema-version", CURRENT_MINE_SCHEMA_VERSION);
         backup.set("world", world.getName());
         backup.set("center-x", centerX);
         backup.set("center-y", centerY);
         backup.set("center-z", centerZ);
 
-        ConfigurationSection sec = backup.createSection("blocks");
         for (int dx = -MINE_RADIUS - 1; dx <= MINE_RADIUS + 1; dx++) {
             for (int dz = -MINE_RADIUS - 1; dz <= MINE_RADIUS + 1; dz++) {
                 for (int dy = FLOOR_DY - 10; dy <= RIM_DY + 8; dy++) {
                     int x = centerX + dx;
                     int y = centerY + dy;
                     int z = centerZ + dz;
-                    Block b = world.getBlockAt(x, y, z);
-                    sec.set(x + "_" + y + "_" + z, b.getBlockData().getAsString());
+                    Block b = world.getBlock(x, y, z);
+                    backup.set("blocks." + x + "_" + y + "_" + z, BlockData.of(b).getAsString());
                 }
             }
         }
         try {
             backup.save(backupFile);
-        } catch (IOException e) {
+        } catch (Throwable e) {
             plugin.getLogger().warning("Не удалось сохранить бэкап ландшафта Шахты Древних: " + e.getMessage());
         }
     }
@@ -1799,15 +1782,15 @@ public class AncientMineManager {
     }
 
     public void spawnMineAt(Location targetLoc, boolean saveToConfig) {
-        if (targetLoc == null || targetLoc.getWorld() == null) {
+        if (targetLoc == null || targetLoc.getLevel() == null) {
             return;
         }
         shutdownMine(true);
         if (saveToConfig) {
-            plugin.getConfig().set("ancient-mine.world", targetLoc.getWorld().getName());
-            plugin.getConfig().set("ancient-mine.center-x", targetLoc.getBlockX());
-            plugin.getConfig().set("ancient-mine.center-y", targetLoc.getBlockY());
-            plugin.getConfig().set("ancient-mine.center-z", targetLoc.getBlockZ());
+            plugin.getConfig().set("ancient-mine.world", targetLoc.getLevel().getName());
+            plugin.getConfig().set("ancient-mine.center-x", targetLoc.getFloorX());
+            plugin.getConfig().set("ancient-mine.center-y", targetLoc.getFloorY());
+            plugin.getConfig().set("ancient-mine.center-z", targetLoc.getFloorZ());
             plugin.saveConfig();
         }
         if (backupFile.exists()) {

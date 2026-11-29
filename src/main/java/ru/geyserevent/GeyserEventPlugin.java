@@ -1,8 +1,10 @@
 package ru.geyserevent;
 
-import org.bukkit.Bukkit;
-import org.bukkit.command.PluginCommand;
-import org.bukkit.plugin.java.JavaPlugin;
+import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
+
+import org.powernukkitx.command.PluginCommand;
+import org.powernukkitx.plugin.PluginBase;
 import ru.geyserevent.command.GiftCommand;
 import ru.geyserevent.command.NewYearCommand;
 import ru.geyserevent.fishing.FishingEventManager;
@@ -17,8 +19,7 @@ import ru.geyserevent.command.EventPlayerCommand;
 import ru.geyserevent.command.FishingCommand;
 import ru.geyserevent.command.KladCommand;
 import ru.geyserevent.command.RiftCommand;
-import ru.geyserevent.command.RonaldoCommand;
-import ru.geyserevent.command.SkibidiCommand;
+
 import ru.geyserevent.config.PluginConfig;
 import ru.geyserevent.event.InfernalRiftManager;
 import ru.geyserevent.excavation.BeachSchematicManager;
@@ -26,17 +27,13 @@ import ru.geyserevent.excavation.BrushLootGuiManager;
 import ru.geyserevent.excavation.BrushLootManager;
 import ru.geyserevent.hook.BedrockService;
 import ru.geyserevent.hook.PlayerPointsHook;
-import ru.geyserevent.hook.WorldGuardHook;
-import ru.geyserevent.hud.TopRightHudManager;
+import ru.geyserevent.hud.BedrockPackManager;
 import ru.geyserevent.summon.SummonAltarManager;
 import ru.geyserevent.listener.RiftEventListener;
 import ru.geyserevent.mine.AncientMineManager;
 import ru.geyserevent.mine.MinerBackpackManager;
 import ru.geyserevent.schematic.RiftSchematicManager;
 
-import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 
 /**
  * Главный класс плагина GeyserEvent v1.8.1 — четыре анархических ивента:
@@ -44,14 +41,13 @@ import java.nio.file.StandardCopyOption;
  * 2) «Пляжные Раскопки (Большая схема 31x31, 2-метровый Житель с кисточками по клику)»
  * 3) «Котёл Алхимика (Мистическое болото 31x31, сбор реагентов и варка в котле)»
  * 4) Постоянный ивент «Шахта Древних (Жила Жеод, 45x45, 3D-Рюкзак на спине)» на координатах 0 ~ 0
- * Специально для Purpur 26.2 с поддержкой игроков Bedrock Edition (GeyserMC).
+ * Нативная Bedrock-версия для PowerNukkitX.
  */
-public final class GeyserEventPlugin extends JavaPlugin {
+public final class GeyserEventPlugin extends PluginBase {
 
     private PluginConfig pluginConfig;
     private BedrockService bedrockService;
     private PlayerPointsHook playerPointsHook;
-    private WorldGuardHook worldGuardHook;
     private RiftSchematicManager schematicManager;
     private BeachSchematicManager beachSchematicManager;
     private AlchemistSchematicManager alchemistSchematicManager;
@@ -59,11 +55,12 @@ public final class GeyserEventPlugin extends JavaPlugin {
     private MinerBackpackManager minerBackpackManager;
     private BrushLootManager brushLootManager;
     private BrushLootGuiManager brushLootGuiManager;
-    private TopRightHudManager topRightHudManager;
+    private BedrockPackManager bedrockPackManager;
     private MinionLootManager minionLootManager;
     private BossAbilityController abilityController;
     private SummonAltarManager summonAltarManager;
     private InfernalRiftManager riftManager;
+    private RiftCommand riftCommand;
     private GravityHoardManager gravityHoardManager;
     private SkibidiToiletManager skibidiToiletManager;
     private RonaldoEventManager ronaldoEventManager;
@@ -71,23 +68,13 @@ public final class GeyserEventPlugin extends JavaPlugin {
     private NewYearEventManager newYearEventManager;
 
     @Override
-    public void onLoad() {
-        // Перезаписываем текстурпак в папке Geyser ещё на этапе onLoad (до того, как Geyser-Spigot просканирует packs/)
-        exportResourcePackAndOverwriteGeyser();
-    }
-
-    @Override
     public void onEnable() {
         // 1. Загрузка конфигурации config.yml
         this.pluginConfig = new PluginConfig(this);
 
-        // 2. Инициализация интеграций GeyserMC/Floodgate, PlayerPoints и WorldGuard
+        // 2. Инициализация PNX-интеграций и нативной Bedrock-среды
         this.bedrockService = new BedrockService(this);
         this.playerPointsHook = new PlayerPointsHook(this);
-        this.worldGuardHook = new WorldGuardHook();
-        if (this.worldGuardHook.isAvailable()) {
-            getLogger().info("WorldGuard найден: регионы WorldGuard не будут мешать ломать руды «Шахты Древних».");
-        }
 
         // 3. Менеджеры схем, лута, 3D-рюкзака, GUI-меню и HUD
         this.schematicManager = new RiftSchematicManager(this);
@@ -97,7 +84,7 @@ public final class GeyserEventPlugin extends JavaPlugin {
         this.brushLootGuiManager = new BrushLootGuiManager(this);
         this.minerBackpackManager = new MinerBackpackManager(this);
         this.ancientMineManager = new AncientMineManager(this);
-        this.topRightHudManager = new TopRightHudManager(this);
+        this.bedrockPackManager = new BedrockPackManager(this);
         this.minionLootManager = new MinionLootManager(this);
 
         // 4. Контроллер способностей босса и главный менеджер ивентов
@@ -108,155 +95,71 @@ public final class GeyserEventPlugin extends JavaPlugin {
         this.summonAltarManager = new SummonAltarManager(this);
 
         this.gravityHoardManager = new GravityHoardManager(this);
-        this.skibidiToiletManager = new SkibidiToiletManager(this);
-        this.ronaldoEventManager = new RonaldoEventManager(this);
-        this.fishingEventManager = new FishingEventManager(this);
-        this.newYearEventManager = new NewYearEventManager(this);
+        this.skibidiToiletManager = null;
+        this.ronaldoEventManager = null;
+        this.fishingEventManager = boot("Fishing", () -> new FishingEventManager(this));
+        this.newYearEventManager = boot("NewYear", () -> new NewYearEventManager(this));
 
         // 5. Регистрация слушателей событий
-        getServer().getPluginManager().registerEvents(new RiftEventListener(this), this);
-
-        // 6. Регистрация команд для игроков (/event delay, /event gps, /event mine, /event backpack)
-        PluginCommand eventCmd = getCommand("event");
-        if (eventCmd != null) {
-            EventPlayerCommand playerExecutor = new EventPlayerCommand(this);
-            eventCmd.setExecutor(playerExecutor);
-            eventCmd.setTabCompleter(playerExecutor);
+        try {
+            getServer().getPluginManager().registerEvents(new RiftEventListener(this), this);
+        } catch (Throwable t) {
+            getLogger().error("GeyserEvent: слушатель не зарегистрирован: " + t.getMessage());
         }
 
-        // 7. Регистрация админ-команд (/rift, /cauldronmenu, /minemenu)
-        RiftCommand adminExecutor = new RiftCommand(this);
-        PluginCommand riftCmd = getCommand("rift");
-        if (riftCmd != null) {
-            riftCmd.setExecutor(adminExecutor);
-            riftCmd.setTabCompleter(adminExecutor);
+        bindCommand("event", boot("EventPlayerCommand", () -> new EventPlayerCommand(this)));
+        this.riftCommand = boot("RiftCommand", () -> new RiftCommand(this));
+        if (this.riftCommand != null) {
+            bindCommand("rift", this.riftCommand);
+            bindCommand("razlom", this.riftCommand);
+            bindCommand("cauldronmenu", this.riftCommand);
+            bindCommand("minemenu", this.riftCommand);
         }
-        PluginCommand cauldronMenuCmd = getCommand("cauldronmenu");
-        if (cauldronMenuCmd != null) {
-            cauldronMenuCmd.setExecutor(adminExecutor);
-            cauldronMenuCmd.setTabCompleter(adminExecutor);
-        }
-        PluginCommand mineMenuCmd = getCommand("minemenu");
-        if (mineMenuCmd != null) {
-            mineMenuCmd.setExecutor(adminExecutor);
-            mineMenuCmd.setTabCompleter(adminExecutor);
-        }
-        PluginCommand kladCmd = getCommand("klad");
-        if (kladCmd != null) {
-            KladCommand kladExecutor = new KladCommand(this);
-            kladCmd.setExecutor(kladExecutor);
-            kladCmd.setTabCompleter(kladExecutor);
-        }
-        PluginCommand skibidiCmd = getCommand("skibidi");
-        if (skibidiCmd != null) {
-            SkibidiCommand skibidiExecutor = new SkibidiCommand(this);
-            skibidiCmd.setExecutor(skibidiExecutor);
-            skibidiCmd.setTabCompleter(skibidiExecutor);
-        }
-        PluginCommand ronaldoCmd = getCommand("ronaldo");
-        if (ronaldoCmd != null) {
-            RonaldoCommand ronaldoExecutor = new RonaldoCommand(this);
-            ronaldoCmd.setExecutor(ronaldoExecutor);
-            ronaldoCmd.setTabCompleter(ronaldoExecutor);
-        }
-        PluginCommand fishingCmd = getCommand("fishing");
-        if (fishingCmd != null) {
-            FishingCommand fishingExecutor = new FishingCommand(this);
-            fishingCmd.setExecutor(fishingExecutor);
-            fishingCmd.setTabCompleter(fishingExecutor);
-        }
-        PluginCommand newyearCmd = getCommand("newyear");
-        if (newyearCmd != null) {
-            NewYearCommand newyearExecutor = new NewYearCommand(this);
-            newyearCmd.setExecutor(newyearExecutor);
-            newyearCmd.setTabCompleter(newyearExecutor);
-        }
-        PluginCommand giftsCmd = getCommand("gifts");
-        if (giftsCmd != null) {
-            GiftCommand giftExecutor = new GiftCommand(this);
-            giftsCmd.setExecutor(giftExecutor);
-            giftsCmd.setTabCompleter(giftExecutor);
-        }
+        bindCommand("klad", boot("KladCommand", () -> new KladCommand(this)));
+        bindCommand("fishing", boot("FishingCommand", () -> new FishingCommand(this)));
+        bindCommand("newyear", boot("NewYearCommand", () -> new NewYearCommand(this)));
+        bindCommand("gifts", boot("GiftCommand", () -> new GiftCommand(this)));
 
-        // 8. Экспорт и автоматическая перезапись меню DeluxeMenus (events.yml) и текстурпака (GeyserEvent-Pack.mcpack)
-        exportDeluxeMenusConfig();
-        exportResourcePackAndOverwriteGeyser();
-
-        // 9. Автоматический запуск постоянного ивента «Шахта Древних (Жила Жеод)» 45x45 на 0 ~ 0
-        Bukkit.getScheduler().runTaskLater(this, () -> {
-            if (this.ancientMineManager != null) {
-                this.ancientMineManager.initializePermanentMine();
-            }
-            if (this.skibidiToiletManager != null) {
-                this.skibidiToiletManager.cleanupOrphanSchematic();
-            }
-            if (this.ronaldoEventManager != null) {
-                this.ronaldoEventManager.cleanupOrphanSchematic();
-            }
-            if (this.fishingEventManager != null) {
-                this.fishingEventManager.cleanupOrphanSchematic();
-            }
-            if (this.newYearEventManager != null) {
-                this.newYearEventManager.cleanupOrphanSchematic();
-            }
-        }, 20L);
+        getServer().getScheduler().scheduleDelayedTask(this, () -> {
+            runSafe("ancient-mine", () -> {
+                if (this.ancientMineManager != null) {
+                    this.ancientMineManager.initializePermanentMine();
+                }
+            });
+            runSafe("skibidi-cleanup", () -> {
+                if (this.skibidiToiletManager != null) {
+                    this.skibidiToiletManager.cleanupOrphanSchematic();
+                }
+            });
+            runSafe("ronaldo-cleanup", () -> {
+                if (this.ronaldoEventManager != null) {
+                    this.ronaldoEventManager.cleanupOrphanSchematic();
+                }
+            });
+            runSafe("fishing-cleanup", () -> {
+                if (this.fishingEventManager != null) {
+                    this.fishingEventManager.cleanupOrphanSchematic();
+                }
+            });
+            runSafe("newyear-cleanup", () -> {
+                if (this.newYearEventManager != null) {
+                    this.newYearEventManager.cleanupOrphanSchematic();
+                }
+            });
+        }, 20);
 
         getLogger().info("==================================================");
-        getLogger().info(" GeyserEvent v1.21.83 успешно запущен! (Purpur 1.21–26.63)");
+        getLogger().info(" GeyserEvent запущен на PowerNukkitX.");
         getLogger().info(" Временные ивенты: Разлом, Раскопки, Котёл, Гейзер, Рыбалка (пришельцы удалены, скибиди/CR7 выключены)");
         getLogger().info(" Постоянный ивент: Шахта Древних crater-lobby (v9) + подъём на 0 ~ 0");
         getLogger().info("==================================================");
-    }
-
-    private void exportDeluxeMenusConfig() {
-        try {
-            saveResource("deluxemenus/events.yml", true);
-            File exported = new File(getDataFolder(), "deluxemenus/events.yml");
-            File pluginsDir = getDataFolder().getParentFile();
-            if (pluginsDir != null && exported.exists()) {
-                File dmGuiDir = new File(new File(pluginsDir, "DeluxeMenus"), "gui_menus");
-                if (dmGuiDir.exists()) {
-                    File target = new File(dmGuiDir, "events.yml");
-                    Files.copy(exported.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                }
-            }
-        } catch (Exception ignored) {
-        }
-    }
-
-    private void exportResourcePackAndOverwriteGeyser() {
-        try {
-            saveResource("resourcepack/GeyserEvent-Pack.mcpack", true);
-            File exported = new File(getDataFolder(), "resourcepack/GeyserEvent-Pack.mcpack");
-            if (exported.exists()) {
-                File rootCopy = new File(getDataFolder(), "GeyserEvent-Pack.mcpack");
-                Files.copy(exported.toPath(), rootCopy.toPath(), StandardCopyOption.REPLACE_EXISTING);
-
-                File pluginsDir = getDataFolder().getParentFile();
-                if (pluginsDir != null) {
-                    for (String geyserFolder : new String[]{"Geyser-Spigot", "Geyser-Paper", "Geyser-Purpur", "Geyser"}) {
-                        File geyserDir = new File(pluginsDir, geyserFolder);
-                        if (geyserDir.exists()) {
-                            File packsDir = new File(geyserDir, "packs");
-                            if (!packsDir.isDirectory()) {
-                                continue;
-                            }
-                            File targetPack = new File(packsDir, "GeyserEvent-Pack.mcpack");
-                            Files.copy(exported.toPath(), targetPack.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                            getLogger().info("Текстурпак GeyserEvent-Pack.mcpack автоматически перезаписан в " + targetPack.getPath());
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {
-        }
     }
 
     @Override
     public void onDisable() {
         if (this.minerBackpackManager != null) {
             this.minerBackpackManager.saveData();
-            this.minerBackpackManager.clearAllVisualBackpacks();
+            this.minerBackpackManager.shutdownVisualBackpacks();
         }
         if (this.ancientMineManager != null) {
             this.ancientMineManager.shutdownMine(true);
@@ -305,9 +208,6 @@ public final class GeyserEventPlugin extends JavaPlugin {
             if (this.alchemistSchematicManager != null) {
                 this.alchemistSchematicManager.restoreActiveSchematic();
             }
-            if (this.topRightHudManager != null) {
-                this.topRightHudManager.clearAllHud();
-            }
         }
         getLogger().info("GeyserEvent выключен.");
     }
@@ -322,10 +222,6 @@ public final class GeyserEventPlugin extends JavaPlugin {
 
     public PlayerPointsHook getPlayerPointsHook() {
         return playerPointsHook;
-    }
-
-    public WorldGuardHook getWorldGuardHook() {
-        return worldGuardHook;
     }
 
     public RiftSchematicManager getSchematicManager() {
@@ -366,8 +262,8 @@ public final class GeyserEventPlugin extends JavaPlugin {
 
     public NewYearEventManager getNewYearEventManager() { return newYearEventManager; }
 
-    public TopRightHudManager getTopRightHudManager() {
-        return topRightHudManager;
+    public BedrockPackManager getBedrockPackManager() {
+        return bedrockPackManager;
     }
 
     public MinionLootManager getMinionLootManager() {
@@ -384,5 +280,48 @@ public final class GeyserEventPlugin extends JavaPlugin {
 
     public InfernalRiftManager getRiftManager() {
         return riftManager;
+    }
+
+    public RiftCommand getRiftCommand() {
+        return riftCommand;
+    }
+
+    @Override
+    public boolean onCommand(org.powernukkitx.command.CommandSender sender,
+                             org.powernukkitx.command.Command command,
+                             String label,
+                             String[] args) {
+        if (riftCommand != null) {
+            return riftCommand.onCommand(sender, command, label, args);
+        }
+        sender.sendMessage("GeyserEvent: команда ещё не готова.");
+        return true;
+    }
+
+    private void bindCommand(String name, org.powernukkitx.command.CommandExecutor executor) {
+        if (executor == null) {
+            return;
+        }
+        org.powernukkitx.command.PluginIdentifiableCommand command = getCommand(name);
+        if (command instanceof org.powernukkitx.command.PluginCommand pluginCommand) {
+            pluginCommand.setExecutor(executor);
+        }
+    }
+
+    private <T> T boot(String name, java.util.function.Supplier<T> make) {
+        try {
+            return make.get();
+        } catch (Throwable t) {
+            getLogger().error("GeyserEvent: " + name + " не поднялся: " + t.getMessage());
+            return null;
+        }
+    }
+
+    private void runSafe(String name, Runnable task) {
+        try {
+            task.run();
+        } catch (Throwable t) {
+            getLogger().error("GeyserEvent: " + name + ": " + t.getMessage());
+        }
     }
 }

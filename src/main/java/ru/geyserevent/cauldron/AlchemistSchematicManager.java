@@ -1,14 +1,14 @@
 package ru.geyserevent.cauldron;
 
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.Particle;
-import org.bukkit.Sound;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.type.Leaves;
-import org.bukkit.configuration.file.YamlConfiguration;
+import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
+import org.powernukkitx.level.Level;
+
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.level.Location;
+import org.powernukkitx.level.Sound;
+import org.powernukkitx.block.Block;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.excavation.BrushTier;
 
@@ -35,10 +35,10 @@ import java.util.Set;
  */
 public class AlchemistSchematicManager {
 
-    private record SavedBlock(World world, int x, int y, int z, BlockData originalData) {
+    private record SavedBlock(Level world, int x, int y, int z, BlockData originalData) {
     }
 
-    private record SchematicEntry(int dx, int dy, int dz, Material material) {
+    private record SchematicEntry(int dx, int dy, int dz, String material) {
     }
 
     private record BlockPosKey(String worldName, int x, int y, int z) {
@@ -87,14 +87,14 @@ public class AlchemistSchematicManager {
         }
 
         File file = new File(schemDir, "alchemist_cauldron.schem.yml");
-        if (!file.exists() || YamlConfiguration.loadConfiguration(file).getInt("schema-version", 1) < 5) {
+        if (!file.exists() || Pnx.yaml(file).getInt("schema-version", 1) < 5) {
             try {
                 plugin.saveResource("schematics/alchemist_cauldron.schem.yml", true);
             } catch (IllegalArgumentException ignored) {
             }
         }
         if (file.exists()) {
-            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+            Config yaml = Pnx.yaml(file);
             if (yaml.getInt("schema-version", 1) >= 5) {
                 parseYamlSchematic(yaml);
             }
@@ -109,7 +109,7 @@ public class AlchemistSchematicManager {
         plugin.getLogger().info("Загружена улучшенная схема Котла Алхимика 31x31 (" + entries.size() + " блоков).");
     }
 
-    private void parseYamlSchematic(YamlConfiguration yaml) {
+    private void parseYamlSchematic(Config yaml) {
         Map<String, SchematicEntry> blockMap = new LinkedHashMap<>();
         List<Map<?, ?>> blockList = yaml.getMapList("blocks");
         for (Map<?, ?> raw : blockList) {
@@ -119,8 +119,8 @@ public class AlchemistSchematicManager {
             String matStr = raw.containsKey("material")
                     ? String.valueOf(raw.get("material"))
                     : String.valueOf(raw.get("data"));
-            Material mat = resolveMaterial(matStr);
-            if (mat != null && !mat.isAir()) {
+            String mat = resolveMaterial(matStr);
+            if (mat != null && !Pnx.isAir(mat)) {
                 blockMap.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
             }
         }
@@ -139,20 +139,20 @@ public class AlchemistSchematicManager {
     private void buildLarge31x31AlchemistSwampSchematic() {
         Map<String, SchematicEntry> map = new LinkedHashMap<>();
 
-        Material mud = resolveMaterial("MUD", Material.SOUL_SOIL);
-        Material packedMud = resolveMaterial("PACKED_MUD", Material.COARSE_DIRT);
-        Material mudBricks = resolveMaterial("MUD_BRICKS", Material.STONE_BRICKS);
-        Material mossBlock = resolveMaterial("MOSS_BLOCK", Material.GRASS_BLOCK);
-        Material deepslateBricks = resolveMaterial("DEEPSLATE_BRICKS", Material.NETHER_BRICKS);
-        Material deepslateTiles = resolveMaterial("DEEPSLATE_TILES", Material.POLISHED_BLACKSTONE_BRICKS);
-        Material chiseledDeepslate = resolveMaterial("CHISELED_DEEPSLATE", Material.CHISELED_POLISHED_BLACKSTONE);
-        Material deepslateTileSlab = resolveMaterial("DEEPSLATE_TILE_SLAB", Material.POLISHED_BLACKSTONE_BRICK_SLAB);
-        Material deepslateBrickWall = resolveMaterial("DEEPSLATE_BRICK_WALL", Material.POLISHED_BLACKSTONE_WALL);
-        Material verdantFroglight = resolveMaterial("VERDANT_FROGLIGHT", Material.SEA_LANTERN);
-        Material pearlescentFroglight = resolveMaterial("PEARLESCENT_FROGLIGHT", Material.SHROOMLIGHT);
-        Material ochreFroglight = resolveMaterial("OCHRE_FROGLIGHT", Material.GLOWSTONE);
-        Material amethystCluster = resolveMaterial("AMETHYST_CLUSTER", Material.SEA_LANTERN);
-        Material buddingAmethyst = resolveMaterial("BUDDING_AMETHYST", Material.PURPUR_BLOCK);
+        String mud = resolveMaterial("MUD", "minecraft:soul_soil");
+        String packedMud = resolveMaterial("PACKED_MUD", "minecraft:coarse_dirt");
+        String mudBricks = resolveMaterial("MUD_BRICKS", "minecraft:stone_bricks");
+        String mossBlock = resolveMaterial("MOSS_BLOCK", "minecraft:grass_block");
+        String deepslateBricks = resolveMaterial("DEEPSLATE_BRICKS", "minecraft:nether_bricks");
+        String deepslateTiles = resolveMaterial("DEEPSLATE_TILES", "minecraft:polished_blackstone_bricks");
+        String chiseledDeepslate = resolveMaterial("CHISELED_DEEPSLATE", "minecraft:chiseled_polished_blackstone");
+        String deepslateTileSlab = resolveMaterial("DEEPSLATE_TILE_SLAB", "minecraft:polished_blackstone_brick_slab");
+        String deepslateBrickWall = resolveMaterial("DEEPSLATE_BRICK_WALL", "minecraft:polished_blackstone_wall");
+        String verdantFroglight = resolveMaterial("VERDANT_FROGLIGHT", "minecraft:sea_lantern");
+        String pearlescentFroglight = resolveMaterial("PEARLESCENT_FROGLIGHT", "minecraft:shroomlight");
+        String ochreFroglight = resolveMaterial("OCHRE_FROGLIGHT", "minecraft:glowstone");
+        String amethystCluster = resolveMaterial("AMETHYST_CLUSTER", "minecraft:sea_lantern");
+        String buddingAmethyst = resolveMaterial("BUDDING_AMETHYST", "minecraft:purpur_block");
 
         // 1. Основное плато мистического болота 31x31 (радиус 15, y = 0)
         for (int dx = -15; dx <= 15; dx++) {
@@ -164,42 +164,42 @@ public class AlchemistSchematicManager {
 
                 int absX = Math.abs(dx);
                 int absZ = Math.abs(dz);
-                Material floorMat;
+                String floorMat;
 
                 if (dx == 0 && dz == 0) {
                     floorMat = pearlescentFroglight;
                 } else if (absX <= 1 && absZ <= 1) {
                     // Светящееся варево внутри центрального котла под стеклом
-                    floorMat = Material.CRYING_OBSIDIAN;
+                    floorMat = "minecraft:crying_obsidian";
                 } else if (absX <= 3 && absZ <= 3 && distSq <= 14) {
                     // Основание Центральной Ротонды
                     floorMat = ((absX + absZ) % 2 == 0)
-                            ? Material.POLISHED_BLACKSTONE_BRICKS
-                            : Material.GILDED_BLACKSTONE;
+                            ? "minecraft:polished_blackstone_bricks"
+                            : "minecraft:gilded_blackstone";
                 } else if ((absX <= 1 && absZ <= 14) || (absZ <= 1 && absX <= 14)) {
                     // 4 главные мощёные дорожки к центру
                     if ((absX == 0 || absZ == 0) && (absX + absZ) % 3 == 0) {
                         floorMat = chiseledDeepslate;
                     } else if (absX == 0 || absZ == 0) {
-                        floorMat = Material.POLISHED_BLACKSTONE_BRICKS;
+                        floorMat = "minecraft:polished_blackstone_bricks";
                     } else {
                         floorMat = ((absX + absZ) % 2 == 0) ? deepslateBricks : mudBricks;
                     }
                 } else if (Math.abs(absX - absZ) <= 1 && absX >= 3 && absX <= 11) {
                     // 4 диагональных светящихся алхимических ручья
                     floorMat = ((absX + absZ) % 2 == 0)
-                            ? Material.PURPLE_STAINED_GLASS
-                            : Material.MAGENTA_STAINED_GLASS;
+                            ? "minecraft:purple_stained_glass"
+                            : "minecraft:magenta_stained_glass";
                 } else if (distSq >= 190) {
                     // Внешнее готическое кольцо болота (чёткая граница зоны ивента!)
-                    floorMat = ((absX + absZ) % 2 == 0) ? deepslateTiles : Material.MOSSY_STONE_BRICKS;
+                    floorMat = ((absX + absZ) % 2 == 0) ? deepslateTiles : "minecraft:mossy_stone_bricks";
                 } else {
                     // Живописная болотная почва (мох, мицелий, подзол, грязь)
                     int hash = (absX * 7 + absZ * 13) % 5;
                     floorMat = switch (hash) {
                         case 0 -> mossBlock;
-                        case 1 -> Material.MYCELIUM;
-                        case 2 -> Material.PODZOL;
+                        case 1 -> "minecraft:mycelium";
+                        case 2 -> "minecraft:podzol";
                         case 3 -> packedMud;
                         default -> mud;
                     };
@@ -211,27 +211,27 @@ public class AlchemistSchematicManager {
 
         // 2. Центральная Готическая Ротонда и Гигантский Бурлящий Котёл (y = 1..8)
         // Центральный пьедестал для 2-метрового Алхимика (0, 1, 0) в самом сердце котла
-        putBlock(map, 0, 1, 0, Material.CHISELED_POLISHED_BLACKSTONE);
+        putBlock(map, 0, 1, 0, "minecraft:chiseled_polished_blackstone");
 
         // Фиолетовое «кипящее зелье» по углам вокруг Алхимика
         int[][] innerBrew = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
         for (int[] ib : innerBrew) {
-            putBlock(map, ib[0], 1, ib[1], Material.CHISELED_POLISHED_BLACKSTONE);
-            putBlock(map, ib[0], 2, ib[1], Material.BREWING_STAND);
+            putBlock(map, ib[0], 1, ib[1], "minecraft:chiseled_polished_blackstone");
+            putBlock(map, ib[0], 2, ib[1], "minecraft:brewing_stand");
         }
 
         // 4 интерактивных Котла вокруг Алхимика по сторонам света
-        putBlock(map, -1, 1, 0, Material.CAULDRON);
-        putBlock(map, 1, 1, 0, Material.CAULDRON);
-        putBlock(map, 0, 1, -1, Material.CAULDRON);
-        putBlock(map, 0, 1, 1, Material.CAULDRON);
+        putBlock(map, -1, 1, 0, "minecraft:cauldron");
+        putBlock(map, 1, 1, 0, "minecraft:cauldron");
+        putBlock(map, 0, 1, -1, "minecraft:cauldron");
+        putBlock(map, 0, 1, 1, "minecraft:cauldron");
 
         // Пологие ступени из полированного чернита со всех сторон центрального помоста
         for (int i = -1; i <= 1; i++) {
-            putBlock(map, -2, 1, i, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
-            putBlock(map, 2, 1, i, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
-            putBlock(map, i, 1, -2, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
-            putBlock(map, i, 1, 2, Material.POLISHED_BLACKSTONE_BRICK_SLAB);
+            putBlock(map, -2, 1, i, "minecraft:polished_blackstone_brick_slab");
+            putBlock(map, 2, 1, i, "minecraft:polished_blackstone_brick_slab");
+            putBlock(map, i, 1, -2, "minecraft:polished_blackstone_brick_slab");
+            putBlock(map, i, 1, 2, "minecraft:polished_blackstone_brick_slab");
         }
 
         // 4 угловые колонны Готической Ротонды (на координатах +-3, +-3) и купольный свод над Алхимиком
@@ -239,20 +239,20 @@ public class AlchemistSchematicManager {
         for (int[] p : rotundaPillars) {
             int px = p[0];
             int pz = p[1];
-            putBlock(map, px, 0, pz, Material.GILDED_BLACKSTONE);
+            putBlock(map, px, 0, pz, "minecraft:gilded_blackstone");
             putBlock(map, px, 1, pz, chiseledDeepslate);
             putBlock(map, px, 2, pz, deepslateTiles);
-            putBlock(map, px, 3, pz, Material.POLISHED_BLACKSTONE_WALL);
-            putBlock(map, px, 4, pz, Material.POLISHED_BLACKSTONE_WALL);
+            putBlock(map, px, 3, pz, "minecraft:polished_blackstone_wall");
+            putBlock(map, px, 4, pz, "minecraft:polished_blackstone_wall");
             putBlock(map, px, 5, pz, chiseledDeepslate);
             putBlock(map, px, 6, pz, deepslateTileSlab);
 
             // Диагональные своды крыши ротонды к центру (на высоте y = 6)
             int stepX = px > 0 ? -1 : 1;
             int stepZ = pz > 0 ? -1 : 1;
-            putBlock(map, px + stepX, 5, pz, Material.NETHER_BRICK_FENCE);
-            putBlock(map, px, 5, pz + stepZ, Material.NETHER_BRICK_FENCE);
-            putBlock(map, px + stepX, 4, pz, Material.SOUL_LANTERN);
+            putBlock(map, px + stepX, 5, pz, "minecraft:nether_brick_fence");
+            putBlock(map, px, 5, pz + stepZ, "minecraft:nether_brick_fence");
+            putBlock(map, px + stepX, 4, pz, "minecraft:soul_lantern");
             putBlock(map, px + stepX, 6, pz + stepZ, deepslateTiles);
         }
 
@@ -276,7 +276,7 @@ public class AlchemistSchematicManager {
         for (int[] ped : PEDESTAL_OFFSETS) {
             int px = ped[0];
             int pz = ped[1];
-            putBlock(map, px, 0, pz, Material.CRYING_OBSIDIAN);
+            putBlock(map, px, 0, pz, "minecraft:crying_obsidian");
             int[][] adj = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
             for (int[] a : adj) {
                 int ax = px + a[0];
@@ -284,11 +284,11 @@ public class AlchemistSchematicManager {
                 String key = ax + ":0:" + az;
                 SchematicEntry existing = map.get(key);
                 if (existing != null
-                        && existing.material() != Material.POLISHED_BLACKSTONE_BRICKS
-                        && existing.material() != chiseledDeepslate
-                        && existing.material() != Material.PURPLE_STAINED_GLASS
-                        && existing.material() != Material.MAGENTA_STAINED_GLASS) {
-                    putBlock(map, ax, 0, az, Material.GILDED_BLACKSTONE);
+                        && !Pnx.idEq(existing.material(), "minecraft:polished_blackstone_bricks")
+                        && !Pnx.idEq(existing.material(), chiseledDeepslate)
+                        && !Pnx.idEq(existing.material(), "minecraft:purple_stained_glass")
+                        && !Pnx.idEq(existing.material(), "minecraft:magenta_stained_glass")) {
+                    putBlock(map, ax, 0, az, "minecraft:gilded_blackstone");
                 }
             }
         }
@@ -314,14 +314,14 @@ public class AlchemistSchematicManager {
         for (int[] bp : borderPosts) {
             putBlock(map, bp[0], 0, bp[1], chiseledDeepslate);
             putBlock(map, bp[0], 1, bp[1], deepslateBrickWall);
-            putBlock(map, bp[0], 2, bp[1], Material.SOUL_LANTERN);
+            putBlock(map, bp[0], 2, bp[1], "minecraft:soul_lantern");
         }
 
         // 6. Четыре гигантских волшебных светящихся гриба
-        buildGiantMagicMushroom(map, -5, -10, 5, Material.NETHER_WART_BLOCK, pearlescentFroglight);
-        buildGiantMagicMushroom(map, 5, -10, 5, Material.WARPED_WART_BLOCK, verdantFroglight);
-        buildGiantMagicMushroom(map, -5, 10, 5, Material.WARPED_WART_BLOCK, verdantFroglight);
-        buildGiantMagicMushroom(map, 5, 10, 5, Material.NETHER_WART_BLOCK, ochreFroglight);
+        buildGiantMagicMushroom(map, -5, -10, 5, "minecraft:nether_wart_block", pearlescentFroglight);
+        buildGiantMagicMushroom(map, 5, -10, 5, "minecraft:warped_wart_block", verdantFroglight);
+        buildGiantMagicMushroom(map, -5, 10, 5, "minecraft:warped_wart_block", verdantFroglight);
+        buildGiantMagicMushroom(map, 5, 10, 5, "minecraft:nether_wart_block", ochreFroglight);
 
         // 7. Четыре древние плакучие болотные ивы с корнями и светящимися плодами
         buildSwampWillowTree(map, -10, -5, 6, 1, 1, verdantFroglight);
@@ -340,23 +340,23 @@ public class AlchemistSchematicManager {
             int cx,
             int cz,
             boolean alongX,
-            Material buddingAmethyst,
-            Material amethystCluster,
-            Material roofSlab
+            String buddingAmethyst,
+            String amethystCluster,
+            String roofSlab
     ) {
         int dx = alongX ? 0 : (cx > 0 ? 1 : -1);
         int dz = alongX ? (cz > 0 ? 1 : -1) : 0;
         int bx = cx + dx;
         int bz = cz + dz;
 
-        putBlock(map, bx, 1, bz, Material.BOOKSHELF);
-        putBlock(map, bx, 2, bz, Material.BREWING_STAND);
+        putBlock(map, bx, 1, bz, "minecraft:bookshelf");
+        putBlock(map, bx, 2, bz, "minecraft:brewing_stand");
         putBlock(map, bx, 3, bz, roofSlab);
 
         int sideX = alongX ? 1 : 0;
         int sideZ = alongX ? 0 : 1;
-        putBlock(map, bx + sideX, 1, bz + sideZ, Material.BARREL);
-        putBlock(map, bx + sideX, 2, bz + sideZ, Material.SOUL_LANTERN);
+        putBlock(map, bx + sideX, 1, bz + sideZ, "minecraft:barrel");
+        putBlock(map, bx + sideX, 2, bz + sideZ, "minecraft:soul_lantern");
         putBlock(map, bx - sideX, 1, bz - sideZ, buddingAmethyst);
         putBlock(map, bx - sideX, 2, bz - sideZ, amethystCluster);
     }
@@ -369,9 +369,9 @@ public class AlchemistSchematicManager {
             int gx,
             int gz,
             boolean northSouth,
-            Material tileMat,
-            Material chiseledMat,
-            Material wallMat
+            String tileMat,
+            String chiseledMat,
+            String wallMat
     ) {
         int sx = northSouth ? 2 : 0;
         int sz = northSouth ? 0 : 2;
@@ -392,7 +392,7 @@ public class AlchemistSchematicManager {
             putBlock(map, ax, 4, az, tileMat);
         }
         putBlock(map, gx, 5, gz, chiseledMat);
-        putBlock(map, gx, 3, gz, Material.SOUL_LANTERN);
+        putBlock(map, gx, 3, gz, "minecraft:soul_lantern");
     }
 
     /**
@@ -403,12 +403,12 @@ public class AlchemistSchematicManager {
             int baseX,
             int baseZ,
             int height,
-            Material capMaterial,
-            Material glowMaterial
+            String capMaterial,
+            String glowMaterial
     ) {
-        putBlock(map, baseX, 0, baseZ, Material.MYCELIUM);
+        putBlock(map, baseX, 0, baseZ, "minecraft:mycelium");
         for (int y = 1; y <= height; y++) {
-            putBlock(map, baseX, y, baseZ, Material.MUSHROOM_STEM);
+            putBlock(map, baseX, y, baseZ, "minecraft:mushroom_stem");
         }
 
         putBlock(map, baseX + 1, height, baseZ, glowMaterial);
@@ -433,7 +433,7 @@ public class AlchemistSchematicManager {
                 putBlock(map, baseX + ox, topY, baseZ + oz, capMaterial);
             }
         }
-        putBlock(map, baseX, topY + 1, baseZ, Material.SHROOMLIGHT);
+        putBlock(map, baseX, topY + 1, baseZ, "minecraft:shroomlight");
     }
 
     /**
@@ -446,11 +446,11 @@ public class AlchemistSchematicManager {
             int height,
             int bendX,
             int bendZ,
-            Material glowFruit
+            String glowFruit
     ) {
-        Material trunkMat = resolveMaterial("MANGROVE_WOOD", Material.DARK_OAK_WOOD);
-        Material rootMat = resolveMaterial("MUDDY_MANGROVE_ROOTS", Material.MOSSY_COBBLESTONE);
-        Material leafMat = resolveMaterial("MANGROVE_LEAVES", Material.DARK_OAK_LEAVES);
+        String trunkMat = resolveMaterial("MANGROVE_WOOD", "minecraft:dark_oak_wood");
+        String rootMat = resolveMaterial("MUDDY_MANGROVE_ROOTS", "minecraft:mossy_cobblestone");
+        String leafMat = resolveMaterial("MANGROVE_LEAVES", "minecraft:dark_oak_leaves");
 
         putBlock(map, baseX, 0, baseZ, rootMat);
         putBlock(map, baseX + 1, 1, baseZ, rootMat);
@@ -490,14 +490,14 @@ public class AlchemistSchematicManager {
         }
     }
 
-    private void putBlock(Map<String, SchematicEntry> map, int dx, int dy, int dz, Material mat) {
-        if (mat != null && !mat.isAir()) {
+    private void putBlock(Map<String, SchematicEntry> map, int dx, int dy, int dz, String mat) {
+        if (mat != null && !Pnx.isAir(mat)) {
             map.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
         }
     }
 
     private void saveGeneratedSchematicToFile(File file) {
-        YamlConfiguration yaml = new YamlConfiguration();
+        Config yaml = new org.powernukkitx.utils.Config();
         yaml.set("schema-version", 2);
         yaml.set("name", "alchemist_cauldron_31x31_v2");
         List<Map<String, Object>> blockList = new ArrayList<>();
@@ -506,27 +506,27 @@ public class AlchemistSchematicManager {
             m.put("x", entry.dx());
             m.put("y", entry.dy());
             m.put("z", entry.dz());
-            m.put("material", entry.material().name());
+            m.put("material", entry.material());
             blockList.add(m);
         }
         yaml.set("blocks", blockList);
         try {
             yaml.save(file);
-        } catch (IOException ignored) {
+        } catch (Throwable ignored) {
         }
     }
 
-    private Material resolveMaterial(String name) {
-        return resolveMaterial(name, Material.STONE);
+    private String resolveMaterial(String name) {
+        return resolveMaterial(name, "minecraft:stone");
     }
 
-    private Material resolveMaterial(String name, Material fallback) {
+    private String resolveMaterial(String name, String fallback) {
         if (name == null) {
             return fallback;
         }
         String clean = name.replace("minecraft:", "").trim().toUpperCase();
-        Material mat = Material.matchMaterial(clean);
-        if (mat != null && mat.isBlock()) {
+        String mat = Materials.match(clean);
+        if (mat != null && !Pnx.isAir(mat)) {
             return mat;
         }
         return fallback;
@@ -538,21 +538,21 @@ public class AlchemistSchematicManager {
     public Location pasteSchematic(Location origin) {
         restoreActiveSchematic();
 
-        World world = origin.getWorld();
+        Level world = origin.getLevel();
         if (world == null) {
             return origin;
         }
 
-        int ox = origin.getBlockX();
-        int oy = origin.getBlockY();
-        int oz = origin.getBlockZ();
+        int ox = origin.getFloorX();
+        int oy = origin.getFloorY();
+        int oz = origin.getFloorZ();
 
-        Block originBlock = world.getBlockAt(ox, oy, oz);
-        if (originBlock.getType().isAir() && !world.getBlockAt(ox, oy - 1, oz).getType().isAir()) {
+        Block originBlock = world.getBlock(ox, oy, oz);
+        if (Pnx.isAir(originBlock) && !world.getBlock(ox, oy - 1, oz).isAir()) {
             oy = oy - 1;
         }
 
-        this.activeCenterOrigin = new Location(world, ox + 0.5, oy, oz + 0.5);
+        this.activeCenterOrigin = Pnx.loc(world, ox + 0.5, oy, oz + 0.5);
 
         // 1. Сносим только реальные препятствия — воздух не пишем в откат.
         for (int dx = -15; dx <= 15; dx++) {
@@ -561,47 +561,47 @@ public class AlchemistSchematicManager {
                     continue;
                 }
                 for (int dy = 1; dy <= 10; dy++) {
-                    Block b = world.getBlockAt(ox + dx, oy + dy, oz + dz);
-                    Material type = b.getType();
-                    if (type.isAir() || type == Material.CAVE_AIR || type == Material.VOID_AIR) {
+                    Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
+                    String type = b.getId();
+                    if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")) {
                         continue;
                     }
                     recordBlockIfNotSaved(b);
-                    b.setType(Material.AIR, false);
+                    Pnx.setType(b, "minecraft:air");
                 }
             }
         }
 
-        Material deepslateBricks = resolveMaterial("DEEPSLATE_BRICKS", Material.STONE_BRICKS);
-        Material polishedDeepslate = resolveMaterial("POLISHED_DEEPSLATE", Material.COBBLESTONE);
-        Material froglight = resolveMaterial("PEARLESCENT_FROGLIGHT", Material.SEA_LANTERN);
+        String deepslateBricks = resolveMaterial("DEEPSLATE_BRICKS", "minecraft:stone_bricks");
+        String polishedDeepslate = resolveMaterial("POLISHED_DEEPSLATE", "minecraft:cobblestone");
+        String froglight = resolveMaterial("PEARLESCENT_FROGLIGHT", "minecraft:sea_lantern");
 
         // 2. Укладываем прочный двухслойный фундамент (dy = -1, -2), а под стеклянными ручьями — светящиеся жабосветы!
         for (SchematicEntry entry : entries) {
             if (entry.dy() == 0) {
-                Block under1 = world.getBlockAt(ox + entry.dx(), oy - 1, oz + entry.dz());
+                Block under1 = world.getBlock(ox + entry.dx(), oy - 1, oz + entry.dz());
                 recordBlockIfNotSaved(under1);
-                if (entry.material() == Material.PURPLE_STAINED_GLASS || entry.material() == Material.MAGENTA_STAINED_GLASS) {
-                    under1.setType(froglight, false);
+                if (Pnx.idEq(entry.material(), "minecraft:purple_stained_glass") || Pnx.idEq(entry.material(), "minecraft:magenta_stained_glass")) {
+                    Pnx.setType(under1, froglight);
                 } else {
-                    under1.setType(deepslateBricks, false);
+                    Pnx.setType(under1, deepslateBricks);
                 }
 
-                Block under2 = world.getBlockAt(ox + entry.dx(), oy - 2, oz + entry.dz());
+                Block under2 = world.getBlock(ox + entry.dx(), oy - 2, oz + entry.dz());
                 recordBlockIfNotSaved(under2);
-                under2.setType(polishedDeepslate, false);
+                Pnx.setType(under2, polishedDeepslate);
             }
         }
 
         // 3. Строим основные блоки болота, ротонды, павильонов, грибов и плакучих ив
         List<SchematicEntry> deferredDecorations = new ArrayList<>();
         for (SchematicEntry entry : entries) {
-            Material mat = entry.material();
-            if (mat == Material.LANTERN
-                    || mat == Material.SOUL_LANTERN
-                    || mat == Material.TORCH
-                    || mat == Material.BREWING_STAND
-                    || mat.name().contains("AMETHYST_CLUSTER")) {
+            String mat = entry.material();
+            if (Pnx.idEq(mat, "minecraft:lantern")
+                    || Pnx.idEq(mat, "minecraft:soul_lantern")
+                    || Pnx.idEq(mat, "minecraft:torch")
+                    || Pnx.idEq(mat, "minecraft:brewing_stand")
+                    || mat.contains("amethyst_cluster")) {
                 deferredDecorations.add(entry);
                 continue;
             }
@@ -616,7 +616,7 @@ public class AlchemistSchematicManager {
         reagentPedestalLocations.clear();
         activeReagentNodes.clear();
         for (int[] ped : PEDESTAL_OFFSETS) {
-            Location pedLoc = new Location(world, ox + ped[0], oy + 1, oz + ped[1]);
+            Location pedLoc = Pnx.loc(world, ox + ped[0], oy + 1, oz + ped[1]);
             reagentPedestalLocations.add(pedLoc);
         }
 
@@ -633,7 +633,7 @@ public class AlchemistSchematicManager {
         }
 
         // Центральный пьедестал находится на (0, +1, 0), поэтому 2-метровый Алхимик стоит ровно на oy + 2.0
-        return new Location(world, ox + 0.5, oy + 2.0, oz + 0.5, 0.0f, 0.0f);
+        return Pnx.loc(world, ox + 0.5, oy + 2.0, oz + 0.5, 0.0f, 0.0f);
     }
 
     /**
@@ -648,29 +648,29 @@ public class AlchemistSchematicManager {
         Collections.shuffle(shuffled);
 
         for (Location loc : shuffled) {
-            World w = loc.getWorld();
+            Level w = loc.getLevel();
             if (w == null) {
                 continue;
             }
-            BlockPosKey key = new BlockPosKey(w.getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+            BlockPosKey key = new BlockPosKey(w.getName(), loc.getFloorX(), loc.getFloorY(), loc.getFloorZ());
             if (activeReagentNodes.containsKey(key)) {
                 continue;
             }
 
-            Block block = w.getBlockAt(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+            Block block = w.getBlock(loc.getFloorX(), loc.getFloorY(), loc.getFloorZ());
             recordBlockIfNotSaved(block);
 
-            Material nodeMat = switch (tier) {
-                case COMMON -> resolveMaterial("WARPED_FUNGUS", Material.FERN);
-                case EPIC -> resolveMaterial("AMETHYST_CLUSTER", Material.SEA_LANTERN);
-                case LEGENDARY -> resolveMaterial("CRIMSON_FUNGUS", Material.END_ROD);
+            String nodeMat = switch (tier) {
+                case COMMON -> resolveMaterial("WARPED_FUNGUS", "minecraft:fern");
+                case EPIC -> resolveMaterial("AMETHYST_CLUSTER", "minecraft:sea_lantern");
+                case LEGENDARY -> resolveMaterial("CRIMSON_FUNGUS", "minecraft:end_rod");
             };
-            block.setType(nodeMat, false);
+            Pnx.setType(block, nodeMat);
             activeReagentNodes.put(key, tier);
 
             Location effectLoc = loc.clone().add(0.5, 0.5, 0.5);
-            w.playSound(effectLoc, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.2f, 1.2f);
-            w.spawnParticle(Particle.WITCH, effectLoc, 6, 0.25, 0.3, 0.25, 0.03);
+            Pnx.play(effectLoc, Sound.CHIME_AMETHYST_BLOCK);
+            Pnx.particle(effectLoc);
             return true;
         }
         return false;
@@ -683,14 +683,14 @@ public class AlchemistSchematicManager {
         if (clickedBlock == null || activeReagentNodes.isEmpty()) {
             return null;
         }
-        World w = clickedBlock.getWorld();
-        BlockPosKey directKey = new BlockPosKey(w.getName(), clickedBlock.getX(), clickedBlock.getY(), clickedBlock.getZ());
+        Level w = clickedBlock.getLevel();
+        BlockPosKey directKey = new BlockPosKey(w.getName(), clickedBlock.getFloorX(), clickedBlock.getFloorY(), clickedBlock.getFloorZ());
         if (activeReagentNodes.containsKey(directKey)) {
             return clickedBlock;
         }
-        BlockPosKey aboveKey = new BlockPosKey(w.getName(), clickedBlock.getX(), clickedBlock.getY() + 1, clickedBlock.getZ());
+        BlockPosKey aboveKey = new BlockPosKey(w.getName(), clickedBlock.getFloorX(), clickedBlock.getFloorY() + 1, clickedBlock.getFloorZ());
         if (activeReagentNodes.containsKey(aboveKey)) {
-            return w.getBlockAt(clickedBlock.getX(), clickedBlock.getY() + 1, clickedBlock.getZ());
+            return w.getBlock(clickedBlock.getFloorX(), clickedBlock.getFloorY() + 1, clickedBlock.getFloorZ());
         }
         return null;
     }
@@ -700,10 +700,10 @@ public class AlchemistSchematicManager {
             return null;
         }
         return activeReagentNodes.get(new BlockPosKey(
-                nodeBlock.getWorld().getName(),
-                nodeBlock.getX(),
-                nodeBlock.getY(),
-                nodeBlock.getZ()
+                nodeBlock.getLevel().getName(),
+                nodeBlock.getFloorX(),
+                nodeBlock.getFloorY(),
+                nodeBlock.getFloorZ()
         ));
     }
 
@@ -715,14 +715,14 @@ public class AlchemistSchematicManager {
             return null;
         }
         BlockPosKey key = new BlockPosKey(
-                nodeBlock.getWorld().getName(),
-                nodeBlock.getX(),
-                nodeBlock.getY(),
-                nodeBlock.getZ()
+                nodeBlock.getLevel().getName(),
+                nodeBlock.getFloorX(),
+                nodeBlock.getFloorY(),
+                nodeBlock.getFloorZ()
         );
         BrushTier tier = activeReagentNodes.remove(key);
         if (tier != null) {
-            nodeBlock.setType(Material.AIR, false);
+            Pnx.setType(nodeBlock, "minecraft:air");
         }
         return tier;
     }
@@ -739,10 +739,10 @@ public class AlchemistSchematicManager {
             return false;
         }
         return centralCauldronBlocks.contains(new BlockPosKey(
-                block.getWorld().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getLevel().getName(),
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 
@@ -750,60 +750,57 @@ public class AlchemistSchematicManager {
      * Спавнит лёгкие оптимизированные частицы над центральным Котлом и над активными реагентами (без лагов на телефонах).
      */
     public void spawnAmbientEffects() {
-        if (activeCenterOrigin == null || activeCenterOrigin.getWorld() == null) {
+        if (activeCenterOrigin == null || activeCenterOrigin.getLevel() == null) {
             return;
         }
-        World w = activeCenterOrigin.getWorld();
+        Level w = activeCenterOrigin.getLevel();
 
         // 1. Лёгкое бурление над центром Котла (всего 4 частицы в секунду вместо 32)
         Location centerCauldron = activeCenterOrigin.clone().add(0, 1.8, 0);
-        w.spawnParticle(Particle.WITCH, centerCauldron, 3, 0.5, 0.3, 0.5, 0.01);
-        w.spawnParticle(Particle.SOUL_FIRE_FLAME, centerCauldron, 1, 0.4, 0.2, 0.4, 0.01);
+        Pnx.particle(centerCauldron, "spell");
+        Pnx.particle(centerCauldron, "enchant");
 
         // 2. Аккуратная подсветка выросших реагентов (по 2-3 частицы на реагент — не нагружает FPS)
         for (Map.Entry<BlockPosKey, BrushTier> entry : activeReagentNodes.entrySet()) {
             BlockPosKey pos = entry.getKey();
             BrushTier tier = entry.getValue();
-            Location pLoc = new Location(w, pos.x() + 0.5, pos.y() + 0.55, pos.z() + 0.5);
+            Location pLoc = Pnx.loc(w, pos.x() + 0.5, pos.y() + 0.55, pos.z() + 0.5);
 
             switch (tier) {
-                case COMMON -> w.spawnParticle(Particle.HAPPY_VILLAGER, pLoc, 2, 0.2, 0.25, 0.2, 0.01);
-                case EPIC -> w.spawnParticle(Particle.WITCH, pLoc, 3, 0.2, 0.3, 0.2, 0.02);
+                case COMMON -> Pnx.particle(pLoc);
+                case EPIC -> Pnx.particle(pLoc);
                 case LEGENDARY -> {
-                    w.spawnParticle(Particle.SOUL_FIRE_FLAME, pLoc, 2, 0.2, 0.3, 0.2, 0.01);
-                    w.spawnParticle(Particle.END_ROD, pLoc, 1, 0.15, 0.25, 0.15, 0.01);
+                    Pnx.particle(pLoc);
+                    Pnx.particle(pLoc);
                 }
             }
         }
     }
 
-    private void placeSchematicBlock(World world, int bx, int by, int bz, Material mat) {
-        Block block = world.getBlockAt(bx, by, bz);
-        if (block.getType() != mat) {
+    private void placeSchematicBlock(Level world, int bx, int by, int bz, String mat) {
+        Block block = world.getBlock(bx, by, bz);
+        if (!Pnx.idEq(block, mat)) {
             recordBlockIfNotSaved(block);
-            block.setType(mat, false);
+            Pnx.setType(block, mat);
         }
 
-        if (block.getBlockData() instanceof Leaves leaves) {
-            leaves.setPersistent(true);
-            block.setBlockData(leaves, false);
-        }
+        // Leaf persistence is a Java-edition flag; Bedrock ignores it.
     }
 
     private void recordBlockIfNotSaved(Block block) {
         BlockPosKey key = new BlockPosKey(
-                block.getWorld().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getLevel().getName(),
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         );
         if (activeArenaBlocks.add(key)) {
             activePasteHistory.add(new SavedBlock(
-                    block.getWorld(),
-                    block.getX(),
-                    block.getY(),
-                    block.getZ(),
-                    block.getBlockData().clone()
+                    block.getLevel(),
+                    block.getFloorX(),
+                    block.getFloorY(),
+                    block.getFloorZ(),
+                    BlockData.of(block).clone()
             ));
         }
     }
@@ -813,10 +810,10 @@ public class AlchemistSchematicManager {
             return false;
         }
         return activeArenaBlocks.contains(new BlockPosKey(
-                block.getWorld().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getLevel().getName(),
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 
@@ -836,8 +833,8 @@ public class AlchemistSchematicManager {
 
         for (int i = activePasteHistory.size() - 1; i >= 0; i--) {
             SavedBlock saved = activePasteHistory.get(i);
-            Block block = saved.world().getBlockAt(saved.x(), saved.y(), saved.z());
-            block.setBlockData(saved.originalData(), false);
+            Block block = saved.world().getBlock(saved.x(), saved.y(), saved.z());
+            saved.originalData().apply(block);
         }
         activePasteHistory.clear();
         activeArenaBlocks.clear();

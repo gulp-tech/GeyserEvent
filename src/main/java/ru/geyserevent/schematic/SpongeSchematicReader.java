@@ -1,8 +1,8 @@
 package ru.geyserevent.schematic;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Material;
-import org.bukkit.block.data.BlockData;
+import ru.geyserevent.shim.*;
+
+import ru.geyserevent.pnx.Pnx;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
@@ -23,7 +23,7 @@ import java.util.zip.GZIPInputStream;
  */
 public final class SpongeSchematicReader {
 
-    public record LoadedBlock(int dx, int dy, int dz, Material material, String data) {
+    public record LoadedBlock(int dx, int dy, int dz, String material, String data) {
     }
 
     public record Result(List<LoadedBlock> blocks, int width, int height, int length,
@@ -120,8 +120,8 @@ public final class SpongeSchematicReader {
             int y = cell[1];
             int z = cell[2];
             String state = byId.get(cell[3]);
-            Material material = materialOf(state);
-            if (material == null || material.isAir()) {
+            String material = materialOf(state);
+            if (Pnx.isAir(material)) {
                 continue;
             }
             int dx = x - giftX;
@@ -132,40 +132,21 @@ public final class SpongeSchematicReader {
         return new Result(blocks, width, height, length, giftX, minY, giftZ);
     }
 
-    public static BlockData blockDataOf(String state, Material fallback) {
-        if (state != null && !state.isEmpty()) {
-            try {
-                return Bukkit.createBlockData(state);
-            } catch (IllegalArgumentException ignored) {
-                int bracket = state.indexOf('[');
-                if (bracket > 0) {
-                    try {
-                        return Bukkit.createBlockData(state.substring(0, bracket));
-                    } catch (IllegalArgumentException ignoredAgain) {
-                    }
-                }
-            }
-        }
-        return fallback.createBlockData();
+    public static String blockIdOf(String state, String fallback) {
+        String id = materialOf(state);
+        return Pnx.isAir(id) ? Pnx.id(fallback) : id;
     }
 
-    private static Material materialOf(String state) {
+    private static String materialOf(String state) {
         if (state == null || state.isEmpty()) {
-            return null;
+            return Pnx.AIR;
         }
         String id = state;
         int bracket = id.indexOf('[');
         if (bracket > 0) {
             id = id.substring(0, bracket);
         }
-        Material mat = Material.matchMaterial(id);
-        if (mat != null) {
-            return mat;
-        }
-        if (id.startsWith("minecraft:")) {
-            return Material.matchMaterial(id.substring("minecraft:".length()));
-        }
-        return null;
+        return Pnx.id(id);
     }
 
     private static int[] readVarInts(byte[] data, int count) {

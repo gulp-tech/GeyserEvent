@@ -1,14 +1,15 @@
 package ru.geyserevent.excavation;
 
-import org.bukkit.Bukkit;
-import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.World;
-import org.bukkit.block.Block;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.type.Leaves;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
+import ru.geyserevent.shim.*;
+import org.powernukkitx.utils.Config;
+import org.powernukkitx.utils.ConfigSection;
+import org.powernukkitx.level.Level;
+
+import ru.geyserevent.pnx.Pnx;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.level.Location;
+import org.powernukkitx.block.Block;
 import ru.geyserevent.GeyserEventPlugin;
 
 import java.io.File;
@@ -31,10 +32,10 @@ import java.util.Set;
  */
 public class BeachSchematicManager {
 
-    private record SavedBlock(World world, int x, int y, int z, BlockData originalData) {
+    private record SavedBlock(Level world, int x, int y, int z, BlockData originalData) {
     }
 
-    private record SchematicEntry(int dx, int dy, int dz, Material material) {
+    private record SchematicEntry(int dx, int dy, int dz, String material) {
     }
 
     private record BlockPosKey(String worldName, int x, int y, int z) {
@@ -59,14 +60,14 @@ public class BeachSchematicManager {
         }
 
         File file = new File(schemDir, "beach_excavation.schem.yml");
-        if (!file.exists() || YamlConfiguration.loadConfiguration(file).getInt("schema-version", 1) < 5) {
+        if (!file.exists() || Pnx.yaml(file).getInt("schema-version", 1) < 5) {
             try {
                 plugin.saveResource("schematics/beach_excavation.schem.yml", true);
             } catch (IllegalArgumentException ignored) {
             }
         }
         if (file.exists()) {
-            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+            Config yaml = Pnx.yaml(file);
             if (yaml.getInt("schema-version", 1) >= 5) {
                 parseYamlSchematic(yaml);
             }
@@ -81,13 +82,13 @@ public class BeachSchematicManager {
         plugin.getLogger().info("Загружена большая схема Пляжных Раскопок 31x31 (" + entries.size() + " блоков).");
     }
 
-    private void parseYamlSchematic(YamlConfiguration yaml) {
-        Map<Character, Material> palette = new HashMap<>();
-        ConfigurationSection paletteSec = yaml.getConfigurationSection("palette");
+    private void parseYamlSchematic(Config yaml) {
+        Map<Character, String> palette = new HashMap<>();
+        ConfigSection paletteSec = yaml.getSection("palette");
         if (paletteSec != null) {
             for (String key : paletteSec.getKeys(false)) {
                 if (!key.isEmpty()) {
-                    Material mat = resolveMaterial(paletteSec.getString(key, "AIR"));
+                    String mat = resolveMaterial(paletteSec.getString(key, "AIR"));
                     if (mat != null) {
                         palette.put(key.charAt(0), mat);
                     }
@@ -97,7 +98,7 @@ public class BeachSchematicManager {
 
         Map<String, SchematicEntry> blockMap = new LinkedHashMap<>();
 
-        ConfigurationSection layersSec = yaml.getConfigurationSection("layers");
+        ConfigSection layersSec = yaml.getSection("layers");
         if (layersSec != null) {
             for (String yKey : layersSec.getKeys(false)) {
                 int dy;
@@ -117,8 +118,8 @@ public class BeachSchematicManager {
                         if (symbol == '.') {
                             continue;
                         }
-                        Material mat = palette.get(symbol);
-                        if (mat != null && !mat.isAir()) {
+                        String mat = palette.get(symbol);
+                        if (mat != null && !Pnx.isAir(mat)) {
                             int dx = c - halfX;
                             blockMap.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
                         }
@@ -135,8 +136,8 @@ public class BeachSchematicManager {
             String matStr = raw.containsKey("material")
                     ? String.valueOf(raw.get("material"))
                     : String.valueOf(raw.get("data"));
-            Material mat = resolveMaterial(matStr);
-            if (mat != null && !mat.isAir()) {
+            String mat = resolveMaterial(matStr);
+            if (mat != null && !Pnx.isAir(mat)) {
                 blockMap.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
             }
         }
@@ -153,7 +154,7 @@ public class BeachSchematicManager {
      */
     private void buildLarge31x31BeachSchematic() {
         Map<String, SchematicEntry> map = new LinkedHashMap<>();
-        Material suspSand = resolveMaterial("SUSPICIOUS_SAND");
+        String suspSand = resolveMaterial("SUSPICIOUS_SAND");
 
         // 1. Основное плато пляжа 31x31 (радиус 15, y = 0)
         for (int dx = -15; dx <= 15; dx++) {
@@ -163,35 +164,35 @@ public class BeachSchematicManager {
                     continue;
                 }
 
-                Material floorMat;
+                String floorMat;
                 int absX = Math.abs(dx);
                 int absZ = Math.abs(dz);
 
                 if (dx == 0 && dz == 0) {
                     // Центр под пьедесталом
-                    floorMat = Material.GOLD_BLOCK;
+                    floorMat = "minecraft:gold_block";
                 } else if (absX <= 1 && absZ <= 1) {
                     // Основание центрального подиума
-                    floorMat = Material.CHISELED_SANDSTONE;
+                    floorMat = "minecraft:chiseled_sandstone";
                 } else if (absX <= 2 && absZ <= 2 && (absX + absZ < 4)) {
-                    floorMat = Material.SMOOTH_SANDSTONE;
+                    floorMat = "minecraft:smooth_sandstone";
                 } else if ((absX <= 1 && absZ <= 12) || (absZ <= 1 && absX <= 12)) {
                     // 4 главные крестообразные дорожки к центру пляжа
                     if ((absX == 0 || absZ == 0) && (absX + absZ) % 3 == 0) {
-                        floorMat = Material.CHISELED_SANDSTONE;
+                        floorMat = "minecraft:chiseled_sandstone";
                     } else if (absX == 0 || absZ == 0) {
-                        floorMat = Material.SMOOTH_SANDSTONE;
+                        floorMat = "minecraft:smooth_sandstone";
                     } else {
-                        floorMat = ((absX + absZ) % 2 == 0) ? suspSand : Material.CUT_SANDSTONE;
+                        floorMat = ((absX + absZ) % 2 == 0) ? suspSand : "minecraft:cut_sandstone";
                     }
                 } else if (distSq >= 190) {
                     // Красивая внешняя кромка пляжа
-                    floorMat = ((absX + absZ) % 3 == 0) ? Material.SMOOTH_SANDSTONE : Material.SAND;
+                    floorMat = ((absX + absZ) % 3 == 0) ? "minecraft:smooth_sandstone" : "minecraft:sand";
                 } else {
                     // Основные песчаные зоны раскопок с большим количеством подозрительного песка
                     boolean isSuspicious = ((absX * 3 + absZ * 5) % 4 == 0)
                             || ((absX + absZ) % 3 == 0 && distSq <= 165);
-                    floorMat = isSuspicious ? suspSand : Material.SAND;
+                    floorMat = isSuspicious ? suspSand : "minecraft:sand";
                 }
 
                 putBlock(map, dx, 0, dz, floorMat);
@@ -199,19 +200,19 @@ public class BeachSchematicManager {
         }
 
         // 2. Центральный возвышенный пьедестал для 2-метрового Жителя-Археолога (y = 1)
-        putBlock(map, 0, 1, 0, Material.CHISELED_SANDSTONE);
-        putBlock(map, -1, 1, 0, Material.SANDSTONE_SLAB);
-        putBlock(map, 1, 1, 0, Material.SANDSTONE_SLAB);
-        putBlock(map, 0, 1, -1, Material.SANDSTONE_SLAB);
-        putBlock(map, 0, 1, 1, Material.SANDSTONE_SLAB);
+        putBlock(map, 0, 1, 0, "minecraft:chiseled_sandstone");
+        putBlock(map, -1, 1, 0, "minecraft:sandstone_slab");
+        putBlock(map, 1, 1, 0, "minecraft:sandstone_slab");
+        putBlock(map, 0, 1, -1, "minecraft:sandstone_slab");
+        putBlock(map, 0, 1, 1, "minecraft:sandstone_slab");
 
         // Декоративные колонны со светильниками вокруг центра (на радиусе 3)
         int[][] centerPillars = {{-3, -3}, {3, -3}, {-3, 3}, {3, 3}};
         for (int[] p : centerPillars) {
-            putBlock(map, p[0], 0, p[1], Material.CHISELED_SANDSTONE);
-            putBlock(map, p[0], 1, p[1], Material.CUT_SANDSTONE);
-            putBlock(map, p[0], 2, p[1], Material.OAK_FENCE);
-            putBlock(map, p[0], 3, p[1], Material.LANTERN);
+            putBlock(map, p[0], 0, p[1], "minecraft:chiseled_sandstone");
+            putBlock(map, p[0], 1, p[1], "minecraft:cut_sandstone");
+            putBlock(map, p[0], 2, p[1], "minecraft:oak_fence");
+            putBlock(map, p[0], 3, p[1], "minecraft:lantern");
         }
 
         // 3. Четыре археологических лагеря по сторонам света (бочки, резной песчаник, фонари и залежи SUSPICIOUS_SAND)
@@ -221,15 +222,15 @@ public class BeachSchematicManager {
             int cz = camp[1];
             // По бокам от дорожки ставим бочки и стойки с фонарями
             if (cx != 0) {
-                putBlock(map, cx, 1, -2, Material.BARREL);
-                putBlock(map, cx, 2, -2, Material.LANTERN);
-                putBlock(map, cx, 1, 2, Material.BARREL);
-                putBlock(map, cx, 2, 2, Material.LANTERN);
+                putBlock(map, cx, 1, -2, "minecraft:barrel");
+                putBlock(map, cx, 2, -2, "minecraft:lantern");
+                putBlock(map, cx, 1, 2, "minecraft:barrel");
+                putBlock(map, cx, 2, 2, "minecraft:lantern");
             } else {
-                putBlock(map, -2, 1, cz, Material.BARREL);
-                putBlock(map, -2, 2, cz, Material.LANTERN);
-                putBlock(map, 2, 1, cz, Material.BARREL);
-                putBlock(map, 2, 2, cz, Material.LANTERN);
+                putBlock(map, -2, 1, cz, "minecraft:barrel");
+                putBlock(map, -2, 2, cz, "minecraft:lantern");
+                putBlock(map, 2, 1, cz, "minecraft:barrel");
+                putBlock(map, 2, 2, cz, "minecraft:lantern");
             }
         }
 
@@ -266,10 +267,10 @@ public class BeachSchematicManager {
                 {-9, -9}, {9, -9}, {-9, 9}, {9, 9}
         };
         for (int[] l : outerLanterns) {
-            putBlock(map, l[0], 0, l[1], Material.SMOOTH_SANDSTONE);
-            putBlock(map, l[0], 1, l[1], Material.CHISELED_SANDSTONE);
-            putBlock(map, l[0], 2, l[1], Material.OAK_FENCE);
-            putBlock(map, l[0], 3, l[1], Material.LANTERN);
+            putBlock(map, l[0], 0, l[1], "minecraft:smooth_sandstone");
+            putBlock(map, l[0], 1, l[1], "minecraft:chiseled_sandstone");
+            putBlock(map, l[0], 2, l[1], "minecraft:oak_fence");
+            putBlock(map, l[0], 3, l[1], "minecraft:lantern");
         }
 
         entries.addAll(map.values());
@@ -279,7 +280,7 @@ public class BeachSchematicManager {
      * Строит реалистичную изогнутую тропическую пальму с кокосами (SHROOMLIGHT) и раскидистой кроной.
      */
     private void buildPalmTree(Map<String, SchematicEntry> map, int baseX, int baseZ, int height, int bendX, int bendZ) {
-        putBlock(map, baseX, 0, baseZ, Material.MOSSY_COBBLESTONE);
+        putBlock(map, baseX, 0, baseZ, "minecraft:mossy_cobblestone");
         int curX = baseX;
         int curZ = baseZ;
 
@@ -288,20 +289,20 @@ public class BeachSchematicManager {
                 curX += bendX;
                 curZ += bendZ;
             }
-            putBlock(map, curX, y, curZ, Material.JUNGLE_WOOD);
+            putBlock(map, curX, y, curZ, "minecraft:jungle_wood");
         }
 
         int topY = height + 1;
         // Верхушка кроны
-        putBlock(map, curX, topY, curZ, Material.JUNGLE_LEAVES);
-        putBlock(map, curX + 1, topY, curZ, Material.JUNGLE_LEAVES);
-        putBlock(map, curX - 1, topY, curZ, Material.JUNGLE_LEAVES);
-        putBlock(map, curX, topY, curZ + 1, Material.JUNGLE_LEAVES);
-        putBlock(map, curX, topY, curZ - 1, Material.JUNGLE_LEAVES);
+        putBlock(map, curX, topY, curZ, "minecraft:jungle_leaves");
+        putBlock(map, curX + 1, topY, curZ, "minecraft:jungle_leaves");
+        putBlock(map, curX - 1, topY, curZ, "minecraft:jungle_leaves");
+        putBlock(map, curX, topY, curZ + 1, "minecraft:jungle_leaves");
+        putBlock(map, curX, topY, curZ - 1, "minecraft:jungle_leaves");
 
         // Светящиеся кокосы под кроной
-        putBlock(map, curX + 1, height - 1, curZ, Material.SHROOMLIGHT);
-        putBlock(map, curX - 1, height - 1, curZ, Material.SHROOMLIGHT);
+        putBlock(map, curX + 1, height - 1, curZ, "minecraft:shroomlight");
+        putBlock(map, curX - 1, height - 1, curZ, "minecraft:shroomlight");
 
         // Длинные пальмовые ветви на 4 стороны и по диагоналям
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
@@ -312,19 +313,19 @@ public class BeachSchematicManager {
             int maxLen = diagonal ? 2 : 3;
             for (int step = 1; step <= maxLen; step++) {
                 int ly = (step == maxLen) ? height - 1 : height;
-                putBlock(map, curX + dx * step, ly, curZ + dz * step, Material.JUNGLE_LEAVES);
+                putBlock(map, curX + dx * step, ly, curZ + dz * step, "minecraft:jungle_leaves");
             }
         }
     }
 
-    private void putBlock(Map<String, SchematicEntry> map, int dx, int dy, int dz, Material mat) {
-        if (mat != null && !mat.isAir()) {
+    private void putBlock(Map<String, SchematicEntry> map, int dx, int dy, int dz, String mat) {
+        if (mat != null && !Pnx.isAir(mat)) {
             map.put(dx + ":" + dy + ":" + dz, new SchematicEntry(dx, dy, dz, mat));
         }
     }
 
     private void saveGeneratedSchematicToFile(File file) {
-        YamlConfiguration yaml = new YamlConfiguration();
+        Config yaml = new org.powernukkitx.utils.Config();
         yaml.set("schema-version", 2);
         yaml.set("name", "beach_excavation_31x31");
         List<Map<String, Object>> blockList = new ArrayList<>();
@@ -333,27 +334,27 @@ public class BeachSchematicManager {
             m.put("x", entry.dx());
             m.put("y", entry.dy());
             m.put("z", entry.dz());
-            m.put("material", entry.material().name());
+            m.put("material", entry.material());
             blockList.add(m);
         }
         yaml.set("blocks", blockList);
         try {
             yaml.save(file);
-        } catch (IOException ignored) {
+        } catch (Throwable ignored) {
         }
     }
 
-    private Material resolveMaterial(String name) {
+    private String resolveMaterial(String name) {
         if (name == null) {
-            return Material.SAND;
+            return "minecraft:sand";
         }
         String clean = name.replace("minecraft:", "").trim().toUpperCase();
-        Material mat = Material.matchMaterial(clean);
-        if (mat != null && mat.isBlock()) {
+        String mat = Materials.match(clean);
+        if (mat != null && !Pnx.isAir(mat)) {
             return mat;
         }
         if ("SUSPICIOUS_SAND".equals(clean)) {
-            return Material.SAND;
+            return "minecraft:sand";
         }
         return null;
     }
@@ -364,18 +365,18 @@ public class BeachSchematicManager {
     public Location pasteSchematic(Location origin) {
         restoreActiveSchematic();
 
-        World world = origin.getWorld();
+        Level world = origin.getLevel();
         if (world == null) {
             return origin;
         }
 
-        int ox = origin.getBlockX();
-        int oy = origin.getBlockY();
-        int oz = origin.getBlockZ();
+        int ox = origin.getFloorX();
+        int oy = origin.getFloorY();
+        int oz = origin.getFloorZ();
 
         // Опускаем уровень до твёрдой поверхности, если команда вызвана в воздухе над блоком
-        Block originBlock = world.getBlockAt(ox, oy, oz);
-        if (originBlock.getType().isAir() && !world.getBlockAt(ox, oy - 1, oz).getType().isAir()) {
+        Block originBlock = world.getBlock(ox, oy, oz);
+        if (Pnx.isAir(originBlock) && !world.getBlock(ox, oy - 1, oz).isAir()) {
             oy = oy - 1;
         }
 
@@ -386,13 +387,13 @@ public class BeachSchematicManager {
                     continue;
                 }
                 for (int dy = 1; dy <= 10; dy++) {
-                    Block b = world.getBlockAt(ox + dx, oy + dy, oz + dz);
-                    Material type = b.getType();
-                    if (type.isAir() || type == Material.CAVE_AIR || type == Material.VOID_AIR) {
+                    Block b = world.getBlock(ox + dx, oy + dy, oz + dz);
+                    String type = b.getId();
+                    if (Pnx.isAir(type) || Pnx.idEq(type, "minecraft:cave_air") || Pnx.idEq(type, "minecraft:void_air")) {
                         continue;
                     }
                     recordBlockIfNotSaved(b);
-                    b.setType(Material.AIR, false);
+                    Pnx.setType(b, "minecraft:air");
                 }
             }
         }
@@ -403,20 +404,20 @@ public class BeachSchematicManager {
         // чтобы песок и подозрительный песок никогда не проваливались вниз и пляж красиво смотрелся на любом рельефе!
         for (SchematicEntry entry : entries) {
             if (entry.dy() == 0) {
-                Block under1 = world.getBlockAt(ox + entry.dx(), oy - 1, oz + entry.dz());
+                Block under1 = world.getBlock(ox + entry.dx(), oy - 1, oz + entry.dz());
                 recordBlockIfNotSaved(under1);
-                under1.setType(Material.SANDSTONE, false);
+                Pnx.setType(under1, "minecraft:sandstone");
 
-                Block under2 = world.getBlockAt(ox + entry.dx(), oy - 2, oz + entry.dz());
+                Block under2 = world.getBlock(ox + entry.dx(), oy - 2, oz + entry.dz());
                 recordBlockIfNotSaved(under2);
-                under2.setType(Material.SANDSTONE, false);
+                Pnx.setType(under2, "minecraft:sandstone");
             }
         }
 
         // 3. Строим основные блоки пляжа, лагерей и пальм
         for (SchematicEntry entry : entries) {
-            Material mat = entry.material();
-            if (mat == Material.LANTERN || mat == Material.SOUL_LANTERN || mat == Material.TORCH) {
+            String mat = entry.material();
+            if (Pnx.idEq(mat, "minecraft:lantern") || Pnx.idEq(mat, "minecraft:soul_lantern") || Pnx.idEq(mat, "minecraft:torch")) {
                 deferredDecorations.add(entry);
                 continue;
             }
@@ -429,40 +430,37 @@ public class BeachSchematicManager {
         }
 
         // Центральный пьедестал находится на (0, +1, 0), поэтому 2-метровый Житель стоит ровно на нём на высоте oy + 2.0
-        return new Location(world, ox + 0.5, oy + 2.0, oz + 0.5, 0.0f, 0.0f);
+        return Pnx.loc(world, ox + 0.5, oy + 2.0, oz + 0.5, 0.0f, 0.0f);
     }
 
-    private void placeSchematicBlock(World world, int bx, int by, int bz, Material mat) {
-        Block block = world.getBlockAt(bx, by, bz);
-        if (block.getType() != mat) {
+    private void placeSchematicBlock(Level world, int bx, int by, int bz, String mat) {
+        Block block = world.getBlock(bx, by, bz);
+        if (!Pnx.idEq(block, mat)) {
             recordBlockIfNotSaved(block);
-            block.setType(mat, false);
+            Pnx.setType(block, mat);
         }
 
-        if (block.getBlockData() instanceof Leaves leaves) {
-            leaves.setPersistent(true);
-            block.setBlockData(leaves, false);
-        }
+        // Leaf persistence is a Java-edition flag; Bedrock ignores it.
 
-        if (mat == Material.SUSPICIOUS_SAND || mat == Material.SAND) {
+        if (Pnx.idEq(mat, "minecraft:suspicious_sand") || Pnx.idEq(mat, "minecraft:sand")) {
             excavatableBlocks.add(new BlockPosKey(world.getName(), bx, by, bz));
         }
     }
 
     private void recordBlockIfNotSaved(Block block) {
         BlockPosKey key = new BlockPosKey(
-                block.getWorld().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getLevel().getName(),
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         );
         if (activeArenaBlocks.add(key)) {
             activePasteHistory.add(new SavedBlock(
-                    block.getWorld(),
-                    block.getX(),
-                    block.getY(),
-                    block.getZ(),
-                    block.getBlockData().clone()
+                    block.getLevel(),
+                    block.getFloorX(),
+                    block.getFloorY(),
+                    block.getFloorZ(),
+                    BlockData.of(block).clone()
             ));
         }
     }
@@ -472,10 +470,10 @@ public class BeachSchematicManager {
             return false;
         }
         return activeArenaBlocks.contains(new BlockPosKey(
-                block.getWorld().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getLevel().getName(),
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 
@@ -483,15 +481,15 @@ public class BeachSchematicManager {
         if (block == null || excavatableBlocks.isEmpty()) {
             return false;
         }
-        Material mat = block.getType();
-        if (mat != Material.SUSPICIOUS_SAND && mat != Material.SAND) {
+        String mat = block.getId();
+        if (!Pnx.idEq(mat, "minecraft:suspicious_sand") && !Pnx.idEq(mat, "minecraft:sand")) {
             return false;
         }
         return excavatableBlocks.contains(new BlockPosKey(
-                block.getWorld().getName(),
-                block.getX(),
-                block.getY(),
-                block.getZ()
+                block.getLevel().getName(),
+                block.getFloorX(),
+                block.getFloorY(),
+                block.getFloorZ()
         ));
     }
 
@@ -502,21 +500,21 @@ public class BeachSchematicManager {
         if (block == null) {
             return;
         }
-        World world = block.getWorld();
-        int x = block.getX();
-        int y = block.getY();
-        int z = block.getZ();
+        Level world = block.getLevel();
+        int x = block.getFloorX();
+        int y = block.getFloorY();
+        int z = block.getFloorZ();
         BlockPosKey key = new BlockPosKey(world.getName(), x, y, z);
 
-        block.setType(Material.SMOOTH_SANDSTONE, false);
+        Pnx.setType(block, "minecraft:smooth_sandstone");
 
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+        Bukkit.getScheduler().scheduleDelayedTask(plugin, () -> {
             if (!excavatableBlocks.contains(key)) {
                 return;
             }
-            Block target = world.getBlockAt(x, y, z);
-            Material suspSand = Material.matchMaterial("SUSPICIOUS_SAND");
-            target.setType(suspSand != null ? suspSand : Material.SAND, false);
+            Block target = world.getBlock(x, (int) y, z);
+            String suspSand = Materials.match("SUSPICIOUS_SAND");
+            Pnx.setType(target, suspSand != null ? suspSand : "minecraft:sand");
         }, 20L * 10L);
     }
 
@@ -532,8 +530,8 @@ public class BeachSchematicManager {
 
         for (int i = activePasteHistory.size() - 1; i >= 0; i--) {
             SavedBlock saved = activePasteHistory.get(i);
-            Block block = saved.world().getBlockAt(saved.x(), saved.y(), saved.z());
-            block.setBlockData(saved.originalData(), false);
+            Block block = saved.world().getBlock(saved.x(), saved.y(), saved.z());
+            saved.originalData().apply(block);
         }
         activePasteHistory.clear();
         activeArenaBlocks.clear();

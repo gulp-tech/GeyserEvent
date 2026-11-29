@@ -1,7 +1,9 @@
 package ru.geyserevent.hud;
 
-import org.bukkit.Bukkit;
-import org.bukkit.entity.Player;
+import ru.geyserevent.shim.*;
+
+import org.powernukkitx.Server;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.config.PluginConfig;
 import ru.geyserevent.hook.BedrockService;
@@ -197,6 +199,7 @@ public class TopRightHudManager {
         addCandidate(dirs, serverRoot, "plugins" + File.separator + "Geyser" + File.separator + "packs");
         addCandidate(dirs, serverRoot, "geyser" + File.separator + "packs");
         addCandidate(dirs, serverRoot, "packs");
+        addCandidate(dirs, serverRoot, "resource_packs");
         addCandidate(dirs, serverRoot, "bedrock" + File.separator + "pack");
 
         scanForPacksFolders(dirs, serverRoot);
@@ -302,7 +305,7 @@ public class TopRightHudManager {
             return;
         }
         try {
-            player.setResourcePack(url, javaPackHash);
+            // PNX loads packs from resource_packs/; Java URL offer is not used.
         } catch (Throwable ignored) {
         }
     }

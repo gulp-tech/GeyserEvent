@@ -1,10 +1,11 @@
 package ru.geyserevent.command;
 
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
-import org.bukkit.command.TabCompleter;
-import org.bukkit.entity.Player;
+import ru.geyserevent.shim.*;
+
+import org.powernukkitx.command.Command;
+import org.powernukkitx.command.CommandExecutor;
+import org.powernukkitx.command.CommandSender;
+import org.powernukkitx.Player;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.event.EventType;
 import ru.geyserevent.util.ColorUtil;
@@ -22,7 +23,7 @@ import java.util.stream.Collectors;
  * /klad here — на позиции игрока
  * /klad stop — остановить
  */
-public final class KladCommand implements CommandExecutor, TabCompleter {
+public final class KladCommand implements CommandExecutor {
 
     private final GeyserEventPlugin plugin;
 
@@ -88,17 +89,5 @@ public final class KladCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(ColorUtil.color("&e┠ &#E0C912/" + label + " stop &8— &fостановить"));
     }
 
-    @Override
-    public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (!sender.hasPermission("geyserevent.admin")) {
-            return Collections.emptyList();
-        }
-        if (args.length == 1) {
-            String prefix = args[0].toLowerCase(Locale.ROOT);
-            return Arrays.asList("start", "here", "stop", "help").stream()
-                    .filter(s -> s.startsWith(prefix))
-                    .collect(Collectors.toList());
-        }
-        return Collections.emptyList();
-    }
+
 }

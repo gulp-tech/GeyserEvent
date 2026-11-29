@@ -1,18 +1,26 @@
 package ru.geyserevent.config;
 
-import org.bukkit.Material;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.entity.EntityType;
+import ru.geyserevent.shim.*;
+
+import org.powernukkitx.utils.ConfigSection;
+import org.powernukkitx.utils.Config;
+import org.powernukkitx.item.Item;
+import ru.geyserevent.pnx.Ids;
 import ru.geyserevent.GeyserEventPlugin;
 import ru.geyserevent.event.EventType;
 import ru.geyserevent.util.ColorUtil;
+import ru.geyserevent.util.VanillaEventLoot;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Конфигурация плагина GeyserEvent v1.4.0 («Адский Разлом» и «Пляжные Раскопки»).
@@ -21,7 +29,7 @@ public class PluginConfig {
 
     public record LootItemConfig(
             String key,
-            Material material,
+            String material,
             double chancePercent,
             int minAmount,
             int maxAmount,
@@ -31,15 +39,8 @@ public class PluginConfig {
 
     private final GeyserEventPlugin plugin;
 
-    // Bedrock (GeyserMC)
-    private boolean strictBedrockOnly;
-    private boolean allowAdminBypass;
-    private String fallbackPrefix;
-
     // ResourcePack & Top-Right HUD
-    private boolean autoInstallResourcePackToGeyser;
-    private String geyserPacksDir;
-    private String javaPackUrl;
+    private boolean autoInstallResourcePackToPnx;
     private boolean topRightHudEnabled;
     private String topRightHudTitle;
     private String topRightEventDisplayName;
@@ -82,7 +83,7 @@ public class PluginConfig {
     private double bossDamage;
     private double bossHeightMeters;
     private double bossScale;
-    private Material bossWeaponMaterial;
+    private String bossWeaponMaterial;
     private String bossWeaponName;
     private boolean bossWeaponGlow;
     private double bossMovementSpeed;
@@ -96,12 +97,12 @@ public class PluginConfig {
     private int minionSummonIntervalSeconds;
     private int minionCountPerWave;
     private int maxActiveMinions;
-    private EntityType minionEntityType;
+    private String minionEntityType;
     private String minionName;
     private double minionHealth;
     private double minionDamage;
     private double minionScale;
-    private Material minionWeaponMaterial;
+    private String minionWeaponMaterial;
     private boolean minionLootEnabled;
     private int minionMinExp;
     private int minionMaxExp;
@@ -117,17 +118,17 @@ public class PluginConfig {
     private int summonBossTimeoutSeconds;
     private String summonTimeoutMessage;
     private boolean summonDropAltarOnFail;
-    private Material summonAltarBlock;
-    private Material summonPylonBlock1;
-    private Material summonPylonBlock2;
-    private Material summonPylonBlock3;
-    private Material summonPylonBlock4;
+    private String summonAltarBlock;
+    private String summonPylonBlock1;
+    private String summonPylonBlock2;
+    private String summonPylonBlock3;
+    private String summonPylonBlock4;
 
     // Alien Invasion («Вторжение Пришельцев») — v1.20.0
     private boolean alienEnabled;
     private int alienDurationMinutes;
     private int alienProtectionRadius;
-    private EntityType alienBossType;
+    private String alienBossType;
     private String alienBossName;
     private double alienBossHealth;
     private double alienBossDamage;
@@ -135,22 +136,22 @@ public class PluginConfig {
     private double alienBossMovementSpeed;
     private double alienBossKnockbackResistance;
     private double alienBossChaseRange;
-    private Material alienBossWeapon;
+    private String alienBossWeapon;
     private boolean alienBossArmorEnabled;
     private boolean alienMinionsEnabled;
-    private EntityType alienMinionType;
+    private String alienMinionType;
     private String alienMinionName;
     private double alienMinionHealth;
     private double alienMinionDamage;
     private double alienMinionScale;
-    private Material alienMinionWeapon;
+    private String alienMinionWeapon;
     private int alienMinionIntervalSeconds;
     private int alienMinionCountPerWave;
     private int alienMaxActiveAlienMinions;
     private double alienMinionTriggerRadius;
     private int alienAbilityIntervalSeconds;
     private boolean alienUfoEnabled;
-    private EntityType alienUfoType;
+    private String alienUfoType;
     private double alienUfoHeight;
     private double alienUfoScale;
     private boolean alienChestsEnabled;
@@ -174,18 +175,33 @@ public class PluginConfig {
     /** Предмет лута в сундуках пришельцев (ключ, материал, количество, шанс, rare, оформление). */
     public record AlienLootItem(
             String key,
-            Material material,
+            String material,
             int minAmount,
             int maxAmount,
             double chancePercent,
             boolean rare,
             String displayName,
             List<String> lore,
-            Map<String, Integer> enchants
+            Map<String, Integer> enchants,
+            Item customItem
     ) {
         public AlienLootItem {
             lore = lore == null ? List.of() : lore;
             enchants = enchants == null ? Map.of() : enchants;
+        }
+
+        public AlienLootItem(
+                String key,
+                String material,
+                int minAmount,
+                int maxAmount,
+                double chancePercent,
+                boolean rare,
+                String displayName,
+                List<String> lore,
+                Map<String, Integer> enchants
+        ) {
+            this(key, material, minAmount, maxAmount, chancePercent, rare, displayName, lore, enchants, null);
         }
     }
 
@@ -233,9 +249,6 @@ public class PluginConfig {
     private boolean npcsStripInvisibilityInEvents;
     private boolean npcsStripInvisibilityInMine;
 
-    // WorldGuard (регионы не должны мешать ломать руды «Шахты Древних»)
-    private boolean worldGuardSyncMineRegion;
-
     // Messages
     private String prefix;
     private String msgOnlyBedrock;
@@ -254,23 +267,41 @@ public class PluginConfig {
         reload();
     }
 
+    /**
+     * PNX ConfigSection keys must be strings. Unquoted YAML keys {@code 1:} parse as Integer
+     * and crash ConfigSection with ClassCastException.
+     */
+    private static void stringifyNumericYamlKeys(File file) {
+        if (file == null || !file.isFile()) {
+            return;
+        }
+        try {
+            String text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+            String updated = text.replaceAll("(?m)^(\\s+)(\\d+)(\\s*:)", "$1\"$2\"$3");
+            if (!updated.equals(text)) {
+                Files.writeString(file.toPath(), updated, StandardCharsets.UTF_8);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static ConfigSection section(Config parent, String key) {
+        return parent != null && parent.isSection(key) ? parent.getSection(key) : null;
+    }
+
+    private static ConfigSection section(ConfigSection parent, String key) {
+        return parent != null && parent.isSection(key) ? parent.getSection(key) : null;
+    }
+
     public final void reload() {
         plugin.saveDefaultConfig();
+        stringifyNumericYamlKeys(new File(plugin.getDataFolder(), "config.yml"));
         plugin.reloadConfig();
-        FileConfiguration cfg = plugin.getConfig();
-
-        // Bedrock
-        this.strictBedrockOnly = cfg.getBoolean("bedrock.strict-only", false);
-        this.allowAdminBypass = cfg.getBoolean("bedrock.allow-admin-bypass", true);
-        this.fallbackPrefix = cfg.getString("bedrock.fallback-prefix", ".");
+        Config cfg = plugin.getConfig();
 
         // ResourcePack & Top-Right HUD
-        this.autoInstallResourcePackToGeyser = cfg.getBoolean("resourcepack.auto-install-to-geyser", true);
-        // Путь к папке packs вашего Geyser. Пусто = автоопределение plugins/Geyser-Spigot/packs.
-        // Если Geyser стоит отдельным прокси (BungeeCord/Velocity/Standalone) — укажите путь к его packs вручную.
-        this.geyserPacksDir = cfg.getString("resourcepack.geyser-packs-dir", "").trim();
-        this.javaPackUrl = cfg.getString("resourcepack.java-pack-url",
-                "https://raw.githubusercontent.com/gulp-tech/GeyserEvent/arena/0d820c4a-geyserevent/GeyserEvent-Java-Pack.zip").trim();
+        this.autoInstallResourcePackToPnx = cfg.getBoolean("resourcepack.auto-install-to-pnx",
+                cfg.getBoolean("resourcepack.auto-install-to-geyser", true));
         this.topRightHudEnabled = cfg.getBoolean("resourcepack.top-right-hud.enabled", true);
         this.topRightHudTitle = ColorUtil.color(cfg.getString("resourcepack.top-right-hud.title", "&#FF2E2E&lАДСКИЙ РАЗЛОМ"));
         this.topRightEventDisplayName = ColorUtil.color(cfg.getString("resourcepack.top-right-hud.event-display-name", "&#34D711Адский-Разлом"));
@@ -293,10 +324,10 @@ public class PluginConfig {
         this.durationMinutes = Math.max(1, cfg.getInt("event.duration-minutes", 20));
         this.minBedrockPlayers = Math.max(0, cfg.getInt("event.min-bedrock-players", 5));
         this.autoMinPlayers.clear();
-        ConfigurationSection minSec = cfg.getConfigurationSection("event.auto-min-players");
+        ConfigSection minSec = section(cfg, "event.auto-min-players");
         for (EventType type : EventType.values()) {
             int fallback = this.minBedrockPlayers;
-            int value = minSec != null && minSec.contains(type.getId())
+            int value = minSec != null && minSec.getKeys(false).contains(type.getId())
                     ? minSec.getInt(type.getId(), fallback)
                     : fallback;
             this.autoMinPlayers.put(type, Math.max(0, value));
@@ -323,7 +354,7 @@ public class PluginConfig {
         this.bossDamage = Math.max(1.0, cfg.getDouble("boss.damage", 8.0));
         this.bossHeightMeters = Math.max(1.0, cfg.getDouble("boss.height-meters", 2.0));
         this.bossScale = Math.max(0.5, cfg.getDouble("boss.scale", 1.22));
-        this.bossWeaponMaterial = parseMaterial(cfg.getString("boss.weapon.material", "NETHERITE_AXE"), Material.NETHERITE_AXE);
+        this.bossWeaponMaterial = parseMaterial(cfg.getString("boss.weapon.material", "NETHERITE_AXE"), "minecraft:netherite_axe");
         this.bossWeaponName = ColorUtil.color(cfg.getString("boss.weapon.name", "&4&lСекира Адского Разлома"));
         this.bossWeaponGlow = cfg.getBoolean("boss.weapon.enchanted-glow", true);
         this.bossMovementSpeed = cfg.getDouble("boss.movement-speed", 0.35);
@@ -337,18 +368,18 @@ public class PluginConfig {
         this.minionSummonIntervalSeconds = Math.max(5, cfg.getInt("minions.summon-interval-seconds", 25));
         this.minionCountPerWave = Math.max(1, cfg.getInt("minions.count-per-wave", 3));
         this.maxActiveMinions = Math.max(1, cfg.getInt("minions.max-active", 8));
-        this.minionEntityType = parseEntityType(cfg.getString("minions.entity-type", "PIGLIN_BRUTE"), EntityType.PIGLIN_BRUTE);
+        this.minionEntityType = parseEntityType(cfg.getString("minions.entity-type", "PIGLIN_BRUTE"), "minecraft:piglin_brute");
         this.minionName = cfg.getString("minions.name", "&cПриспешник Разлома &7[%hp% ❤]");
         this.minionHealth = Math.max(5.0, cfg.getDouble("minions.health", 60.0));
         this.minionDamage = Math.max(1.0, cfg.getDouble("minions.damage", 7.0));
         this.minionScale = Math.max(0.5, cfg.getDouble("minions.scale", 0.92));
-        this.minionWeaponMaterial = parseMaterial(cfg.getString("minions.weapon", "GOLDEN_AXE"), Material.GOLDEN_AXE);
+        this.minionWeaponMaterial = parseMaterial(cfg.getString("minions.weapon", "GOLDEN_AXE"), "minecraft:golden_axe");
 
         // Minion Loot
         this.minionLootEnabled = cfg.getBoolean("minions.loot.enabled", true);
         this.minionMinExp = Math.max(0, cfg.getInt("minions.loot.min-exp", 50));
         this.minionMaxExp = Math.max(this.minionMinExp, cfg.getInt("minions.loot.max-exp", 120));
-        loadMinionLootTable(cfg.getConfigurationSection("minions.loot.items"));
+        loadMinionLootTable(section(cfg, "minions.loot.items"));
 
     // Abilities (Radius 15 blocks)
         this.abilityRadius = Math.max(3.0, cfg.getDouble("abilities.radius", 15.0));
@@ -403,11 +434,11 @@ public class PluginConfig {
         this.summonTimeoutMessage = ColorUtil.color(cfg.getString("summon.timeout-message",
                 "&e┼ &cПризванный босс вернулся в Разлом — его не успели убить!"));
         this.summonDropAltarOnFail = cfg.getBoolean("summon.drop-altar-on-fail", false);
-        this.summonAltarBlock = material(cfg.getString("summon.altar-block", "REINFORCED_DEEPSLATE"), Material.REINFORCED_DEEPSLATE);
-        this.summonPylonBlock1 = material(cfg.getString("summon.pylon-1-block", "OCHRE_FROGLIGHT"), Material.OCHRE_FROGLIGHT);
-        this.summonPylonBlock2 = material(cfg.getString("summon.pylon-2-block", "VERDANT_FROGLIGHT"), Material.VERDANT_FROGLIGHT);
-        this.summonPylonBlock3 = material(cfg.getString("summon.pylon-3-block", "PEARLESCENT_FROGLIGHT"), Material.PEARLESCENT_FROGLIGHT);
-        this.summonPylonBlock4 = material(cfg.getString("summon.pylon-4-block", "BUDDING_AMETHYST"), Material.BUDDING_AMETHYST);
+        this.summonAltarBlock = material(cfg.getString("summon.altar-block", "REINFORCED_DEEPSLATE"), "minecraft:reinforced_deepslate");
+        this.summonPylonBlock1 = material(cfg.getString("summon.pylon-1-block", "OCHRE_FROGLIGHT"), "minecraft:ochre_froglight");
+        this.summonPylonBlock2 = material(cfg.getString("summon.pylon-2-block", "VERDANT_FROGLIGHT"), "minecraft:verdant_froglight");
+        this.summonPylonBlock3 = material(cfg.getString("summon.pylon-3-block", "PEARLESCENT_FROGLIGHT"), "minecraft:pearlescent_froglight");
+        this.summonPylonBlock4 = material(cfg.getString("summon.pylon-4-block", "BUDDING_AMETHYST"), "minecraft:budding_amethyst");
 
         loadAlienConfig(cfg);
         loadSkibidiLoot(cfg);
@@ -419,9 +450,6 @@ public class PluginConfig {
         this.npcsIgnoreInvisibility = cfg.getBoolean("npcs.ignore-invisibility", true);
         this.npcsStripInvisibilityInEvents = cfg.getBoolean("npcs.strip-invisibility-in-events", true);
         this.npcsStripInvisibilityInMine = cfg.getBoolean("npcs.strip-invisibility-in-mine", false);
-
-        // WorldGuard (регионы не должны мешать ломать руды «Шахты Древних»)
-        this.worldGuardSyncMineRegion = cfg.getBoolean("worldguard.sync-mine-region", true);
 
         // Messages
         this.prefix = ColorUtil.color(cfg.getString("messages.prefix", "&e┠ &r"));
@@ -494,14 +522,14 @@ public class PluginConfig {
         }
     }
 
-    private void loadMinionLootTable(ConfigurationSection sec) {
+    private void loadMinionLootTable(ConfigSection sec) {
         minionLootItems.clear();
         if (sec != null) {
             for (String key : sec.getKeys(false)) {
-                ConfigurationSection itemSec = sec.getConfigurationSection(key);
+                ConfigSection itemSec = section(sec, key);
                 if (itemSec == null) continue;
-                Material mat = Material.matchMaterial(itemSec.getString("material", ""));
-                if (mat == null || mat.isAir()) continue;
+                String mat = Ids.id(itemSec.getString("material", ""));
+                if (Ids.isAir(mat)) continue;
                 double chance = itemSec.getDouble("chance", 25.0);
                 int min = Math.max(1, itemSec.getInt("min", 1));
                 int max = Math.max(min, itemSec.getInt("max", min));
@@ -511,16 +539,16 @@ public class PluginConfig {
         }
     }
 
-    private Material parseMaterial(String name, Material fallback) {
+    private String parseMaterial(String name, String fallback) {
         if (name == null) return fallback;
-        Material mat = Material.matchMaterial(name.trim().toUpperCase());
+        String mat = Ids.id(name.trim().toUpperCase());
         return mat != null ? mat : fallback;
     }
 
-    private EntityType parseEntityType(String name, EntityType fallback) {
+    private String parseEntityType(String name, String fallback) {
         if (name == null) return fallback;
         try {
-            return EntityType.valueOf(name.trim().toUpperCase());
+            return String.valueOf(name.trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
             return fallback;
         }
@@ -541,13 +569,10 @@ public class PluginConfig {
         };
     }
 
-    public boolean isStrictBedrockOnly() { return strictBedrockOnly; }
-    public boolean isAllowAdminBypass() { return allowAdminBypass; }
-    public String getFallbackPrefix() { return fallbackPrefix; }
-
-    public boolean isAutoInstallResourcePackToGeyser() { return autoInstallResourcePackToGeyser; }
-    public String getGeyserPacksDir() { return geyserPacksDir; }
-    public String getJavaPackUrl() { return javaPackUrl; }
+    public boolean isAutoInstallResourcePackToPnx() { return autoInstallResourcePackToPnx; }
+    public boolean isAutoInstallResourcePackToGeyser() { return autoInstallResourcePackToPnx; }
+    public String getGeyserPacksDir() { return null; }
+    public String getJavaPackUrl() { return ""; }
     public boolean isTopRightHudEnabled() { return topRightHudEnabled; }
     public String getTopRightHudTitle() { return topRightHudTitle; }
     public String getTopRightEventDisplayName() { return topRightEventDisplayName; }
@@ -614,7 +639,7 @@ public class PluginConfig {
     public double getBossDamage() { return bossDamage; }
     public double getBossHeightMeters() { return bossHeightMeters; }
     public double getBossScale() { return bossScale; }
-    public Material getBossWeaponMaterial() { return bossWeaponMaterial; }
+    public String getBossWeaponMaterial() { return bossWeaponMaterial; }
     public String getBossWeaponName() { return bossWeaponName; }
     public boolean isBossWeaponGlow() { return bossWeaponGlow; }
     public double getBossMovementSpeed() { return bossMovementSpeed; }
@@ -627,12 +652,12 @@ public class PluginConfig {
     public int getMinionSummonIntervalSeconds() { return minionSummonIntervalSeconds; }
     public int getMinionCountPerWave() { return minionCountPerWave; }
     public int getMaxActiveMinions() { return maxActiveMinions; }
-    public EntityType getMinionEntityType() { return minionEntityType; }
+    public String getMinionEntityType() { return minionEntityType; }
     public String getMinionName() { return minionName; }
     public double getMinionHealth() { return minionHealth; }
     public double getMinionDamage() { return minionDamage; }
     public double getMinionScale() { return minionScale; }
-    public Material getMinionWeaponMaterial() { return minionWeaponMaterial; }
+    public String getMinionWeaponMaterial() { return minionWeaponMaterial; }
     public boolean isMinionLootEnabled() { return minionLootEnabled; }
     public int getMinionMinExp() { return minionMinExp; }
     public int getMinionMaxExp() { return minionMaxExp; }
@@ -680,22 +705,22 @@ public class PluginConfig {
     public int getSummonBossTimeoutSeconds() { return summonBossTimeoutSeconds; }
     public String getSummonTimeoutMessage() { return summonTimeoutMessage; }
     public boolean isSummonDropAltarOnFail() { return summonDropAltarOnFail; }
-    public Material getSummonAltarBlock() { return summonAltarBlock; }
-    public Material getSummonPylonBlock1() { return summonPylonBlock1; }
-    public Material getSummonPylonBlock2() { return summonPylonBlock2; }
-    public Material getSummonPylonBlock3() { return summonPylonBlock3; }
-    public Material getSummonPylonBlock4() { return summonPylonBlock4; }
+    public String getSummonAltarBlock() { return summonAltarBlock; }
+    public String getSummonPylonBlock1() { return summonPylonBlock1; }
+    public String getSummonPylonBlock2() { return summonPylonBlock2; }
+    public String getSummonPylonBlock3() { return summonPylonBlock3; }
+    public String getSummonPylonBlock4() { return summonPylonBlock4; }
 
     /**
      * Ивент «Вторжение Пришельцев» (v1.20.0): кастомный босс-пришелец с кастомной
      * текстурой, малые пришельцы-приспешники и 4 сундука с ресурсами после убийства.
      */
-    private void loadAlienConfig(FileConfiguration cfg) {
+    private void loadAlienConfig(Config cfg) {
         this.alienEnabled = cfg.getBoolean("alien.enabled", true);
         this.alienDurationMinutes = Math.max(1, cfg.getInt("alien.duration-minutes", 15));
         this.alienProtectionRadius = Math.max(6, cfg.getInt("alien.protection-radius", 13));
 
-        this.alienBossType = EntityType.VINDICATOR;
+        this.alienBossType = "minecraft:vindicator";
         this.alienBossName = ColorUtil.color(cfg.getString("alien.boss-name",
                 "&5&lПришелец-Владыка &8[&d%hp%&7/&d%max_hp% ❤&8]"));
         this.alienBossHealth = Math.max(50.0, cfg.getDouble("alien.boss-health", 12000.0));
@@ -705,17 +730,17 @@ public class PluginConfig {
         this.alienBossKnockbackResistance = Math.min(1.0, Math.max(0.0, cfg.getDouble("alien.boss-knockback-resistance", 1.0)));
         this.alienBossChaseRange = Math.max(5.0, cfg.getDouble("alien.boss-chase-range", 25.0));
         this.alienBossArmorEnabled = cfg.getBoolean("alien.boss-armor", false);
-        this.alienBossWeapon = material(cfg.getString("alien.boss-weapon", "AIR"), Material.AIR);
+        this.alienBossWeapon = material(cfg.getString("alien.boss-weapon", "AIR"), "minecraft:air");
 
-        ConfigurationSection minions = cfg.getConfigurationSection("alien.minions");
+        ConfigSection minions = section(cfg, "alien.minions");
         this.alienMinionsEnabled = minions == null || minions.getBoolean("enabled", true);
-        this.alienMinionType = EntityType.VINDICATOR;
+        this.alienMinionType = "minecraft:vindicator";
         this.alienMinionName = ColorUtil.color(minions != null ? minions.getString("name",
                 "&a&lМалый пришелец &7[%hp% ❤]") : "&a&lМалый пришелец &7[%hp% ❤]");
         this.alienMinionHealth = minions != null ? Math.max(1.0, minions.getDouble("health", 120.0)) : 120.0;
         this.alienMinionDamage = minions != null ? Math.max(0.0, minions.getDouble("damage", 12.0)) : 12.0;
         this.alienMinionScale = 0.65;
-        this.alienMinionWeapon = material(minions != null ? minions.getString("weapon", "AIR") : "AIR", Material.AIR);
+        this.alienMinionWeapon = material(minions != null ? minions.getString("weapon", "AIR") : "AIR", "minecraft:air");
         this.alienMinionIntervalSeconds = minions != null ? Math.max(20, minions.getInt("interval-seconds", 25)) : 25;
         this.alienMinionCountPerWave = minions != null ? Math.max(1, Math.min(2, minions.getInt("count-per-wave", 2))) : 2;
         this.alienMaxActiveAlienMinions = minions != null ? Math.max(1, Math.min(4, minions.getInt("max-active", 4))) : 4;
@@ -723,13 +748,13 @@ public class PluginConfig {
 
         this.alienAbilityIntervalSeconds = Math.max(3, cfg.getInt("alien.ability-interval-seconds", 14));
 
-        ConfigurationSection ufo = cfg.getConfigurationSection("alien.ufo");
+        ConfigSection ufo = section(cfg, "alien.ufo");
         this.alienUfoEnabled = false;
-        this.alienUfoType = remapAlienUfo(entityType(ufo != null ? ufo.getString("type", "GHAST") : "GHAST", EntityType.GHAST));
+        this.alienUfoType = remapAlienUfo(entityType(ufo != null ? ufo.getString("type", "GHAST") : "GHAST", "minecraft:ghast"));
         this.alienUfoHeight = ufo != null ? Math.max(3.0, ufo.getDouble("height", 10.0)) : 10.0;
         this.alienUfoScale = 0.45;
 
-        ConfigurationSection chests = cfg.getConfigurationSection("alien.chests");
+        ConfigSection chests = section(cfg, "alien.chests");
         this.alienChestsEnabled = chests == null || chests.getBoolean("enabled", true);
         this.alienChestItemsPerChest = chests != null ? Math.max(1, chests.getInt("rolls-per-chest", 8)) : 8;
         this.alienChestLootSeconds = toInt(cfg.get("alien.chests.loot-time-seconds"), 180);
@@ -750,12 +775,12 @@ public class PluginConfig {
         }
         this.alienChestBaseLoot.clear();
         if (chests != null) {
-            ConfigurationSection baseLootSec = chests.getConfigurationSection("base-loot");
+            ConfigSection baseLootSec = section(chests, "base-loot");
             if (baseLootSec != null) {
                 for (String key : baseLootSec.getKeys(false)) {
-                    ConfigurationSection itemSec = baseLootSec.getConfigurationSection(key);
+                    ConfigSection itemSec = section(baseLootSec, key);
                     if (itemSec == null) continue;
-                    Material mat = material(itemSec.getString("material", "IRON_INGOT"), Material.IRON_INGOT);
+                    String mat = material(itemSec.getString("material", "IRON_INGOT"), "minecraft:iron_ingot");
                     int min = Math.max(1, itemSec.getInt("min", 1));
                     int max = Math.max(min, itemSec.getInt("max", min));
                     String name = itemSec.getString("name") != null ? ColorUtil.color(itemSec.getString("name")) : null;
@@ -768,20 +793,20 @@ public class PluginConfig {
             }
         }
         if (this.alienChestBaseLoot.isEmpty()) {
-            this.alienChestBaseLoot.add(new AlienLootItem("iron", Material.IRON_INGOT, 3, 6, 100.0, false, null, List.of(), Map.of()));
-            this.alienChestBaseLoot.add(new AlienLootItem("gold", Material.GOLD_INGOT, 2, 4, 100.0, false, null, List.of(), Map.of()));
-            this.alienChestBaseLoot.add(new AlienLootItem("emerald", Material.EMERALD, 2, 4, 100.0, false, null, List.of(), Map.of()));
-            this.alienChestBaseLoot.add(new AlienLootItem("diamond", Material.DIAMOND, 1, 2, 100.0, false, null, List.of(), Map.of()));
+            this.alienChestBaseLoot.add(new AlienLootItem("iron", "minecraft:iron_ingot", 3, 6, 100.0, false, null, List.of(), Map.of()));
+            this.alienChestBaseLoot.add(new AlienLootItem("gold", "minecraft:gold_ingot", 2, 4, 100.0, false, null, List.of(), Map.of()));
+            this.alienChestBaseLoot.add(new AlienLootItem("emerald", "minecraft:emerald", 2, 4, 100.0, false, null, List.of(), Map.of()));
+            this.alienChestBaseLoot.add(new AlienLootItem("diamond", "minecraft:diamond", 1, 2, 100.0, false, null, List.of(), Map.of()));
         }
         this.alienChestLoot.clear();
         if (chests != null) {
-            ConfigurationSection lootSec = chests.getConfigurationSection("loot");
+            ConfigSection lootSec = section(chests, "loot");
             if (lootSec != null) {
                 for (String key : lootSec.getKeys(false)) {
-                    ConfigurationSection itemSec = lootSec.getConfigurationSection(key);
+                    ConfigSection itemSec = section(lootSec, key);
                     if (itemSec == null) continue;
-                    Material mat = material(itemSec.getString("material", "DIAMOND"), Material.DIAMOND);
-                    if (mat == null || mat.isAir()) continue;
+                    String mat = material(itemSec.getString("material", "DIAMOND"), "minecraft:diamond");
+                    if (mat == null || Ids.isAir(mat)) continue;
                     int min = Math.max(1, itemSec.getInt("min", 1));
                     int max = Math.max(min, itemSec.getInt("max", min));
                     double chance = Math.max(0.0, Math.min(100.0, itemSec.getDouble("chance", 25.0)));
@@ -795,10 +820,8 @@ public class PluginConfig {
                 }
             }
         }
-        if (this.alienChestLoot.isEmpty()) {
-            this.alienChestLoot.add(new AlienLootItem("diamond", Material.DIAMOND, 1, 3, 60.0, false, null, List.of(), Map.of()));
-            this.alienChestLoot.add(new AlienLootItem("emerald", Material.EMERALD, 2, 5, 70.0, false, null, List.of(), Map.of()));
-            this.alienChestLoot.add(new AlienLootItem("netherite", Material.NETHERITE_INGOT, 1, 1, 20.0, true, null, List.of(), Map.of()));
+        if (fillOrMergeVanilla(cfg, "alien.chests.loot", this.alienChestLoot, VanillaEventLoot.epic())) {
+            plugin.saveConfig();
         }
 
         this.alienRewardsEnabled = cfg.getBoolean("alien.rewards.enabled", true);
@@ -844,9 +867,9 @@ public class PluginConfig {
         }
     }
 
-    private static Material NetheriteIngot() {
-        Material mat = Material.matchMaterial("NETHERITE_INGOT");
-        return mat != null ? mat : Material.DIAMOND;
+    private static String NetheriteIngot() {
+        String mat = Ids.id("NETHERITE_INGOT");
+        return mat != null ? mat : "minecraft:diamond";
     }
 
     /** Смещение «x y z» из конфига; null — если строка битая. */
@@ -865,22 +888,22 @@ public class PluginConfig {
         }
     }
 
-    private static EntityType entityType(String raw, EntityType fallback) {
+    private static String entityType(String raw, String fallback) {
         if (raw == null || raw.trim().isEmpty()) {
             return fallback;
         }
         try {
-            return EntityType.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            return Ids.id(raw);
         } catch (IllegalArgumentException ex) {
             return fallback;
         }
     }
 
-    private static EntityType remapAlienUfo(EntityType type) {
-        if (type == EntityType.VINDICATOR || type == EntityType.EVOKER || type == EntityType.ARMOR_STAND) {
-            return EntityType.GHAST;
+    private static String remapAlienUfo(String type) {
+        if ("minecraft:vindicator".equals(type) || "minecraft:evoker".equals(type) || "minecraft:armor_stand".equals(type)) {
+            return "minecraft:ghast";
         }
-        return type == null ? EntityType.GHAST : type;
+        return type == null ? "minecraft:ghast" : type;
     }
 
     private static int toInt(Object obj, int def) {
@@ -897,7 +920,7 @@ public class PluginConfig {
     public boolean isAlienEnabled() { return alienEnabled; }
     public int getAlienDurationMinutes() { return alienDurationMinutes; }
     public int getAlienProtectionRadius() { return alienProtectionRadius; }
-    public EntityType getAlienBossType() { return alienBossType; }
+    public String getAlienBossType() { return alienBossType; }
     public String getAlienBossName() { return alienBossName; }
     public double getAlienBossHealth() { return alienBossHealth; }
     public double getAlienBossDamage() { return alienBossDamage; }
@@ -905,22 +928,22 @@ public class PluginConfig {
     public double getAlienBossMovementSpeed() { return alienBossMovementSpeed; }
     public double getAlienBossKnockbackResistance() { return alienBossKnockbackResistance; }
     public double getAlienBossChaseRange() { return alienBossChaseRange; }
-    public Material getAlienBossWeapon() { return alienBossWeapon; }
+    public String getAlienBossWeapon() { return alienBossWeapon; }
     public boolean isAlienBossArmorEnabled() { return alienBossArmorEnabled; }
     public boolean isAlienMinionsEnabled() { return alienMinionsEnabled; }
-    public EntityType getAlienMinionType() { return alienMinionType; }
+    public String getAlienMinionType() { return alienMinionType; }
     public String getAlienMinionName() { return alienMinionName; }
     public double getAlienMinionHealth() { return alienMinionHealth; }
     public double getAlienMinionDamage() { return alienMinionDamage; }
     public double getAlienMinionScale() { return alienMinionScale; }
-    public Material getAlienMinionWeapon() { return alienMinionWeapon; }
+    public String getAlienMinionWeapon() { return alienMinionWeapon; }
     public int getAlienMinionIntervalSeconds() { return alienMinionIntervalSeconds; }
     public int getAlienMinionCountPerWave() { return alienMinionCountPerWave; }
     public int getAlienMaxActiveAlienMinions() { return alienMaxActiveAlienMinions; }
     public double getAlienMinionTriggerRadius() { return alienMinionTriggerRadius; }
     public int getAlienAbilityIntervalSeconds() { return alienAbilityIntervalSeconds; }
     public boolean isAlienUfoEnabled() { return alienUfoEnabled; }
-    public EntityType getAlienUfoType() { return alienUfoType; }
+    public String getAlienUfoType() { return alienUfoType; }
     public double getAlienUfoHeight() { return alienUfoHeight; }
     public double getAlienUfoScale() { return alienUfoScale; }
     public boolean isAlienChestsEnabled() { return alienChestsEnabled; }
@@ -945,80 +968,157 @@ public class PluginConfig {
         return newyearLootTiers.getOrDefault(tier == null ? "" : tier.toLowerCase(Locale.ROOT), List.of());
     }
 
-    private void loadSkibidiLoot(FileConfiguration cfg) {
+    private void loadSkibidiLoot(Config cfg) {
         this.skibidiLoot.clear();
-        this.skibidiLoot.addAll(readChanceLoot(cfg.getConfigurationSection("skibidi.loot")));
-        if (this.skibidiLoot.isEmpty()) {
-            this.skibidiLoot.add(new AlienLootItem("iron", Material.IRON_INGOT, 3, 8, 80.0, false, null, List.of(), Map.of()));
-            this.skibidiLoot.add(new AlienLootItem("gold", Material.GOLD_INGOT, 2, 5, 60.0, false, null, List.of(), Map.of()));
-            this.skibidiLoot.add(new AlienLootItem("diamond", Material.DIAMOND, 1, 3, 30.0, false, null, List.of(), Map.of()));
-            this.skibidiLoot.add(new AlienLootItem("emerald", Material.EMERALD, 1, 4, 35.0, false, null, List.of(), Map.of()));
-            this.skibidiLoot.add(new AlienLootItem("netherite", Material.NETHERITE_INGOT, 1, 1, 10.0, true, null, List.of(), Map.of()));
+        this.skibidiLoot.addAll(readChanceLoot(section(cfg, "skibidi.loot")));
+        if (fillOrMergeVanilla(cfg, "skibidi.loot", this.skibidiLoot, VanillaEventLoot.epic())) {
+            plugin.saveConfig();
         }
     }
 
-    private void loadWindLoot(FileConfiguration cfg) {
+    private void loadWindLoot(Config cfg) {
         this.windLoot.clear();
         this.windLootTiers.clear();
-        ConfigurationSection loot = cfg.getConfigurationSection("wind.loot");
-        if (loot != null && (loot.isConfigurationSection("common")
-                || loot.isConfigurationSection("rare")
-                || loot.isConfigurationSection("epic")
-                || loot.isConfigurationSection("legendary"))) {
+        ConfigSection loot = section(cfg, "wind.loot");
+        boolean tiered = loot != null && (loot.isSection("common")
+                || loot.isSection("rare")
+                || loot.isSection("epic")
+                || loot.isSection("legendary"));
+        boolean wrote = false;
+        if (tiered) {
             for (String tier : List.of("common", "rare", "epic", "legendary")) {
-                List<AlienLootItem> items = readChanceLoot(loot.getConfigurationSection(tier));
+                List<AlienLootItem> items = new ArrayList<>(readChanceLoot(section(loot, tier)));
+                if (fillOrMergeVanilla(cfg, "wind.loot." + tier, items, VanillaEventLoot.fourTier(tier))) {
+                    wrote = true;
+                }
                 this.windLootTiers.put(tier, items);
                 this.windLoot.addAll(items);
             }
         } else {
-            List<AlienLootItem> items = readChanceLoot(loot);
+            List<AlienLootItem> items = new ArrayList<>(readChanceLoot(loot));
+            if (fillOrMergeVanilla(cfg, "wind.loot", items, VanillaEventLoot.epic())) {
+                wrote = true;
+            }
             this.windLootTiers.put("common", items);
             this.windLoot.addAll(items);
         }
-        if (this.windLoot.isEmpty()) {
-            this.windLoot.addAll(this.alienChestLoot);
-            this.windLootTiers.put("common", new ArrayList<>(this.alienChestLoot));
+        if (wrote) {
+            plugin.saveConfig();
         }
     }
 
-    private void loadNewyearLoot(FileConfiguration cfg) {
+    private void loadNewyearLoot(Config cfg) {
         this.newyearLootTiers.clear();
-        ConfigurationSection loot = cfg.getConfigurationSection("newyear.loot");
+        ConfigSection loot = section(cfg, "newyear.loot");
         if (loot != null) {
             for (String tier : List.of("common", "rare", "epic", "legendary")) {
-                this.newyearLootTiers.put(tier, readChanceLoot(loot.getConfigurationSection(tier)));
+                this.newyearLootTiers.put(tier, new ArrayList<>(readChanceLoot(section(loot, tier))));
             }
         }
-        if (this.newyearLootTiers.getOrDefault("common", List.of()).isEmpty()) {
-            this.newyearLootTiers.put("common", List.of(
-                    new AlienLootItem("cookie", Material.COOKIE, 4, 12, 80.0, false, null, List.of(), Map.of()),
-                    new AlienLootItem("snow", Material.SNOWBALL, 8, 16, 70.0, false, null, List.of(), Map.of())
-            ));
+        boolean wrote = false;
+        for (String tier : List.of("common", "rare", "epic", "legendary")) {
+            List<AlienLootItem> items = new ArrayList<>(this.newyearLootTiers.getOrDefault(tier, List.of()));
+            if (fillOrMergeVanilla(cfg, "newyear.loot." + tier, items, VanillaEventLoot.fourTier(tier))) {
+                wrote = true;
+            }
+            this.newyearLootTiers.put(tier, items);
+        }
+        if (wrote) {
+            plugin.saveConfig();
         }
     }
 
-    private void loadRonaldoLoot(FileConfiguration cfg) {
+    private void loadRonaldoLoot(Config cfg) {
         this.ronaldoLoot.clear();
-        this.ronaldoLoot.addAll(readChanceLoot(cfg.getConfigurationSection("ronaldo.loot")));
-        if (this.ronaldoLoot.isEmpty()) {
-            this.ronaldoLoot.add(new AlienLootItem("gold", Material.GOLD_INGOT, 4, 10, 80.0, false, null, List.of(), Map.of()));
-            this.ronaldoLoot.add(new AlienLootItem("diamond", Material.DIAMOND, 2, 5, 35.0, false, null, List.of(), Map.of()));
-            this.ronaldoLoot.add(new AlienLootItem("netherite", Material.NETHERITE_INGOT, 1, 1, 12.0, true, null, List.of(), Map.of()));
+        this.ronaldoLoot.addAll(readChanceLoot(section(cfg, "ronaldo.loot")));
+        if (fillOrMergeVanilla(cfg, "ronaldo.loot", this.ronaldoLoot, VanillaEventLoot.epic())) {
+            plugin.saveConfig();
         }
     }
 
-    private List<AlienLootItem> readChanceLoot(ConfigurationSection lootSec) {
+    private boolean fillOrMergeVanilla(Config cfg, String path, List<AlienLootItem> current, List<VanillaEventLoot.Entry> vanilla) {
+        boolean stripped = false;
+        List<AlienLootItem> kept = new ArrayList<>();
+        for (AlienLootItem item : current) {
+            boolean seed = VanillaEventLoot.isPluginSeedKey(item.key());
+            boolean junk = VanillaEventLoot.isStarterJunk(item.material());
+            if (seed || junk) {
+                cfg.set(path + "." + item.key(), null);
+                stripped = true;
+                continue;
+            }
+            kept.add(item);
+        }
+        current.clear();
+        current.addAll(kept);
+        if (current.isEmpty()) {
+            current.addAll(seedVanillaSection(cfg, path, vanilla));
+            return true;
+        }
+        return mergeVanillaSection(cfg, path, current, vanilla) || stripped;
+    }
+
+    private List<AlienLootItem> seedVanillaSection(Config cfg, String path, List<VanillaEventLoot.Entry> entries) {
+        List<AlienLootItem> list = new ArrayList<>();
+        int i = 0;
+        for (VanillaEventLoot.Entry entry : entries) {
+            i++;
+            appendVanillaItem(cfg, path, "v" + i, entry, list);
+        }
+        return list;
+    }
+
+    private boolean mergeVanillaSection(Config cfg, String path, List<AlienLootItem> current, List<VanillaEventLoot.Entry> vanilla) {
+        Set<String> have = new HashSet<>();
+        for (AlienLootItem item : current) {
+            if (item.customItem() != null && !Ids.isAir(item.customItem().getId())) {
+                have.add(VanillaEventLoot.signature(item.customItem()));
+            } else if (item.material() != null) {
+                have.add(Ids.bukkitName(item.material()));
+            }
+        }
+        boolean wrote = false;
+        int i = 0;
+        for (VanillaEventLoot.Entry entry : vanilla) {
+            if (current.size() >= VanillaEventLoot.MAX_SLOTS) {
+                break;
+            }
+            String sign = VanillaEventLoot.signature(entry.item());
+            if (sign.isEmpty() || have.contains(sign)) {
+                continue;
+            }
+            i++;
+            String mat = entry.item().getId();
+            appendVanillaItem(cfg, path, "g_" + Ids.bukkitName(mat).toLowerCase(Locale.ROOT) + "_" + i, entry, current);
+            have.add(sign);
+            wrote = true;
+        }
+        return wrote;
+    }
+
+    private void appendVanillaItem(Config cfg, String path, String key, VanillaEventLoot.Entry entry, List<AlienLootItem> list) {
+        Item stack = entry.item().clone();
+        int amount = Math.max(1, stack.getCount());
+        cfg.set(path + "." + key + ".material", Ids.bukkitName(stack.getId()));
+        cfg.set(path + "." + key + ".min", amount);
+        cfg.set(path + "." + key + ".max", amount);
+        cfg.set(path + "." + key + ".chance", entry.chance());
+        list.add(new AlienLootItem(key, stack.getId(), amount, amount, entry.chance(), false, null, List.of(), Map.of(), stack));
+    }
+
+    private List<AlienLootItem> readChanceLoot(ConfigSection lootSec) {
         List<AlienLootItem> list = new ArrayList<>();
         if (lootSec == null) {
             return list;
         }
         for (String key : lootSec.getKeys(false)) {
-            ConfigurationSection itemSec = lootSec.getConfigurationSection(key);
+            ConfigSection itemSec = section(lootSec, key);
             if (itemSec == null) {
                 continue;
             }
-            Material mat = material(itemSec.getString("material", "IRON_INGOT"), Material.IRON_INGOT);
-            if (mat == null || mat.isAir()) {
+            Item custom = null;
+            String mat = material(itemSec.getString("material", "IRON_INGOT"), "minecraft:iron_ingot");
+            if (Ids.isAir(mat)) {
                 continue;
             }
             int min = Math.max(1, itemSec.getInt("min", 1));
@@ -1031,18 +1131,18 @@ public class PluginConfig {
                 lore.add(ColorUtil.color(loreLine));
             }
             Map<String, Integer> enchants = ru.geyserevent.util.LootStacks.readEnchants(itemSec.get("enchants"));
-            list.add(new AlienLootItem(key, mat, min, max, chance, rare, name, lore, enchants));
+            list.add(new AlienLootItem(key, mat, min, max, chance, rare, name, lore, enchants, custom));
         }
         return list;
     }
 
     /** Материал из конфига: если ошиблись названием — берём запасной вариант. */
-    private static Material material(String raw, Material fallback) {
+    private static String material(String raw, String fallback) {
         if (raw == null || raw.trim().isEmpty()) {
             return fallback;
         }
         try {
-            return Material.valueOf(raw.trim().toUpperCase(Locale.ROOT));
+            return Ids.id(raw);
         } catch (IllegalArgumentException ex) {
             return fallback;
         }
@@ -1054,7 +1154,6 @@ public class PluginConfig {
 
     public boolean isNpcsStripInvisibilityInMine() { return npcsStripInvisibilityInMine; }
 
-    public boolean isWorldGuardSyncMineRegion() { return worldGuardSyncMineRegion; }
 
     public String getPrefix() { return prefix; }
     public String getMsgOnlyBedrock() { return msgOnlyBedrock; }

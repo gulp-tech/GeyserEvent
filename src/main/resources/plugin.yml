@@ -1,19 +1,11 @@
 name: GeyserEvent
-version: '1.21.83'
+version: '1.0.0'
 main: ru.geyserevent.GeyserEventPlugin
-api-version: '1.21'
-authors: [GeyserEvent]
-description: Ивенты «Адский Разлом», «Пляжные Раскопки», «Котёл Алхимика», «Гейзер», призывные алтари, «Шкибиди», «Роналду SIUU» и «Шахта Древних 45x45 (0 ~ 0)» для Purpur 1.21–26.63
-loadbefore:
-  - HyperTNT
+api: ["3.0.6"]
+author: GeyserEvent
+description: PowerNukkitX Bedrock events, exploration and rewards
 softdepend:
-  - Geyser-Spigot
-  - WorldGuard
-  - floodgate
-  - PlayerPoints
-  - DeluxeMenus
-  - Essentials
-  - EssentialsX
+  - PNXPlayerPoints
 
 commands:
   event:
@@ -22,9 +14,12 @@ commands:
     usage: /<command> <delay|gps|mine|backpack>
   rift:
     description: Админ-команды управления ивентами и GUI-меню лута
-    aliases: [geyserevent, razlom, infernalrift]
-    usage: /<command> <menu|minemenu|cauldronmenu|excavationmenu|mine|start|start-here|stop|mineloot|cauldronloot|brushloot|copylot|minplayers|givegeode|givereagent|givebrush|ability|setworld|saveschem|summonaltar|summonlist|summonremove|givesummon|reload|status|top>
-    permission: geyserevent.admin
+    aliases: [geyserevent, infernalrift]
+    usage: /<command> <menu|minemenu|cauldronmenu|mine|start|stop|reload|status>
+  razlom:
+    description: То же, что /rift (меню лута и ивенты)
+    aliases: []
+    usage: /razlom menu
   cauldronmenu:
     description: Отдельное GUI-меню настройки лута «Котла Алхимика»
     aliases: [alchemistmenu, cmenu]
@@ -72,7 +67,4 @@ permissions:
     default: true
   geyserevent.admin:
     description: Полное управление всеми ивентами и меню лута (/rift, /cauldronmenu, /minemenu)
-    default: op
-  geyserevent.bypass.bedrock:
-    description: Позволяет администраторам с Java-клиента управлять ивентами и тестировать их
     default: op

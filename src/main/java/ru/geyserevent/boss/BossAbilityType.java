@@ -1,5 +1,7 @@
 package ru.geyserevent.boss;
 
+import ru.geyserevent.shim.*;
+
 /**
  * Типы способностей Босса Адского Разлома (Брутального Пиглина).
  */

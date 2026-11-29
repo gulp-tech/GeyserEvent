@@ -1,5 +1,7 @@
 package ru.geyserevent.event;
 
+import ru.geyserevent.shim.*;
+
 import java.util.Locale;
 
 /**

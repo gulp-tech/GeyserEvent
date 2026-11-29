@@ -1,28 +1,11 @@
 # ============================================================================
-# GeyserEvent v1.4.0 — Ивенты «Адский Разлом» и «Пляжные Раскопки» (Purpur 26.2)
-# Специально разработан для игроков Bedrock Edition (GeyserMC)
+# GeyserEvent — ивенты PowerNukkitX
+# PowerNukkitX принимает Bedrock-клиентов напрямую; Geyser/Floodgate не требуются
 # ============================================================================
 
-bedrock:
-  # Строгий режим: если false — участвовать и брать кисточки могут и игроки с телефонов, и игроки с Bedrock ПК без ограничений.
-  strict-only: false
-  # Разрешить администраторам с правом geyserevent.bypass.bedrock обходить проверку
-  allow-admin-bypass: true
-  # Префикс никнейма Floodgate/Geyser как резервная проверка
-  fallback-prefix: "."
-
 resourcepack:
-  # Автоматически экспортировать Bedrock ресурспак (GeyserEvent-Pack.mcpack)
-  # и копировать его в папку plugins/Geyser-Spigot/packs/
-  auto-install-to-geyser: true
-  # Путь к папке packs Geyser. Пусто = автоопределение plugins/Geyser-Spigot/packs
-  # (когда плагин Geyser-Spigot стоит прямо на этом сервере).
-  # Если Geyser — отдельный прокси (Standalone/BungeeCord/Velocity), укажите путь к его packs,
-  # например: "/home/geyser/packs". Если путь недоступен — плагин напишет в консоли,
-  # какой файл куда скопировать вручную.
-  geyser-packs-dir: ""
-  # Java-ресурспак со звуком кареты. Без него playSound кастомного ключа молчит.
-  java-pack-url: "https://raw.githubusercontent.com/gulp-tech/GeyserEvent/arena/0d820c4a-geyserevent/GeyserEvent-Java-Pack.zip"
+  # Автоматически установить Bedrock-ресурспак в нативный загрузчик PowerNukkitX.
+  auto-install-to-pnx: true
   # Ресурспак GeyserEvent-Pack.mcpack: 3D-рюкзак шахтёра и текстуры блоков призыва.
   # Панель ивента в углу экрана убрана в v1.9.29 — настройки ниже не используются,
   # но оставлены для будущего. Информация ивента: только BossBar сверху + GPS в action bar.
@@ -301,15 +284,15 @@ abilities:
 rewards:
   # Как называть валюту в сообщениях (например "осколков")
   currency-name: "осколков"
-  # true — выдавать через PlayerPoints API (плагин PlayerPoints должен быть установлен)
+  # true — выдавать через сервис плагина PNXPlayerPoints
   use-playerpoints-api: true
-  # Резерв: команда консоли, если PlayerPoints нет. %player% — ник, %amount% — сумма
+  # Резервная команда консоли, если PNXPlayerPoints недоступен. %player% — ник, %amount% — сумма
   fallback-command: "points give %player% %amount%"
   # Сколько осколков за каждое место (0 — не выдавать)
   places:
-    1: 720
-    2: 480
-    3: 240
+    "1": 720
+    "2": 480
+    "3": 240
 
 # ============================================================================
 # ПРИЗЫВНЫЕ ИВЕНТЫ: алтарь призыва «Адского Разлома»
@@ -448,26 +431,26 @@ excavation:
           amount: 1
           chance: 12.0
           enchants:
-            protection: 3
+            protection: 4
             unbreaking: 3
         - material: "DIAMOND_HELMET"
           amount: 1
           chance: 12.0
           enchants:
-            protection: 3
+            protection: 4
             unbreaking: 3
             respiration: 2
         - material: "DIAMOND_LEGGINGS"
           amount: 1
           chance: 12.0
           enchants:
-            protection: 3
+            protection: 4
             unbreaking: 3
         - material: "DIAMOND_BOOTS"
           amount: 1
           chance: 12.0
           enchants:
-            protection: 3
+            protection: 4
             feather_falling: 4
             unbreaking: 3
             depth_strider: 2
@@ -1087,16 +1070,6 @@ npcs:
   strip-invisibility-in-events: true
   # То же самое внутри зоны постоянного ивента «Шахта Древних» (0 ~ 0).
   strip-invisibility-in-mine: false
-
-# ============================================================================
-# Интеграция с WorldGuard
-# ============================================================================
-worldguard:
-  # Автоматически создавать и обновлять регион «geyserevent_mine» вокруг
-  # «Шахты Древних» (0 ~ 0), чтобы регионы WorldGuard НЕ мешали ломать
-  # руды и Древние жеоды, а также открывать меню Древнего Кузнеца.
-  # Если WorldGuard не установлен — настройка просто игнорируется.
-  sync-mine-region: true
 
 messages:
   prefix: "&e┠ &r"
@@ -1927,9 +1900,9 @@ ronaldo:
   talk-interval-seconds: 35
   warp-name: ronaldo
   rewards:
-    1: 500
-    2: 300
-    3: 100
+    "1": 500
+    "2": 300
+    "3": 100
   # Essentials: старт /setwarp ronaldo, конец /delwarp ronaldo
   warp-set-command: "setwarp ronaldo"
   warp-delete-command: "delwarp ronaldo"
