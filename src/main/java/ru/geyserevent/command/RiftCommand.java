@@ -55,7 +55,13 @@ public class RiftCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission("geyserevent.admin")) {
+        boolean admin = false;
+        try {
+            admin = sender.isOp() || sender.hasPermission("geyserevent.admin");
+        } catch (Throwable ignored) {
+            admin = sender.hasPermission("geyserevent.admin");
+        }
+        if (!admin) {
             sender.sendMessage(ColorUtil.color("&e┠ &cНедостаточно прав."));
             return true;
         }
@@ -63,7 +69,7 @@ public class RiftCommand implements CommandExecutor {
         PluginConfig cfg = plugin.getPluginConfig();
         InfernalRiftManager manager = plugin.getRiftManager();
 
-        String cmdName = command.getName().toLowerCase(Locale.ROOT);
+        String cmdName = (command != null ? command.getName() : label).toLowerCase(Locale.ROOT);
         if (cmdName.equals("cauldronmenu") || label.equalsIgnoreCase("cauldronmenu")
                 || label.equalsIgnoreCase("alchemistmenu") || label.equalsIgnoreCase("cmenu")) {
             if (!(sender instanceof Player player)) {
@@ -106,7 +112,7 @@ public class RiftCommand implements CommandExecutor {
         String sub = args[0].toLowerCase(Locale.ROOT);
 
         switch (sub) {
-            case "menu", "gui" -> {
+            case "menu", "gui", "меню" -> {
                 if (!(sender instanceof Player player)) {
                     sender.sendMessage(ColorUtil.color("&e┠ &cМеню доступно только в игре!"));
                     return true;

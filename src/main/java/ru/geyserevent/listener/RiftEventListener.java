@@ -358,6 +358,52 @@ public class RiftEventListener implements Listener {
         // no-op: PNX menus cancel clicks inside FakeInventory handlers
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onRazlomCommand(PlayerCommandPreprocessEvent event) {
+        String message = event.getMessage();
+        if (message == null || message.isBlank()) {
+            return;
+        }
+        String raw = message.trim();
+        if (raw.startsWith("/")) {
+            raw = raw.substring(1).trim();
+        }
+        String[] parts = raw.split("\\s+");
+        if (parts.length == 0) {
+            return;
+        }
+        String cmd = parts[0].toLowerCase(Locale.ROOT);
+        int colon = cmd.indexOf(':');
+        if (colon >= 0) {
+            cmd = cmd.substring(colon + 1);
+        }
+        if (!cmd.equals("razlom") && !cmd.equals("rift") && !cmd.equals("geyserevent")
+                && !cmd.equals("infernalrift") && !cmd.equals("minemenu") && !cmd.equals("cauldronmenu")
+                && !cmd.equals("mmenu") && !cmd.equals("cmenu")) {
+            return;
+        }
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        String[] args = parts.length == 1 ? new String[0] : java.util.Arrays.copyOfRange(parts, 1, parts.length);
+        ru.geyserevent.command.RiftCommand admin = plugin.getRiftCommand();
+        if (admin == null) {
+            player.sendMessage(ColorUtil.color("&e┠ &cGeyserEvent ещё не готов."));
+            return;
+        }
+        org.powernukkitx.command.Command command = null;
+        try {
+            Object rawCommand = plugin.getCommand("rift");
+            if (rawCommand == null) {
+                rawCommand = plugin.getCommand(cmd);
+            }
+            if (rawCommand instanceof org.powernukkitx.command.Command found) {
+                command = found;
+            }
+        } catch (Throwable ignored) {
+        }
+        admin.onCommand(player, command, cmd, args);
+    }
+
     /**
      * Запрет команд /ah sell и /ah sellinv, когда кисточка, реагент, жеода или руда в инвентаре.
      */

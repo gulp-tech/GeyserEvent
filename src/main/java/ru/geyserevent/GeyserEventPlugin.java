@@ -60,6 +60,7 @@ public final class GeyserEventPlugin extends PluginBase {
     private BossAbilityController abilityController;
     private SummonAltarManager summonAltarManager;
     private InfernalRiftManager riftManager;
+    private RiftCommand riftCommand;
     private GravityHoardManager gravityHoardManager;
     private SkibidiToiletManager skibidiToiletManager;
     private RonaldoEventManager ronaldoEventManager;
@@ -107,11 +108,12 @@ public final class GeyserEventPlugin extends PluginBase {
         }
 
         bindCommand("event", boot("EventPlayerCommand", () -> new EventPlayerCommand(this)));
-        RiftCommand adminExecutor = boot("RiftCommand", () -> new RiftCommand(this));
-        if (adminExecutor != null) {
-            bindCommand("rift", adminExecutor);
-            bindCommand("cauldronmenu", adminExecutor);
-            bindCommand("minemenu", adminExecutor);
+        this.riftCommand = boot("RiftCommand", () -> new RiftCommand(this));
+        if (this.riftCommand != null) {
+            bindCommand("rift", this.riftCommand);
+            bindCommand("razlom", this.riftCommand);
+            bindCommand("cauldronmenu", this.riftCommand);
+            bindCommand("minemenu", this.riftCommand);
         }
         bindCommand("klad", boot("KladCommand", () -> new KladCommand(this)));
         bindCommand("fishing", boot("FishingCommand", () -> new FishingCommand(this)));
@@ -278,6 +280,22 @@ public final class GeyserEventPlugin extends PluginBase {
 
     public InfernalRiftManager getRiftManager() {
         return riftManager;
+    }
+
+    public RiftCommand getRiftCommand() {
+        return riftCommand;
+    }
+
+    @Override
+    public boolean onCommand(org.powernukkitx.command.CommandSender sender,
+                             org.powernukkitx.command.Command command,
+                             String label,
+                             String[] args) {
+        if (riftCommand != null) {
+            return riftCommand.onCommand(sender, command, label, args);
+        }
+        sender.sendMessage("GeyserEvent: команда ещё не готова.");
+        return true;
     }
 
     private void bindCommand(String name, org.powernukkitx.command.CommandExecutor executor) {

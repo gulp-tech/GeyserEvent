@@ -14,9 +14,12 @@ commands:
     usage: /<command> <delay|gps|mine|backpack>
   rift:
     description: Админ-команды управления ивентами и GUI-меню лута
-    aliases: [geyserevent, razlom, infernalrift]
-    usage: /<command> <menu [ивент] [loot|chances]|minemenu|cauldronmenu|excavationmenu|mine|start|start-here|stop|mineloot|cauldronloot|brushloot|copylot|minplayers|givegeode|givereagent|givebrush|ability|setworld|saveschem|summonaltar|summonlist|summonremove|givesummon|reload|status|top>
-    permission: geyserevent.admin
+    aliases: [geyserevent, infernalrift]
+    usage: /<command> <menu|minemenu|cauldronmenu|mine|start|stop|reload|status>
+  razlom:
+    description: То же, что /rift (меню лута и ивенты)
+    aliases: []
+    usage: /razlom menu
   cauldronmenu:
     description: Отдельное GUI-меню настройки лута «Котла Алхимика»
     aliases: [alchemistmenu, cmenu]
