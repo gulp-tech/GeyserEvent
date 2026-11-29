@@ -1,0 +1,362 @@
+package ru.geyserevent.pnx;
+
+import org.powernukkitx.Player;
+import org.powernukkitx.Server;
+import org.powernukkitx.block.Block;
+import org.powernukkitx.blockentity.BlockEntity;
+import org.powernukkitx.blockentity.BlockEntityChest;
+import org.powernukkitx.event.EventHandler;
+import org.powernukkitx.event.EventPriority;
+import org.powernukkitx.event.Listener;
+import org.powernukkitx.event.inventory.InventoryCloseEvent;
+import org.powernukkitx.event.inventory.ItemStackRequestActionEvent;
+import org.powernukkitx.event.player.PlayerQuitEvent;
+import org.powernukkitx.inventory.Inventory;
+import org.powernukkitx.inventory.fake.FakeInventory;
+import org.powernukkitx.item.Item;
+import org.powernukkitx.level.Level;
+import org.powernukkitx.math.Vector3;
+import org.powernukkitx.plugin.Plugin;
+
+import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Real world chest GUI. PNX {@code FakeInventory} opens a titled empty chest on
+ * Bedrock (contents packet never binds). Clicking a real chest uses the vanilla
+ * container path that already works on this server.
+ */
+public final class PnxChestGuis {
+
+    private static final Map<UUID, Session> SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<FakeInventory, Pnx.MenuClick> CLICKS = new ConcurrentHashMap<>();
+    private static boolean listenerBound;
+
+    private PnxChestGuis() {
+    }
+
+    static void rememberClick(FakeInventory inventory, Pnx.MenuClick onClick) {
+        if (inventory != null) {
+            CLICKS.put(inventory, onClick);
+        }
+    }
+
+    public static void open(Player player, FakeInventory source) {
+        if (player == null || source == null || !player.isOnline()) {
+            return;
+        }
+        Plugin plugin = plugin();
+        if (plugin == null) {
+            fallbackFake(player, source);
+            return;
+        }
+        bindListener(plugin);
+        restore(player);
+        Pnx.later(plugin, () -> {
+            if (!player.isOnline()) {
+                return;
+            }
+            if (!placeAndOpen(player, source) ) {
+                fallbackFake(player, source);
+            }
+        }, 1);
+    }
+
+    private static boolean placeAndOpen(Player player, FakeInventory source) {
+        Level level = player.getLevel();
+        if (level == null) {
+            return false;
+        }
+        boolean wide = source.getSize() > 27;
+        int[] spot = findSpot(level, player.getFloorX(), player.getFloorY(), player.getFloorZ(), wide);
+        if (spot == null) {
+            return false;
+        }
+        int x = spot[0];
+        int y = spot[1];
+        int z = spot[2];
+        Block firstOld = copyBlock(level.getBlock(x, y, z));
+        Block secondOld = wide ? copyBlock(level.getBlock(x + 1, y, z)) : null;
+        try {
+            placeChest(level, x, y, z);
+            if (wide) {
+                placeChest(level, x + 1, y, z);
+            }
+        } catch (Throwable t) {
+            rollback(level, x, y, z, firstOld, secondOld, wide);
+            return false;
+        }
+        BlockEntityChest chest = chestAt(level, x, y, z);
+        if (chest == null) {
+            rollback(level, x, y, z, firstOld, secondOld, wide);
+            return false;
+        }
+        try {
+            chest.setName(source.getTitle() == null ? "" : source.getTitle());
+        } catch (Throwable ignored) {
+        }
+        if (wide) {
+            BlockEntityChest pair = chestAt(level, x + 1, y, z);
+            if (pair != null) {
+                try {
+                    chest.pairWith(pair);
+                    pair.pairWith(chest);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        Inventory view = chest.getInventory();
+        if (view == null) {
+            rollback(level, x, y, z, firstOld, secondOld, wide);
+            return false;
+        }
+        fill(view, source);
+        Session session = new Session(source, view, level, x, y, z, wide, firstOld, secondOld);
+        SESSIONS.put(player.getUniqueId(), session);
+        int windowId = -1;
+        try {
+            windowId = player.addWindow(view);
+        } catch (Throwable ignored) {
+        }
+        if (windowId < 0) {
+            try {
+                player.getTopWindow().ifPresent(top -> {
+                    try {
+                        player.removeWindow(top);
+                    } catch (Throwable ignored) {
+                    }
+                });
+            } catch (Throwable ignored) {
+            }
+            try {
+                java.lang.reflect.Field field = player.getClass().getDeclaredField("inventoryOpen");
+                field.setAccessible(true);
+                field.setBoolean(player, false);
+            } catch (Throwable ignored) {
+            }
+            try {
+                windowId = player.addWindow(view);
+            } catch (Throwable ignored) {
+            }
+        }
+        if (windowId < 0) {
+            SESSIONS.remove(player.getUniqueId(), session);
+            rollback(level, x, y, z, firstOld, secondOld, wide);
+            return false;
+        }
+        return true;
+    }
+
+    private static void fallbackFake(Player player, FakeInventory source) {
+        try {
+            player.addWindow(source);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static int[] findSpot(Level level, int px, int py, int pz, boolean wide) {
+        int[] dys = {2, 3, 1, 4, 5, 0};
+        for (int dy : dys) {
+            int y = py + dy;
+            if (y < level.getMinHeight() + 1 || y >= level.getMaxHeight() - 1) {
+                continue;
+            }
+            if (isReplaceable(level.getBlock(px, y, pz)) && (!wide || isReplaceable(level.getBlock(px + 1, y, pz)))) {
+                return new int[]{px, y, pz};
+            }
+            if (wide && isReplaceable(level.getBlock(px, y, pz)) && isReplaceable(level.getBlock(px - 1, y, pz))) {
+                return new int[]{px - 1, y, pz};
+            }
+        }
+        return new int[]{px, Math.min(level.getMaxHeight() - 2, py + 2), pz};
+    }
+
+    private static boolean isReplaceable(Block block) {
+        return block == null || Pnx.isAir(block) || block.canBeReplaced();
+    }
+
+    private static void placeChest(Level level, int x, int y, int z) {
+        Block chest = Block.get("minecraft:chest");
+        level.setBlock(x, y, z, chest, true, true);
+    }
+
+    private static BlockEntityChest chestAt(Level level, int x, int y, int z) {
+        try {
+            BlockEntity be = level.getBlockEntity(new Vector3(x, y, z));
+            if (be instanceof BlockEntityChest chest) {
+                return chest;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Block copyBlock(Block block) {
+        if (block == null) {
+            return Block.get("minecraft:air");
+        }
+        try {
+            return block.clone();
+        } catch (Throwable ignored) {
+            try {
+                return Block.get(block.getId());
+            } catch (Throwable ignored2) {
+                return Block.get("minecraft:air");
+            }
+        }
+    }
+
+    private static void fill(Inventory view, FakeInventory source) {
+        int n = Math.min(view.getSize(), source.getSize());
+        for (int i = 0; i < n; i++) {
+            Item item = source.getUnclonedItem(i);
+            try {
+                if (item == null || item.isNull()) {
+                    view.clear(i);
+                } else {
+                    view.setItem(i, item.clone());
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static void rollback(Level level, int x, int y, int z, Block firstOld, Block secondOld, boolean wide) {
+        try {
+            if (firstOld != null) {
+                level.setBlock(x, y, z, firstOld, true, true);
+            }
+        } catch (Throwable ignored) {
+        }
+        if (wide) {
+            try {
+                if (secondOld != null) {
+                    level.setBlock(x + 1, y, z, secondOld, true, true);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    static void restore(Player player) {
+        if (player == null) {
+            return;
+        }
+        Session session = SESSIONS.remove(player.getUniqueId());
+        if (session == null) {
+            return;
+        }
+        try {
+            if (player.isOnline() && player.getTopWindow().isPresent() && player.getTopWindow().get() == session.view) {
+                player.removeWindow(session.view);
+            }
+        } catch (Throwable ignored) {
+        }
+        rollback(session.level, session.x, session.y, session.z, session.firstOld, session.secondOld, session.wide);
+    }
+
+    private static Plugin plugin() {
+        try {
+            return Server.getInstance().getPluginManager().getPlugin("GeyserEvent");
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static synchronized void bindListener(Plugin plugin) {
+        if (listenerBound || plugin == null) {
+            return;
+        }
+        try {
+            Server.getInstance().getPluginManager().registerEvents(new Events(), plugin);
+            listenerBound = true;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static int slotOf(ItemStackRequestActionEvent event) {
+        try {
+            Object action = event.getAction();
+            for (String getter : new String[]{"getSource", "getDestination"}) {
+                try {
+                    Method method = action.getClass().getMethod(getter);
+                    Object info = method.invoke(action);
+                    if (info == null) {
+                        continue;
+                    }
+                    Method slot = info.getClass().getMethod("getSlot");
+                    Object value = slot.invoke(info);
+                    if (value instanceof Number number) {
+                        int n = number.intValue();
+                        if (n >= 0 && n < 54) {
+                            return n;
+                        }
+                    }
+                } catch (NoSuchMethodException ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return -1;
+    }
+
+    private record Session(
+            FakeInventory source,
+            Inventory view,
+            Level level,
+            int x,
+            int y,
+            int z,
+            boolean wide,
+            Block firstOld,
+            Block secondOld
+    ) {
+    }
+
+    public static final class Events implements Listener {
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onStack(ItemStackRequestActionEvent event) {
+            Player player = event.getPlayer();
+            if (player == null) {
+                return;
+            }
+            Session session = SESSIONS.get(player.getUniqueId());
+            if (session == null) {
+                return;
+            }
+            event.setCancelled(true);
+            int slot = slotOf(event);
+            Pnx.MenuClick click = CLICKS.get(session.source);
+            if (click != null && slot >= 0) {
+                try {
+                    click.click(player, slot, Item.AIR);
+                } catch (Throwable ignored) {
+                }
+            }
+            Session after = SESSIONS.get(player.getUniqueId());
+            if (after == session) {
+                fill(session.view, session.source);
+            }
+        }
+
+        @EventHandler(priority = EventPriority.MONITOR)
+        public void onClose(InventoryCloseEvent event) {
+            Player player = event.getPlayer();
+            if (player == null) {
+                return;
+            }
+            Session session = SESSIONS.get(player.getUniqueId());
+            if (session != null && event.getInventory() == session.view) {
+                restore(player);
+            }
+        }
+
+        @EventHandler
+        public void onQuit(PlayerQuitEvent event) {
+            restore(event.getPlayer());
+        }
+    }
+}

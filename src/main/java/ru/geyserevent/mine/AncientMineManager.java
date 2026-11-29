@@ -492,7 +492,7 @@ public class AncientMineManager {
             }
         }.runTaskTimer(plugin, 20L, 20L);
 
-        blacksmithPinTask = Pnx.repeat(plugin, this::pinLoadedBlacksmith, 5, 5);
+        blacksmithPinTask = Pnx.repeat(plugin, this::pinLoadedBlacksmith, 1, 1);
     }
 
     private void notifyNearbyMiners(String message) {
@@ -932,6 +932,14 @@ public class AncientMineManager {
         }
         try {
             entity.setImmobile(true);
+        } catch (Throwable ignored) {
+        }
+        try {
+            entity.getClass().getMethod("setCanTrade", boolean.class).invoke(entity, false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            entity.getClass().getMethod("setProfession", int.class, boolean.class).invoke(entity, 0, true);
         } catch (Throwable ignored) {
         }
         if (entity instanceof EntityLiving living) {

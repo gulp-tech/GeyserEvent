@@ -49,6 +49,7 @@ public final class PnxMenus {
                 onClick.click(event.getPlayer(), clickSlot, incoming);
             }
         });
+        PnxChestGuis.rememberClick(inventory, onClick);
         return inventory;
     }
 
@@ -70,10 +71,7 @@ public final class PnxMenus {
     }
 
     public static void open(Player player, FakeInventory inventory) {
-        if (player == null || inventory == null || !player.isOnline()) {
-            return;
-        }
-        openAttempt(player, inventory, 0);
+        PnxChestGuis.open(player, inventory);
     }
 
     private static void openAttempt(Player player, FakeInventory inventory, int attempt) {
