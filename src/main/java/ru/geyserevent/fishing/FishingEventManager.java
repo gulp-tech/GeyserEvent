@@ -152,6 +152,9 @@ public final class FishingEventManager {
         this.npcUuid = null;
         this.activeWarpName = null;
         this.rodTakeCooldown.clear();
+        if (plugin.getRiftManager() != null) {
+            plugin.getRiftManager().notifyExternalEventFinished();
+        }
     }
 
     public boolean isActive() {

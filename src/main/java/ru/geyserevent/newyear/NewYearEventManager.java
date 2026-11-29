@@ -173,6 +173,9 @@ public final class NewYearEventManager {
         this.center = null;
         this.shulkerLocation = null;
         this.santaUuid = null;
+        if (plugin.getRiftManager() != null) {
+            plugin.getRiftManager().notifyExternalEventFinished();
+        }
     }
 
     public void cleanupOrphanSchematic() {

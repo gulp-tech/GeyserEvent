@@ -166,7 +166,12 @@ public class InfernalRiftManager {
                     }
                     if (!eligible.isEmpty()) {
                         EventType randomType = eligible.get(ThreadLocalRandom.current().nextInt(eligible.size()));
-                        startEventRandomInConfiguredWorld(randomType);
+                        boolean started = startEventRandomInConfiguredWorld(randomType);
+                        if (started) {
+                            resetNextAutoStartTimer();
+                        } else {
+                            nextAutoStartEpochSeconds = now + 60L;
+                        }
                     } else {
                         nextAutoStartEpochSeconds = now + 300L;
                     }
@@ -532,6 +537,25 @@ public class InfernalRiftManager {
         this.nextAutoStartEpochSeconds = now + (plugin.getPluginConfig().getIntervalMinutes() * 60L);
     }
 
+    /**
+     * After wind/fishing/newyear (and other external events) end, the auto-start
+     * epoch can still be in the past — the scheduler would launch the next event
+     * on the following second. Push it forward if that happened.
+     */
+    public void notifyExternalEventFinished() {
+        long now = System.currentTimeMillis() / 1000L;
+        if (now >= nextAutoStartEpochSeconds) {
+            resetNextAutoStartTimer();
+        }
+    }
+
+    private boolean finishStart(boolean started) {
+        if (started) {
+            resetNextAutoStartTimer();
+        }
+        return started;
+    }
+
     public boolean startEventRandomInConfiguredWorld() {
         List<EventType> types = new ArrayList<>();
         for (EventType type : EventType.values()) {
@@ -652,7 +676,7 @@ public class InfernalRiftManager {
             if (started) {
                 startEventCompasses();
             }
-            return started;
+            return finishStart(started);
         }
         if (type == EventType.SKIBIDI) {
             if (plugin.getSkibidiToiletManager() == null) {
@@ -667,7 +691,7 @@ public class InfernalRiftManager {
             if (plugin.getRonaldoEventManager() != null && plugin.getRonaldoEventManager().isActive()) {
                 plugin.getRonaldoEventManager().stopEvent();
             }
-            return plugin.getSkibidiToiletManager().startEvent(targetCenter, durationSecondsOverride);
+            return finishStart(plugin.getSkibidiToiletManager().startEvent(targetCenter, durationSecondsOverride));
         }
         if (type == EventType.RONALDO) {
             if (plugin.getRonaldoEventManager() == null) {
@@ -682,7 +706,7 @@ public class InfernalRiftManager {
             if (plugin.getSkibidiToiletManager() != null && plugin.getSkibidiToiletManager().isActive()) {
                 plugin.getSkibidiToiletManager().stopEvent();
             }
-            return plugin.getRonaldoEventManager().startEvent(targetCenter, durationSecondsOverride);
+            return finishStart(plugin.getRonaldoEventManager().startEvent(targetCenter, durationSecondsOverride));
         }
         if (type == EventType.FISHING) {
             if (plugin.getFishingEventManager() == null) {
@@ -704,7 +728,7 @@ public class InfernalRiftManager {
             if (fishingStarted) {
                 startEventCompasses();
             }
-            return fishingStarted;
+            return finishStart(fishingStarted);
         }
         if (type == EventType.NEWYEAR) {
             if (plugin.getNewYearEventManager() == null) {
@@ -723,7 +747,7 @@ public class InfernalRiftManager {
             if (newyearStarted) {
                 startEventCompasses();
             }
-            return newyearStarted;
+            return finishStart(newyearStarted);
         }
         if (active) {
             stopEvent(false);
@@ -769,7 +793,7 @@ public class InfernalRiftManager {
             broadcastEventStart();
             startEventCompasses();
             startActiveTickLoop();
-            return true;
+            return finishStart(true);
         } else if (this.activeEventType == EventType.ALCHEMIST_CAULDRON) {
             // 1. Строим большую схему 31x31 «Котёл Алхимика» и получаем точку спавна 2м Алхимика у котла
             this.bossHomeLocation = plugin.getAlchemistSchematicManager().pasteSchematic(this.riftCenterLocation);
@@ -786,7 +810,7 @@ public class InfernalRiftManager {
             broadcastEventStart();
             startEventCompasses();
             startActiveTickLoop();
-            return true;
+            return finishStart(true);
         } else {
             // 1. Строим схему «Адский Разлом»
             this.bossHomeLocation = plugin.getSchematicManager().pasteSchematic(this.riftCenterLocation, 14, 12);
@@ -803,7 +827,7 @@ public class InfernalRiftManager {
             broadcastEventStart();
             startEventCompasses();
             startActiveTickLoop();
-            return true;
+            return finishStart(true);
         }
     }
 

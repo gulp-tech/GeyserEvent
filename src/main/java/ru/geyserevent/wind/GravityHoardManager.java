@@ -159,6 +159,9 @@ public final class GravityHoardManager {
         this.eruptWaves = 0;
         this.center = null;
         this.chestLocation = null;
+        if (plugin.getRiftManager() != null) {
+            plugin.getRiftManager().notifyExternalEventFinished();
+        }
     }
 
     public boolean isEventChest(Block block) {
