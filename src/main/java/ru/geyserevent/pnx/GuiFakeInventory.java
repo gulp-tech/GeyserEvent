@@ -1,18 +1,14 @@
 package ru.geyserevent.pnx;
 
-import org.cloudburstmc.math.vector.Vector3i;
 import org.cloudburstmc.protocol.bedrock.data.inventory.ContainerEnumName;
 import org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName;
-import org.cloudburstmc.protocol.bedrock.packet.ContainerOpenPacket;
 import org.cloudburstmc.protocol.bedrock.packet.InventoryContentPacket;
 import org.cloudburstmc.protocol.bedrock.packet.InventorySlotPacket;
 import org.powernukkitx.Player;
 import org.powernukkitx.inventory.fake.FakeInventory;
 import org.powernukkitx.inventory.fake.FakeInventoryType;
 import org.powernukkitx.item.Item;
-import org.powernukkitx.math.Vector3;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 
 /**
@@ -44,52 +40,6 @@ public final class GuiFakeInventory extends FakeInventory {
             map.put(i, ContainerEnumName.INVENTORY_CONTAINER);
         }
         return map;
-    }
-
-    @Override
-    public void onOpen(Player player) {
-        try {
-            player.setFakeInventoryOpen(true);
-        } catch (Throwable ignored) {
-        }
-        Object fakeBlock = thisFakeBlock();
-        if (fakeBlock != null) {
-            try {
-                fakeBlock.getClass().getMethod("create", Player.class, String.class)
-                        .invoke(fakeBlock, player, getTitle());
-            } catch (Throwable ignored) {
-                try {
-                    fakeBlock.getClass().getMethod("create", Player.class).invoke(fakeBlock, player);
-                } catch (Throwable ignored2) {
-                }
-            }
-        }
-        Vector3 pos = firstPos(fakeBlock, player);
-        int x;
-        int y;
-        int z;
-        if (pos != null) {
-            x = pos.getFloorX();
-            y = pos.getFloorY();
-            z = pos.getFloorZ();
-        } else {
-            x = player.getFloorX();
-            y = player.getFloorY() + 2;
-            z = player.getFloorZ();
-        }
-        try {
-            viewers.add(player);
-        } catch (Throwable ignored) {
-        }
-        try {
-            ContainerOpenPacket packet = new ContainerOpenPacket();
-            packet.setContainerID((byte) player.getWindowId(this));
-            packet.setContainerType(getType());
-            packet.setPosition(Vector3i.from(x, y, z));
-            player.sendPacket(packet);
-        } catch (Throwable ignored) {
-        }
-        sendContents(player);
     }
 
     @Override
@@ -133,40 +83,5 @@ public final class GuiFakeInventory extends FakeInventory {
             packet.setFullContainerName(new FullContainerName(ContainerEnumName.INVENTORY_CONTAINER, null));
             player.sendPacket(packet);
         }
-    }
-
-    private Object thisFakeBlock() {
-        Class<?> type = FakeInventory.class;
-        while (type != null) {
-            try {
-                Field field = type.getDeclaredField("fakeBlock");
-                field.setAccessible(true);
-                return field.get(this);
-            } catch (NoSuchFieldException ignored) {
-                type = type.getSuperclass();
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    private Vector3 firstPos(Object fakeBlock, Player player) {
-        Object block = fakeBlock != null ? fakeBlock : thisFakeBlock();
-        if (block == null) {
-            return null;
-        }
-        try {
-            Object set = block.getClass().getMethod("getLastPositions", Player.class).invoke(block, player);
-            if (set instanceof Iterable<?> iterable) {
-                for (Object entry : iterable) {
-                    if (entry instanceof Vector3 vector) {
-                        return vector;
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
     }
 }

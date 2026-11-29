@@ -74,16 +74,6 @@ public final class PnxMenus {
         if (player == null || inventory == null || !player.isOnline()) {
             return;
         }
-        try {
-            player.setFakeInventoryOpen(false);
-        } catch (Throwable ignored) {
-        }
-        try {
-            java.lang.reflect.Field field = player.getClass().getDeclaredField("inventoryOpen");
-            field.setAccessible(true);
-            field.setBoolean(player, false);
-        } catch (Throwable ignored) {
-        }
         int windowId = -1;
         try {
             windowId = player.addWindow(inventory, null);
@@ -100,17 +90,35 @@ public final class PnxMenus {
             }
             return;
         }
+        org.powernukkitx.plugin.Plugin plugin = null;
         try {
-            inventory.sendContents(player);
+            plugin = Server.getInstance().getPluginManager().getPlugin("GeyserEvent");
         } catch (Throwable ignored) {
         }
-        try {
-            int size = inventory.getSize();
-            for (int i = 0; i < size; i++) {
-                inventory.sendSlot(i, player);
+        Runnable push = () -> {
+            if (!player.isOnline()) {
+                return;
             }
-        } catch (Throwable ignored) {
+            try {
+                inventory.sendContents(player);
+            } catch (Throwable ignored) {
+            }
+            try {
+                int size = inventory.getSize();
+                for (int i = 0; i < size; i++) {
+                    inventory.sendSlot(i, player);
+                }
+            } catch (Throwable ignored) {
+            }
+        };
+        if (plugin != null) {
+            try {
+                Server.getInstance().getScheduler().scheduleDelayedTask(plugin, push, 8);
+                return;
+            } catch (Throwable ignored) {
+            }
         }
+        push.run();
     }
 
     private static void openAttempt(Player player, FakeInventory inventory, int attempt) {
