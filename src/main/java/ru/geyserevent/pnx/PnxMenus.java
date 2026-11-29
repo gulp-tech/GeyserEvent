@@ -39,7 +39,7 @@ public final class PnxMenus {
     public static FakeInventory menu(String title, int size, Pnx.MenuClick onClick) {
         int slots = size > 27 ? 54 : 27;
         FakeInventoryType type = slots > 27 ? FakeInventoryType.DOUBLE_CHEST : FakeInventoryType.CHEST;
-        FakeInventory inventory = new FakeInventory(type, title == null ? "" : title, slots);
+        FakeInventory inventory = new GuiFakeInventory(type, title == null ? "" : title, slots);
         inventory.setDefaultItemHandler((fake, slot, oldItem, newItem, event) -> {
             event.setCancelled(true);
             if (onClick != null) {
@@ -71,7 +71,46 @@ public final class PnxMenus {
     }
 
     public static void open(Player player, FakeInventory inventory) {
-        PnxChestGuis.open(player, inventory);
+        if (player == null || inventory == null || !player.isOnline()) {
+            return;
+        }
+        try {
+            player.setFakeInventoryOpen(false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            java.lang.reflect.Field field = player.getClass().getDeclaredField("inventoryOpen");
+            field.setAccessible(true);
+            field.setBoolean(player, false);
+        } catch (Throwable ignored) {
+        }
+        int windowId = -1;
+        try {
+            windowId = player.addWindow(inventory, null);
+        } catch (Throwable ignored) {
+            try {
+                windowId = player.addWindow(inventory);
+            } catch (Throwable ignored2) {
+            }
+        }
+        if (windowId < 0) {
+            try {
+                player.sendMessage(ru.geyserevent.util.ColorUtil.color("&e┠ &cНе удалось открыть сундук меню."));
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        try {
+            inventory.sendContents(player);
+        } catch (Throwable ignored) {
+        }
+        try {
+            int size = inventory.getSize();
+            for (int i = 0; i < size; i++) {
+                inventory.sendSlot(i, player);
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static void openAttempt(Player player, FakeInventory inventory, int attempt) {

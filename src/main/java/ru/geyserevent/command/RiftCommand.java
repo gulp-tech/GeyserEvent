@@ -823,6 +823,7 @@ public class RiftCommand implements CommandExecutor {
     private void handleLootSettingsMenu(Player player, String[] args, String label) {
         BrushLootGuiManager gui = plugin.getBrushLootGuiManager();
         if (args.length < 2) {
+            player.sendMessage(ColorUtil.color("&e┠ &fОткрываю сундук настройки лута..."));
             gui.openMainMenu(player);
             return;
         }
