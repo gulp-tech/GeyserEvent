@@ -73,8 +73,143 @@ public final class PnxMenus {
         if (player == null || inventory == null || !player.isOnline()) {
             return;
         }
+        openAttempt(player, inventory, 0);
+    }
+
+    private static void openAttempt(Player player, FakeInventory inventory, int attempt) {
+        if (player == null || !player.isOnline() || inventory == null) {
+            return;
+        }
+        int windowId = -1;
         try {
-            player.addWindow(inventory);
+            windowId = player.addWindow(inventory);
+        } catch (Throwable ignored) {
+        }
+        if (windowId >= 0) {
+            // PNX FakeInventory waits ~5 ticks for ACK, then sendContents without
+            // FullContainerName — Bedrock 1.21+ draws the titled chest empty.
+            schedule(() -> pushContents(player, inventory), 8);
+            return;
+        }
+        if (attempt >= 4) {
+            return;
+        }
+        clearBlockingWindow(player, inventory);
+        schedule(() -> openAttempt(player, inventory, attempt + 1), 2);
+    }
+
+    private static void schedule(Runnable task, int ticks) {
+        try {
+            Server.getInstance().getScheduler().scheduleDelayedTask(task, Math.max(1, ticks));
+        } catch (Throwable ignored) {
+            try {
+                task.run();
+            } catch (Throwable ignored2) {
+            }
+        }
+    }
+
+    private static void clearBlockingWindow(Player player, FakeInventory keep) {
+        try {
+            player.getTopWindow().ifPresent(top -> {
+                if (top != keep) {
+                    try {
+                        player.removeWindow(top);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+        try {
+            player.setFakeInventoryOpen(false);
+        } catch (Throwable ignored) {
+        }
+        try {
+            java.lang.reflect.Field field = player.getClass().getDeclaredField("inventoryOpen");
+            field.setAccessible(true);
+            field.setBoolean(player, false);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void pushContents(Player player, FakeInventory inventory) {
+        if (player == null || !player.isOnline() || inventory == null) {
+            return;
+        }
+        try {
+            inventory.sendContents(player);
+        } catch (Throwable ignored) {
+        }
+        try {
+            int size = inventory.getSize();
+            for (int i = 0; i < size; i++) {
+                inventory.sendSlot(i, player);
+            }
+        } catch (Throwable ignored) {
+        }
+        sendContentPacket(player, inventory);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void sendContentPacket(Player player, FakeInventory inventory) {
+        try {
+            int windowId = player.getWindowId(inventory);
+            if (windowId < 0) {
+                return;
+            }
+            Class<?> pkClass = Class.forName("org.cloudburstmc.protocol.bedrock.packet.InventoryContentPacket");
+            Object packet = pkClass.getConstructor().newInstance();
+            Method getSlots = pkClass.getMethod("getSlots");
+            List slots = (List) getSlots.invoke(packet);
+            int size = inventory.getSize();
+            for (int i = 0; i < size; i++) {
+                Item item = inventory.getUnclonedItem(i);
+                Object net = item.getClass().getMethod("toNetwork").invoke(item);
+                slots.add(net);
+            }
+            boolean containerSet = false;
+            for (String methodName : new String[]{"setContainerId", "setContainerID"}) {
+                if (containerSet) {
+                    break;
+                }
+                for (Class<?> arg : new Class<?>[]{int.class, byte.class}) {
+                    try {
+                        if (arg == byte.class) {
+                            pkClass.getMethod(methodName, arg).invoke(packet, (byte) windowId);
+                        } else {
+                            pkClass.getMethod(methodName, arg).invoke(packet, windowId);
+                        }
+                        containerSet = true;
+                        break;
+                    } catch (NoSuchMethodException ignored) {
+                    }
+                }
+            }
+            try {
+                Class<?> enumName = Class.forName("org.cloudburstmc.protocol.bedrock.data.inventory.ContainerEnumName");
+                Class<?> fullName = Class.forName("org.cloudburstmc.protocol.bedrock.data.inventory.FullContainerName");
+                Object type;
+                try {
+                    type = inventory.getContainerEnumName(0);
+                } catch (Throwable ignored) {
+                    type = Enum.valueOf((Class<Enum>) enumName, "LEVEL_ENTITY_CONTAINER");
+                }
+                Object name;
+                try {
+                    name = fullName.getConstructor(enumName, Integer.class).newInstance(type, Integer.valueOf(windowId));
+                } catch (NoSuchMethodException e) {
+                    name = fullName.getConstructor(enumName, Integer.class).newInstance(type, null);
+                }
+                pkClass.getMethod("setFullContainerName", fullName).invoke(packet, name);
+            } catch (Throwable ignored) {
+            }
+            Class<?> bedrockPacket = Class.forName("org.cloudburstmc.protocol.bedrock.packet.BedrockPacket");
+            try {
+                player.getClass().getMethod("sendPacket", bedrockPacket).invoke(player, packet);
+            } catch (NoSuchMethodException e) {
+                player.getClass().getMethod("dataPacket", packet.getClass()).invoke(player, packet);
+            }
         } catch (Throwable ignored) {
         }
     }

@@ -87,6 +87,7 @@ public class AncientMineManager {
 
     private TaskHandler mainTickTask;
     private TaskHandler particleTask;
+    private TaskHandler blacksmithPinTask;
     private int secondsUntilFullRegen = 180;
     private int regenCycleCounter = 0;
     private boolean richVeinActive = false;
@@ -490,6 +491,8 @@ public class AncientMineManager {
 
             }
         }.runTaskTimer(plugin, 20L, 20L);
+
+        blacksmithPinTask = Pnx.repeat(plugin, this::pinLoadedBlacksmith, 5, 5);
     }
 
     private void notifyNearbyMiners(String message) {
@@ -515,6 +518,10 @@ public class AncientMineManager {
         if (particleTask != null) {
             particleTask.cancel();
             particleTask = null;
+        }
+        if (blacksmithPinTask != null) {
+            blacksmithPinTask.cancel();
+            blacksmithPinTask = null;
         }
     }
 
@@ -829,12 +836,7 @@ public class AncientMineManager {
         if (blacksmithUuid != null) {
             Entity existing = findLoadedEntity(w, blacksmithUuid);
             if (isVillagerNpc(existing) && existing.isAlive() && existing.getLevel() != null && existing.getLevel().equals(w)) {
-                if (existing instanceof EntityLiving living) {
-                    Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
-                }
-                if (existing.getLocation().distanceSquared(npcLoc) > 0.25) {
-                    existing.teleport(npcLoc);
-                }
+                pinBlacksmith(existing);
                 if (System.currentTimeMillis() - lastBlacksmithCleanupMillis < 15_000L) {
                     return;
                 }
@@ -891,12 +893,7 @@ public class AncientMineManager {
         }
 
         if (validBlacksmith != null && !validBlacksmith.isClosed() && validBlacksmith.isAlive()) {
-            if (validBlacksmith instanceof EntityLiving living) {
-                Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
-            }
-            if (validBlacksmith.getLocation().distanceSquared(npcLoc) > 0.25) {
-                validBlacksmith.teleport(npcLoc);
-            }
+            pinBlacksmith(validBlacksmith);
             return;
         }
 
@@ -912,12 +909,49 @@ public class AncientMineManager {
         spawned.setNameTag(ColorUtil.color("&#FFB81C&lДревний Кузнец &8[&aКузница и Рюкзак&8]"));
         spawned.setNameTagVisible(true);
         Pnx.alwaysShowName(spawned);
-        spawned.setImmobile(true);
         if (spawned instanceof EntityLiving living) {
-            Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
             BossAbilityController.applyEntityScale(living, 1.0);
         }
         this.blacksmithUuid = spawned.getUniqueId();
+        pinBlacksmith(spawned);
+    }
+
+    private void pinLoadedBlacksmith() {
+        if (!mineActive || centerLocation == null || centerLocation.getLevel() == null || blacksmithUuid == null) {
+            return;
+        }
+        Entity existing = findLoadedEntity(centerLocation.getLevel(), blacksmithUuid);
+        if (isVillagerNpc(existing) && existing.isAlive() && !existing.isClosed()) {
+            pinBlacksmith(existing);
+        }
+    }
+
+    private void pinBlacksmith(Entity entity) {
+        if (entity == null || entity.isClosed()) {
+            return;
+        }
+        try {
+            entity.setImmobile(true);
+        } catch (Throwable ignored) {
+        }
+        if (entity instanceof EntityLiving living) {
+            try {
+                living.setMovementSpeed(0.0f);
+            } catch (Throwable ignored) {
+            }
+            Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());
+        }
+        try {
+            entity.setMotion(org.powernukkitx.math.Vector3.ZERO);
+        } catch (Throwable ignored) {
+        }
+        Location npcLoc = blacksmithLocation();
+        if (npcLoc != null) {
+            try {
+                entity.teleport(npcLoc);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private static boolean isVillagerNpc(Entity entity) {
