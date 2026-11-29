@@ -121,8 +121,7 @@ public class BrushLootManager {
             brushUses.put(tier, Math.max(1, cfg.getInt(brushBasePath + ".uses", tier.getDefaultUses())));
 
             List<BrushLootEntry> brushEntries = loadLootListFromConfig(cfg, brushBasePath + ".loot");
-            if (brushEntries.isEmpty()) {
-                brushEntries.addAll(getDefaultExcavationLoot(tier));
+            if (fillOrMergeBrush(brushEntries, getDefaultExcavationLoot(tier))) {
                 saveTierLootToConfig(tier, brushEntries, LootCategory.EXCAVATION);
             }
             lootByTier.put(tier, brushEntries);
@@ -163,26 +162,21 @@ public class BrushLootManager {
         List<Map<?, ?>> rawList = cfg.getMapList(path);
         for (Map<?, ?> map : rawList) {
             double chance = toDouble(map.get("chance"), 25.0);
-            Object serializedStack = map.get("item");
-            if (serializedStack instanceof Item stack && !Pnx.isAir(stack)) {
-                entries.add(new BrushLootEntry(stack.clone(), chance));
+            Item stack = ru.geyserevent.pnx.Items.fromConfig(map);
+            if (Pnx.isAir(stack)) {
                 continue;
             }
-            String matName = String.valueOf(map.get("material"));
-            String mat = Materials.match(matName);
-            if (mat != null && !Pnx.isAir(mat)) {
-                int amount = Math.max(1, toInt(map.get("amount"), 1));
-                Item stack = Pnx.item(mat, amount);
-                Object nameObj = map.get("name");
-                Object loreObj = map.get("lore");
-                List<String> lore = new ArrayList<>();
-                if (loreObj instanceof List<?> loreList) {
-                    for (Object line : loreList) {
-                        lore.add(ColorUtil.color(String.valueOf(line)));
-                    }
+            Object nameObj = map.get("name");
+            Object loreObj = map.get("lore");
+            List<String> lore = new ArrayList<>();
+            if (loreObj instanceof List<?> loreList) {
+                for (Object line : loreList) {
+                    lore.add(ColorUtil.color(String.valueOf(line)));
                 }
-                String name = nameObj != null ? ColorUtil.color(String.valueOf(nameObj)) : null;
-                ru.geyserevent.util.LootStacks.apply(stack, name, lore, ru.geyserevent.util.LootStacks.readEnchants(map.get("enchants")));
+            }
+            String name = nameObj != null ? ColorUtil.color(String.valueOf(nameObj)) : null;
+            ru.geyserevent.util.LootStacks.apply(stack, name, lore, ru.geyserevent.util.LootStacks.readEnchants(map.get("enchants")));
+            if (!Pnx.isAir(stack)) {
                 entries.add(new BrushLootEntry(stack, chance));
             }
         }
@@ -263,6 +257,9 @@ public class BrushLootManager {
             return;
         }
         Item created = Pnx.item(mat, Math.max(1, amount));
+        if (Pnx.isAir(created)) {
+            return;
+        }
         String sign = VanillaEventLoot.signature(created);
         for (BrushLootEntry existing : list) {
             if (sign.equals(VanillaEventLoot.signature(existing.item()))) {
@@ -289,7 +286,8 @@ public class BrushLootManager {
 
     private boolean fillOrMergeBrush(List<BrushLootEntry> current, List<BrushLootEntry> defaults) {
         boolean stripped = current.removeIf(entry ->
-                entry.item() != null && VanillaEventLoot.isStarterJunk(entry.item().getId()));
+                entry.item() == null || Pnx.isAir(entry.item())
+                        || VanillaEventLoot.isStarterJunk(entry.item().getId()));
         if (current.isEmpty()) {
             current.addAll(defaults);
             return true;
@@ -396,10 +394,10 @@ public class BrushLootManager {
     @SuppressWarnings("deprecation")
     public Item createBrushItem(BrushTier tier) {
         String mat = Materials.match("BRUSH");
-        if (mat == null) {
-            mat = "minecraft:feather";
-        }
         Item stack = Pnx.item(mat, 1);
+        if (Pnx.isAir(stack)) {
+            stack = Pnx.item("minecraft:feather", 1);
+        }
         ItemMeta meta = ItemMeta.of(stack);
         if (meta != null) {
             int uses = brushUses.getOrDefault(tier, tier.getDefaultUses());
@@ -735,19 +733,25 @@ public class BrushLootManager {
     }
 
     public boolean isReagentItem(Item item) {
-        if (item == null || Pnx.isAir(item) || !ItemMeta.has(item)) {
+        if (item == null || Pnx.isAir(item)) {
             return false;
         }
-        ItemMeta meta = ItemMeta.of(item);
-        return meta != null && PersistentDataContainer.ofEntity(meta).has(reagentKey, PersistentDataType.BYTE);
+        if (PersistentDataContainer.ofItem(item).has(reagentKey, PersistentDataType.BYTE)) {
+            return true;
+        }
+        String name = item.getCustomName();
+        return name != null && name.toLowerCase().contains("реагент");
     }
 
     public boolean isGeodeItem(Item item) {
-        if (item == null || Pnx.isAir(item) || !ItemMeta.has(item)) {
+        if (item == null || Pnx.isAir(item)) {
             return false;
         }
-        ItemMeta meta = ItemMeta.of(item);
-        return meta != null && PersistentDataContainer.ofEntity(meta).has(geodeKey, PersistentDataType.BYTE);
+        if (PersistentDataContainer.ofItem(item).has(geodeKey, PersistentDataType.BYTE)) {
+            return true;
+        }
+        String name = item.getCustomName();
+        return name != null && name.toLowerCase().contains("жеод");
     }
 
     public BrushTier getGeodeTier(Item item) {
@@ -812,22 +816,35 @@ public class BrushLootManager {
      * Определяет редкость кисточки, реагента или древней жеоды (или null, если это обычный предмет).
      */
     public BrushTier getBrushTier(Item item) {
-        if (item == null || Pnx.isAir(item) || !ItemMeta.has(item)) {
+        if (item == null || Pnx.isAir(item)) {
             return null;
         }
-        ItemMeta meta = ItemMeta.of(item);
-        if (meta == null) {
+        String raw = PersistentDataContainer.ofItem(item).get(tierKey, PersistentDataType.STRING);
+        if (raw != null) {
+            try {
+                return BrushTier.valueOf(raw);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
+        String name = item.getCustomName();
+        if (name == null || name.isBlank()) {
             return null;
         }
-        String raw = PersistentDataContainer.ofEntity(meta).get(tierKey, PersistentDataType.STRING);
-        if (raw == null) {
+        String n = name.toLowerCase();
+        boolean eventItem = n.contains("кисточ") || n.contains("реагент") || n.contains("жеод") || n.contains("удочк");
+        if (!eventItem) {
             return null;
         }
-        try {
-            return BrushTier.valueOf(raw);
-        } catch (IllegalArgumentException ex) {
-            return null;
+        if (n.contains("легендар")) {
+            return BrushTier.LEGENDARY;
         }
+        if (n.contains("эпическ")) {
+            return BrushTier.EPIC;
+        }
+        if (n.contains("обычн")) {
+            return BrushTier.COMMON;
+        }
+        return null;
     }
 
     /**
@@ -1007,18 +1024,32 @@ public class BrushLootManager {
 
         double totalWeight = 0.0;
         for (BrushLootEntry entry : list) {
+            if (entry.item() == null || Pnx.isAir(entry.item())) {
+                continue;
+            }
             totalWeight += Math.max(0.1, entry.chance());
+        }
+        if (totalWeight <= 0.0) {
+            return Pnx.item("minecraft:gold_ingot", 2);
         }
 
         double roll = ThreadLocalRandom.current().nextDouble(0.0, totalWeight);
         double current = 0.0;
         for (BrushLootEntry entry : list) {
+            if (entry.item() == null || Pnx.isAir(entry.item())) {
+                continue;
+            }
             current += Math.max(0.1, entry.chance());
             if (roll <= current) {
                 return entry.item().clone();
             }
         }
-        return list.get(0).item().clone();
+        for (BrushLootEntry entry : list) {
+            if (entry.item() != null && !Pnx.isAir(entry.item())) {
+                return entry.item().clone();
+            }
+        }
+        return Pnx.item("minecraft:gold_ingot", 2);
     }
 
     public void addLootItem(BrushTier tier, Item item, double chance) {
@@ -1124,6 +1155,9 @@ public class BrushLootManager {
     private void saveTierLootToConfig(BrushTier tier, List<BrushLootEntry> entries, LootCategory category) {
         List<Map<String, Object>> serialized = new ArrayList<>();
         for (BrushLootEntry e : entries) {
+            if (e.item() == null || Pnx.isAir(e.item())) {
+                continue;
+            }
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("chance", e.chance());
             map.put("material", e.item().getId());

@@ -133,7 +133,7 @@ public final class NewYearEventManager {
         schematicManager.pasteSchematic(this.center, ARENA_RADIUS, 10);
         schematicManager.persistRestoreState(restoreSnapshotFile());
         placeGiftShulker();
-        spawnSanta();
+        removeSanta();
         spawnHologram();
         createBossBar();
         broadcastSpawn();
@@ -662,6 +662,29 @@ public final class NewYearEventManager {
             }
             santaUuid = null;
         }
+        if (center == null || center.getLevel() == null) {
+            return;
+        }
+        for (Entity entity : center.getLevel().getEntities()) {
+            if (entity == null) {
+                continue;
+            }
+            String tag = entity.getNameTag();
+            if (tag != null && tag.contains("Санта")) {
+                Pnx.remove(entity);
+            }
+        }
+    }
+
+    public boolean handleStructureClick(Player player, Block block) {
+        if (player == null || !active) {
+            return false;
+        }
+        if (block != null && (isEventShulker(block) || isProtectedBlock(block.getLocation()))) {
+            openExchangeMenu(player);
+            return true;
+        }
+        return false;
     }
 
     private void spawnHologram() {

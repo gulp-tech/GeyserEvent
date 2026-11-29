@@ -534,9 +534,11 @@ public class BrushLootGuiManager {
         List<PnxForms.Btn> buttons = new ArrayList<>();
         for (int i = from; i < to; i++) {
             FlatLootEntry e = preview.get(i);
+            final int index = i;
             String name = e.stack() != null && e.stack().getCustomName() != null && !e.stack().getCustomName().isBlank()
-                    ? e.stack().getCustomName() : (e.material == null ? "предмет" : e.material);
-            buttons.add(PnxForms.btn("&f" + name + " &7· &a" + (int) e.chance + "%", () -> openFlatLootMenu(player, path, title, icon, yamlList, kind, safePage)));
+                    ? e.stack().getCustomName() : (e.material == null || Pnx.isAir(e.material) ? "предмет" : e.material);
+            buttons.add(PnxForms.btn("&f" + name + " &7· &a" + (int) e.chance + "%" + (loot ? " &cудалить" : " &e+5%"),
+                    () -> handleFlatLootClick(player, new FlatLootHolder(path, title, icon, yamlList, kind, safePage), index)));
         }
         if (loot) {
             buttons.add(PnxForms.btn("&aДобавить предмет из руки", () -> {
@@ -639,19 +641,8 @@ public class BrushLootGuiManager {
 
     @SuppressWarnings("unchecked")
     private Item readStoredItem(Object raw) {
-        if (raw instanceof Item stack && !Pnx.isAir(stack)) {
-            return stack.clone();
-        }
-        if (raw instanceof Map<?, ?> map) {
-            try {
-                Item stack = /* Item.deserialize( */ null; //(Map<String, Object>) map);
-                if (!Pnx.isAir(stack)) {
-                    return stack;
-                }
-            } catch (Exception ignored) {
-            }
-        }
-        return null;
+        Item stack = ru.geyserevent.pnx.Items.fromConfig(raw);
+        return Pnx.isAir(stack) ? null : stack;
     }
 
     private List<FlatLootEntry> readFlatLoot(FlatLootHolder holder) {

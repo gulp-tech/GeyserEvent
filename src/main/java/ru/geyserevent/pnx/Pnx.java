@@ -6,6 +6,7 @@ import org.powernukkitx.utils.Config;
 import org.powernukkitx.Player;
 import org.powernukkitx.Server;
 import org.powernukkitx.block.Block;
+import org.powernukkitx.block.property.type.BlockPropertyType;
 import org.powernukkitx.entity.Entity;
 import org.powernukkitx.entity.EntityLiving;
 import org.powernukkitx.entity.effect.Effect;
@@ -114,14 +115,107 @@ public final class Pnx {
     }
 
     public static void setType(Block block, String id) {
+        place(block, id);
+    }
+
+    public static void place(Block block, String state) {
         if (block == null || block.getLevel() == null) {
             return;
         }
+        place(block.getLevel(), block.getFloorX(), block.getFloorY(), block.getFloorZ(), state);
+    }
+
+    public static void place(Level world, int x, int y, int z, String state) {
+        if (world == null) {
+            return;
+        }
+        String raw = state == null || state.isBlank() ? AIR : state.trim();
+        String id = id(raw);
         try {
-            // update=false: PNX 3.0.6 onBreak/onUpdate can try to drop EntityItem
-            block.getLevel().setBlock(
-                    block.getFloorX(), block.getFloorY(), block.getFloorZ(),
-                    Block.get(id(id)), true, false);
+            Block block = Block.get(id);
+            if (block == null) {
+                return;
+            }
+            applyJavaBlockState(block, raw);
+            world.setBlock(x, y, z, block, true, false);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void applyJavaBlockState(Block block, String state) {
+        int bracket = state.indexOf('[');
+        if (bracket < 0 || !state.endsWith("]") || block.getProperties() == null) {
+            return;
+        }
+        String body = state.substring(bracket + 1, state.length() - 1);
+        java.util.Map<String, String> java = new java.util.LinkedHashMap<>();
+        for (String part : body.split(",")) {
+            int eq = part.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            java.put(part.substring(0, eq).trim().toLowerCase(Locale.ROOT),
+                    part.substring(eq + 1).trim().toLowerCase(Locale.ROOT));
+        }
+        if (java.isEmpty()) {
+            return;
+        }
+        String facing = java.get("facing");
+        String half = java.get("half");
+        if (half == null) {
+            half = java.get("type");
+        }
+        String open = java.get("open");
+        String axis = java.get("axis");
+        Integer dir = null;
+        if (facing != null) {
+            dir = switch (facing) {
+                case "east" -> 0;
+                case "west" -> 1;
+                case "south" -> 2;
+                case "north" -> 3;
+                default -> null;
+            };
+        }
+        try {
+            for (BlockPropertyType<?> prop : block.getProperties().getPropertyTypeSet()) {
+                String name = prop.getName();
+                Object value = null;
+                if ("open_bit".equals(name) && open != null) {
+                    value = Boolean.parseBoolean(open);
+                } else if ("upside_down_bit".equals(name) && half != null) {
+                    value = "top".equals(half);
+                } else if ("minecraft:vertical_half".equals(name) && half != null
+                        && ("top".equals(half) || "bottom".equals(half))) {
+                    value = half;
+                } else if (("direction".equals(name) || "weirdo_direction".equals(name)) && dir != null) {
+                    value = dir;
+                } else if ("minecraft:cardinal_direction".equals(name) && facing != null
+                        && !"up".equals(facing) && !"down".equals(facing)) {
+                    value = facing;
+                } else if ("pillar_axis".equals(name) && axis != null) {
+                    value = axis;
+                } else if ("facing_direction".equals(name) && facing != null) {
+                    value = switch (facing) {
+                        case "down" -> 0;
+                        case "up" -> 1;
+                        case "north" -> 2;
+                        case "south" -> 3;
+                        case "west" -> 4;
+                        case "east" -> 5;
+                        default -> null;
+                    };
+                } else if (java.containsKey(name)) {
+                    value = java.get(name);
+                }
+                if (value == null) {
+                    continue;
+                }
+                try {
+                    block.setPropertyValue(prop.tryCreateValue(value));
+                } catch (Throwable ignored) {
+                }
+            }
         } catch (Throwable ignored) {
         }
     }

@@ -309,30 +309,27 @@ public class RiftSchematicManager {
         String key = blockKey(world.getName(), bx, by, bz);
         Block block = world.getBlock(bx, by, bz);
         schematicBlockKeys.add(key);
-        String material = SpongeSchematicReader.blockIdOf(rel.data(), rel.material());
+        String idOnly = SpongeSchematicReader.blockIdOf(rel.data(), rel.material());
+        String material = rel.data() != null && !rel.data().isBlank() ? rel.data() : idOnly;
         String current = block.getId();
-        if (Pnx.idEq(current, material) && !Pnx.idEq(material, "nether_portal") && rel.data() == null) {
+        if (Pnx.idEq(current, idOnly) && !Pnx.idEq(idOnly, "nether_portal") && rel.data() == null) {
             return;
         }
-        if (Pnx.idEq(material, "soul_fire") && Pnx.isAir(world.getBlock(bx, by - 1, bz))) {
+        if (Pnx.idEq(idOnly, "soul_fire") && Pnx.isAir(world.getBlock(bx, by - 1, bz))) {
             return;
         }
         if (capturedCoords.add(key)) {
             savedBlocks.add(new SavedBlock(world, bx, by, bz, current));
         }
         setWorldBlock(world, bx, by, bz, material);
-        if (Pnx.idEq(material, "nether_portal")) {
+        if (Pnx.idEq(idOnly, "nether_portal")) {
             portalBlockKeys.add(key);
         }
     }
 
     private void setWorldBlock(Level world, int x, int y, int z, String material) {
         try {
-            Block placed = Block.get(Pnx.id(material));
-            if (placed == null) {
-                return;
-            }
-            world.setBlock(x, y, z, placed, true, false);
+            Pnx.place(world, x, y, z, material);
         } catch (Throwable ignored) {
             plugin.getLogger().warning("Схема: не удалось поставить " + material + " (" + x + "," + y + "," + z + ")");
         }

@@ -9,19 +9,26 @@ public final class BlockData implements Cloneable {
     private final String id;
 
     public BlockData(String id) {
-        this.id = id == null ? Pnx.AIR : id;
+        this.id = id == null || id.isBlank() ? Pnx.AIR : id;
     }
 
     public static BlockData of(Block block) {
-        return new BlockData(block == null ? Pnx.AIR : block.getId());
+        if (block == null) {
+            return new BlockData(Pnx.AIR);
+        }
+        try {
+            return new BlockData(block.getBlockState().toString());
+        } catch (Throwable ignored) {
+            return new BlockData(block.getId());
+        }
     }
 
     public static BlockData create(String id) {
-        return new BlockData(Pnx.id(id));
+        return new BlockData(id);
     }
 
     public String getId() {
-        return id;
+        return Pnx.id(id);
     }
 
     public String getAsString() {
@@ -29,11 +36,14 @@ public final class BlockData implements Cloneable {
     }
 
     public void apply(org.powernukkitx.block.Block block) {
-        Pnx.setType(block, id);
+        Pnx.place(block, id);
     }
 
     public void apply(org.powernukkitx.level.Location location) {
-        Pnx.setBlock(location, id);
+        if (location == null || location.getLevel() == null) {
+            return;
+        }
+        Pnx.place(location.getLevel(), location.getFloorX(), location.getFloorY(), location.getFloorZ(), id);
     }
 
     @Override

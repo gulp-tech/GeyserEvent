@@ -585,7 +585,7 @@ public class RiftEventListener implements Listener {
         if ((action == Action.RIGHT_CLICK_BLOCK || action == Action.LEFT_CLICK_BLOCK)
                 && event.getBlock() != null
                 && plugin.getNewYearEventManager() != null
-                && plugin.getNewYearEventManager().isEventShulker(event.getBlock())) {
+                && plugin.getNewYearEventManager().handleStructureClick(event.getPlayer(), event.getBlock())) {
             event.setCancelled(true);
             return;
         }

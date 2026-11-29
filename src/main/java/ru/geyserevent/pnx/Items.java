@@ -36,7 +36,7 @@ public final class Items {
         }
         try {
             Item created = Item.get(Ids.id(id));
-            if (created == null || created.isNull()) {
+            if (created == null || created.isNull() || Ids.isAir(created.getId())) {
                 return Item.AIR;
             }
             created.setCount(Math.max(1, count));
@@ -44,6 +44,56 @@ public final class Items {
         } catch (Throwable ignored) {
             return Item.AIR;
         }
+    }
+
+    public static Item fromConfig(Object raw) {
+        if (raw instanceof Item stack && !isAir(stack)) {
+            return stack.clone();
+        }
+        if (raw instanceof String name) {
+            return item(name, 1);
+        }
+        if (!(raw instanceof Map<?, ?> map)) {
+            return Item.AIR;
+        }
+        Object nested = map.get("item");
+        if (nested != null && nested != raw) {
+            Item fromNested = fromConfig(nested);
+            if (!isAir(fromNested)) {
+                Object amt = first(map, "amount", "count");
+                if (amt instanceof Number n) {
+                    fromNested.setCount(Math.max(1, n.intValue()));
+                }
+                return fromNested;
+            }
+        }
+        Object type = first(map, "material", "type", "id");
+        if (type == null) {
+            return Item.AIR;
+        }
+        int amount = 1;
+        Object amt = first(map, "amount", "count");
+        if (amt instanceof Number n) {
+            amount = Math.max(1, n.intValue());
+        }
+        Item created = item(String.valueOf(type), amount);
+        if (isAir(created)) {
+            return Item.AIR;
+        }
+        Object name = first(map, "name", "display-name", "display_name");
+        if (name != null) {
+            created.setCustomName(String.valueOf(name));
+        }
+        return created;
+    }
+
+    private static Object first(Map<?, ?> map, String... keys) {
+        for (String key : keys) {
+            if (map.containsKey(key) && map.get(key) != null) {
+                return map.get(key);
+            }
+        }
+        return null;
     }
 
     public static Item item(Item template, int count) {
