@@ -352,11 +352,47 @@ public final class Pnx {
         if (location == null || location.getLevel() == null) {
             return null;
         }
-        Entity entity = Entity.createEntity(id(type), location);
-        if (entity != null) {
-            entity.spawnToAll();
+        loadChunk(location);
+        String primary = id(type);
+        Entity entity = tryCreate(primary, location);
+        if (entity == null && primary.contains("villager") && !primary.contains("villager_v2")) {
+            entity = tryCreate("minecraft:villager_v2", location);
+        }
+        if (entity == null && primary.contains("armor_stand")) {
+            entity = tryCreate("minecraft:armor_stand", location);
+            if (entity == null) {
+                entity = tryCreate("armor_stand", location);
+            }
         }
         return entity;
+    }
+
+    private static Entity tryCreate(String identifier, Location location) {
+        try {
+            Entity entity = Entity.createEntity(identifier, location);
+            if (entity != null) {
+                entity.spawnToAll();
+            }
+            return entity;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static void prepareHologram(Entity stand, String line) {
+        if (stand == null) {
+            return;
+        }
+        if (line != null) {
+            stand.setNameTag(line);
+        }
+        stand.setNameTagVisible(true);
+        stand.setImmobile(true);
+        setInvisible(stand, true);
+        try {
+            stand.setScale(0.01f);
+        } catch (Throwable ignored) {
+        }
     }
 
     public static EntityItem drop(Location location, Item item) {

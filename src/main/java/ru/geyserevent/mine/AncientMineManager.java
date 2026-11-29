@@ -197,11 +197,8 @@ public class AncientMineManager {
             plugin.getMinerBackpackManager().purgeOrphanedBackpackStands();
         }
 
-        if (schemaUpgrade) {
-            clearLeftoverMineVolume(world, centerX, centerZ, centerY + RIM_DY);
-        }
-
         restoreOrCaptureTerrain(world, centerX, centerZ, false);
+        clearLeftoverMineVolume(world, centerX, centerZ, centerY + RIM_DY);
         pasteMineSchematic(this.centerLocation);
 
         spawnOrVerifyBlacksmith();
@@ -905,7 +902,10 @@ public class AncientMineManager {
 
         removeBlacksmithAndHologram();
 
-        Entity spawned = Pnx.spawn(npcLoc, "minecraft:villager");
+        Entity spawned = Pnx.spawn(npcLoc, "minecraft:villager_v2");
+        if (spawned == null) {
+            spawned = Pnx.spawn(npcLoc, "minecraft:villager");
+        }
         if (spawned == null) {
             return;
         }
@@ -965,9 +965,7 @@ public class AncientMineManager {
         if (stand == null) {
             return;
         }
-        stand.setNameTag(text);
-        stand.setNameTagVisible(true);
-        stand.setImmobile(true);
+        Pnx.prepareHologram(stand, text);
         hologramUuids.add(stand.getUniqueId());
     }
 

@@ -38,7 +38,8 @@ public final class PnxMenus {
 
     public static FakeInventory menu(String title, int size, Pnx.MenuClick onClick) {
         int slots = size > 27 ? 54 : 27;
-        FakeInventory inventory = new FakeInventory(FakeInventoryType.ENTITY, title == null ? "" : title, slots);
+        FakeInventoryType type = slots > 27 ? FakeInventoryType.DOUBLE_CHEST : FakeInventoryType.CHEST;
+        FakeInventory inventory = new FakeInventory(type, title == null ? "" : title, slots);
         inventory.setDefaultItemHandler((fake, slot, oldItem, newItem, event) -> {
             event.setCancelled(true);
             if (onClick != null) {
@@ -65,12 +66,30 @@ public final class PnxMenus {
         if (player == null || inventory == null) {
             return;
         }
-        player.addWindow(inventory);
-        hideFakeContainer(player);
         try {
-            Server.getInstance().getScheduler().scheduleDelayedTask(() -> hideFakeContainer(player), 1);
-            Server.getInstance().getScheduler().scheduleDelayedTask(() -> hideFakeContainer(player), 5);
+            player.getTopWindow().ifPresent(player::removeWindow);
         } catch (Throwable ignored) {
+        }
+        try {
+            player.forceClientCloseInventory();
+        } catch (Throwable ignored) {
+        }
+        try {
+            player.setFakeInventoryOpen(false);
+        } catch (Throwable ignored) {
+        }
+        int id = -1;
+        try {
+            id = player.addWindow(inventory);
+        } catch (Throwable ignored) {
+        }
+        if (id < 0) {
+            try {
+                player.setFakeInventoryOpen(false);
+                player.forceClientCloseInventory();
+                player.addWindow(inventory);
+            } catch (Throwable ignored) {
+            }
         }
     }
 

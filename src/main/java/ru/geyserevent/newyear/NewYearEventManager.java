@@ -679,9 +679,7 @@ public final class NewYearEventManager {
             if (stand == null) {
                 continue;
             }
-            stand.setNameTag(line);
-            stand.setNameTagVisible(true);
-            stand.setImmobile(true);
+            Pnx.prepareHologram(stand, line);
             hologramIds.add(stand.getUniqueId());
         }
     }

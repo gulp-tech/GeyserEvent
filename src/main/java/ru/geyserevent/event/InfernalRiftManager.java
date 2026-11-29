@@ -805,7 +805,10 @@ public class InfernalRiftManager {
     }
 
     private EntityLiving spawnExcavationVillager(Location loc) {
-        Entity spawned = Pnx.spawn(loc, "minecraft:villager");
+        Entity spawned = Pnx.spawn(loc, "minecraft:villager_v2");
+        if (spawned == null) {
+            spawned = Pnx.spawn(loc, "minecraft:villager");
+        }
         if (!(spawned instanceof EntityLiving villager)) {
             return null;
         }
@@ -824,7 +827,10 @@ public class InfernalRiftManager {
      * Спавнит 2-метрового Магистра Алхимика (Житель-Священник в пурпурном болотном одеянии с Дыханием Дракона в руке).
      */
     private EntityLiving spawnAlchemistNpc(Location loc) {
-        Entity spawned = Pnx.spawn(loc, "minecraft:villager");
+        Entity spawned = Pnx.spawn(loc, "minecraft:villager_v2");
+        if (spawned == null) {
+            spawned = Pnx.spawn(loc, "minecraft:villager");
+        }
         if (!(spawned instanceof EntityLiving alchemist)) {
             return null;
         }

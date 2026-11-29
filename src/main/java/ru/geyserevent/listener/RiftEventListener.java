@@ -597,6 +597,12 @@ public class RiftEventListener implements Listener {
             return;
         }
 
+        if (plugin.getFishingEventManager() != null
+                && plugin.getFishingEventManager().handleBoothInteract(event.getPlayer(), block)) {
+            event.setCancelled(true);
+            return;
+        }
+
         // Постоянный ивент «Шахта Древних» (0 ~ 0): клик по наковальне/кузнице в центре раскалывает жеоду
         if (plugin.getAncientMineManager() != null && plugin.getAncientMineManager().isInsideMineTerritory(block.getLocation())) {
             String m = block.getId();

@@ -2,6 +2,7 @@ package ru.geyserevent.fishing;
 
 import ru.geyserevent.shim.*;
 import org.powernukkitx.item.Item;
+import org.powernukkitx.block.Block;
 import org.powernukkitx.level.Level;
 
 import ru.geyserevent.pnx.Pnx;
@@ -172,7 +173,28 @@ public final class FishingEventManager {
         if (entity == null) {
             return false;
         }
+        if (hologramIds.contains(entity.getUniqueId())) {
+            return true;
+        }
         return PersistentDataContainer.ofEntity(entity).has(npcKey, PersistentDataType.BYTE);
+    }
+
+    public boolean handleBoothInteract(Player player, Block block) {
+        if (!active || center == null || player == null || block == null || block.getLevel() == null) {
+            return false;
+        }
+        if (!block.getLevel().getName().equals(center.getLevel().getName())) {
+            return false;
+        }
+        double dx = block.getX() + 0.5 - center.getX();
+        double dz = block.getZ() + 0.5 - center.getZ();
+        if (dx * dx + dz * dz > 36.0) {
+            return false;
+        }
+        if (Math.abs(block.getY() - center.getY()) > 6) {
+            return false;
+        }
+        return handleNpcClick(player);
     }
 
     public boolean handleNpcClick(Player player) {
@@ -257,7 +279,10 @@ public final class FishingEventManager {
             loc = center.clone().add(0.5, 1.0, 9.5);
         }
         loc.setYaw(180f);
-        Entity spawned = Pnx.spawn(loc, "minecraft:villager");
+        Entity spawned = Pnx.spawn(loc, "minecraft:villager_v2");
+        if (spawned == null) {
+            spawned = Pnx.spawn(loc, "minecraft:villager");
+        }
         if (!(spawned instanceof EntityLiving npc)) {
             return;
         }
@@ -346,9 +371,7 @@ public final class FishingEventManager {
             if (stand == null) {
                 continue;
             }
-            stand.setNameTag(line);
-            stand.setNameTagVisible(true);
-            stand.setImmobile(true);
+            Pnx.prepareHologram(stand, line);
             hologramIds.add(stand.getUniqueId());
         }
     }

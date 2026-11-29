@@ -766,18 +766,12 @@ public final class GravityHoardManager {
         for (int i = 0; i < lines.length; i++) {
             Location lineLoc = Pnx.add(base, 0, 0.28 * (lines.length - 1 - i), 0);
             String text = lines[i];
-            Entity spawned = Pnx.spawn(lineLoc, "armor_stand");
-            if (!(spawned instanceof EntityArmorStand stand)) {
-                if (spawned != null) {
-                    spawned.close();
-                }
+            Entity spawned = Pnx.spawn(lineLoc, "minecraft:armor_stand");
+            if (spawned == null) {
                 continue;
             }
-            stand.setNameTag(text);
-            stand.setNameTagVisible(true);
-            stand.setImmobile(true);
-            stand.spawnToAll();
-            hologramIds.add(stand.getUniqueId());
+            Pnx.prepareHologram(spawned, text);
+            hologramIds.add(spawned.getUniqueId());
         }
     }
 
