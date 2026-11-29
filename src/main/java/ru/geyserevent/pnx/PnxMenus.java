@@ -71,54 +71,7 @@ public final class PnxMenus {
     }
 
     public static void open(Player player, FakeInventory inventory) {
-        if (player == null || inventory == null || !player.isOnline()) {
-            return;
-        }
-        int windowId = -1;
-        try {
-            windowId = player.addWindow(inventory, null);
-        } catch (Throwable ignored) {
-            try {
-                windowId = player.addWindow(inventory);
-            } catch (Throwable ignored2) {
-            }
-        }
-        if (windowId < 0) {
-            try {
-                player.sendMessage(ru.geyserevent.util.ColorUtil.color("&e┠ &cНе удалось открыть сундук меню."));
-            } catch (Throwable ignored) {
-            }
-            return;
-        }
-        org.powernukkitx.plugin.Plugin plugin = null;
-        try {
-            plugin = Server.getInstance().getPluginManager().getPlugin("GeyserEvent");
-        } catch (Throwable ignored) {
-        }
-        Runnable push = () -> {
-            if (!player.isOnline()) {
-                return;
-            }
-            try {
-                inventory.sendContents(player);
-            } catch (Throwable ignored) {
-            }
-            try {
-                int size = inventory.getSize();
-                for (int i = 0; i < size; i++) {
-                    inventory.sendSlot(i, player);
-                }
-            } catch (Throwable ignored) {
-            }
-        };
-        if (plugin != null) {
-            try {
-                Server.getInstance().getScheduler().scheduleDelayedTask(plugin, push, 8);
-                return;
-            } catch (Throwable ignored) {
-            }
-        }
-        push.run();
+        PnxChestGuis.open(player, inventory);
     }
 
     private static void openAttempt(Player player, FakeInventory inventory, int attempt) {

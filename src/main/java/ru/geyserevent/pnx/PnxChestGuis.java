@@ -1,5 +1,7 @@
 package ru.geyserevent.pnx;
 
+import org.cloudburstmc.math.vector.Vector3i;
+import org.cloudburstmc.protocol.bedrock.packet.ContainerOpenPacket;
 import org.powernukkitx.Player;
 import org.powernukkitx.Server;
 import org.powernukkitx.block.Block;
@@ -52,8 +54,22 @@ public final class PnxChestGuis {
             bindListener(plugin);
         }
         restore(player);
-        if (!placeAndOpen(player, source)) {
-            fallbackFake(player, source);
+        if (placeAndOpen(player, source)) {
+            return;
+        }
+        if (plugin != null) {
+            Pnx.later(plugin, () -> {
+                if (!player.isOnline()) {
+                    return;
+                }
+                if (!placeAndOpen(player, source)) {
+                    try {
+                        player.sendMessage(ru.geyserevent.util.ColorUtil.color(
+                                "&e┠ &cСундук меню не встал. Отойди на воздух и повтори /razlom menu."));
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }, 3);
         }
     }
 
@@ -109,16 +125,39 @@ public final class PnxChestGuis {
         Session session = new Session(source, view, level, x, y, z, wide, firstOld, secondOld);
         SESSIONS.put(player.getUniqueId(), session);
         int windowId = forceAddWindow(player, view);
-        if (windowId < 0) {
-            SESSIONS.remove(player.getUniqueId(), session);
-            rollback(level, x, y, z, firstOld, secondOld, wide);
-            return false;
-        }
+        sendVanillaOpen(player, view, x, y, z);
         try {
             view.sendContents(player);
         } catch (Throwable ignored) {
         }
+        try {
+            int n = view.getSize();
+            for (int i = 0; i < n; i++) {
+                view.sendSlot(i, player);
+            }
+        } catch (Throwable ignored) {
+        }
+        if (windowId < 0 && player.getWindowId(view) < 0) {
+            SESSIONS.remove(player.getUniqueId(), session);
+            rollback(level, x, y, z, firstOld, secondOld, wide);
+            return false;
+        }
         return true;
+    }
+
+    private static void sendVanillaOpen(Player player, Inventory view, int x, int y, int z) {
+        try {
+            int id = player.getWindowId(view);
+            if (id < 0) {
+                return;
+            }
+            ContainerOpenPacket packet = new ContainerOpenPacket();
+            packet.setContainerID((byte) id);
+            packet.setContainerType(view.getType());
+            packet.setPosition(Vector3i.from(x, y, z));
+            player.sendPacket(packet);
+        } catch (Throwable ignored) {
+        }
     }
 
     private static int forceAddWindow(Player player, Inventory view) {
