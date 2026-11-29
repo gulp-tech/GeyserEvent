@@ -289,6 +289,7 @@ public final class FishingEventManager {
         PersistentDataContainer.ofEntity(npc).set(npcKey, PersistentDataType.BYTE, (byte) 1);
         npc.setNameTagVisible(true);
         npc.setNameTag(ColorUtil.color("&b&lРыбак"));
+        Pnx.alwaysShowName(npc);
         npc.setImmobile(true);
         BossAbilityController.applyEntityScale(npc, 1.0);
         Pnx.hand(npc, Pnx.item("minecraft:fishing_rod", 1));

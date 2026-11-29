@@ -814,6 +814,7 @@ public class InfernalRiftManager {
         }
         PersistentDataContainer.ofEntity(villager).set(villagerKey, PersistentDataType.BYTE, (byte) 1);
         villager.setNameTagVisible(true);
+        Pnx.alwaysShowName(villager);
         villager.setImmobile(true);
         BossAbilityController.applyEntityScale(villager, plugin.getPluginConfig().getExcavationVillagerScale());
         Pnx.hand(villager, Pnx.item("minecraft:brush", 1));
@@ -836,6 +837,7 @@ public class InfernalRiftManager {
         }
         PersistentDataContainer.ofEntity(alchemist).set(villagerKey, PersistentDataType.BYTE, (byte) 1);
         alchemist.setNameTagVisible(true);
+        Pnx.alwaysShowName(alchemist);
         alchemist.setImmobile(true);
         BossAbilityController.applyEntityScale(alchemist, plugin.getPluginConfig().getExcavationVillagerScale());
         Pnx.hand(alchemist, Pnx.item("minecraft:dragon_breath", 1));

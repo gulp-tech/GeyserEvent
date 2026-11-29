@@ -911,6 +911,7 @@ public class AncientMineManager {
         }
         spawned.setNameTag(ColorUtil.color("&#FFB81C&lДревний Кузнец &8[&aКузница и Рюкзак&8]"));
         spawned.setNameTagVisible(true);
+        Pnx.alwaysShowName(spawned);
         spawned.setImmobile(true);
         if (spawned instanceof EntityLiving living) {
             Pnx.removeEffect(living, "INVISIBILITY".toLowerCase());

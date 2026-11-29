@@ -387,10 +387,26 @@ public final class Pnx {
             stand.setNameTag(line);
         }
         stand.setNameTagVisible(true);
+        alwaysShowName(stand);
         stand.setImmobile(true);
         setInvisible(stand, true);
         try {
-            stand.setScale(0.01f);
+            // Tiny scale culls the nametag from side angles on Bedrock.
+            stand.setScale(1.0f);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void alwaysShowName(Entity entity) {
+        if (entity == null) {
+            return;
+        }
+        try {
+            entity.setNameTagAlwaysVisible(true);
+        } catch (Throwable ignored) {
+        }
+        try {
+            entity.setNameTagVisible(true);
         } catch (Throwable ignored) {
         }
     }
