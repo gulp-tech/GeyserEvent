@@ -54,22 +54,31 @@ public final class PnxChestGuis {
             bindListener(plugin);
         }
         restore(player);
-        if (placeAndOpen(player, source)) {
-            return;
+        try {
+            if (placeAndOpen(player, source)) {
+                return;
+            }
+        } catch (Throwable t) {
+            try {
+                player.sendMessage(ru.geyserevent.util.ColorUtil.color("&e┠ &cМеню: " + t.getClass().getSimpleName()
+                        + " " + String.valueOf(t.getMessage())));
+            } catch (Throwable ignored) {
+            }
         }
         if (plugin != null) {
             Pnx.later(plugin, () -> {
                 if (!player.isOnline()) {
                     return;
                 }
-                if (!placeAndOpen(player, source)) {
-                    try {
+                try {
+                    if (!placeAndOpen(player, source)) {
                         player.sendMessage(ru.geyserevent.util.ColorUtil.color(
-                                "&e┠ &cСундук меню не встал. Отойди на воздух и повтори /razlom menu."));
-                    } catch (Throwable ignored) {
+                                "&e┠ &cКликни сундук, если он появился над тобой. Если нет — /razlom menu ещё раз."));
                     }
+                } catch (Throwable t) {
+                    player.sendMessage(ru.geyserevent.util.ColorUtil.color("&e┠ &cМеню: " + t.getMessage()));
                 }
-            }, 3);
+            }, 5);
         }
     }
 
@@ -78,29 +87,27 @@ public final class PnxChestGuis {
         if (level == null) {
             return false;
         }
-        boolean wide = source.getSize() > 27;
-        int[] spot = findSpot(level, player.getFloorX(), player.getFloorY(), player.getFloorZ(), wide);
-        if (spot == null) {
-            return false;
+        boolean wide = false;
+        int x = player.getFloorX();
+        int y = player.getFloorY() + 2;
+        int z = player.getFloorZ();
+        try {
+            if (y >= level.getMaxHeight() - 2) {
+                y = player.getFloorY() - 1;
+            }
+        } catch (Throwable ignored) {
         }
-        int x = spot[0];
-        int y = spot[1];
-        int z = spot[2];
         Block firstOld = copyBlock(level.getBlock(x, y, z));
-        Block secondOld = wide ? copyBlock(level.getBlock(x + 1, y, z)) : null;
+        Block secondOld = null;
         try {
             placeChest(level, x, y, z);
-            if (wide) {
-                placeChest(level, x + 1, y, z);
-            }
         } catch (Throwable t) {
-            rollback(level, x, y, z, firstOld, secondOld, wide);
-            return false;
+            throw new IllegalStateException("setBlock: " + t.getMessage(), t);
         }
         BlockEntityChest chest = chestAt(level, x, y, z);
         if (chest == null) {
-            rollback(level, x, y, z, firstOld, secondOld, wide);
-            return false;
+            Block at = level.getBlock(x, y, z);
+            throw new IllegalStateException("нет BlockEntity, блок=" + (at == null ? "null" : at.getId()));
         }
         try {
             chest.setName(source.getTitle() == null ? "" : source.getTitle());
@@ -138,9 +145,12 @@ public final class PnxChestGuis {
         } catch (Throwable ignored) {
         }
         if (windowId < 0 && player.getWindowId(view) < 0) {
-            SESSIONS.remove(player.getUniqueId(), session);
-            rollback(level, x, y, z, firstOld, secondOld, wide);
-            return false;
+            try {
+                player.sendMessage(ru.geyserevent.util.ColorUtil.color(
+                        "&e┠ &fСундук меню стоит над тобой — кликни по нему."));
+            } catch (Throwable ignored) {
+            }
+            return true;
         }
         return true;
     }
@@ -236,10 +246,36 @@ public final class PnxChestGuis {
 
     private static void placeChest(Level level, int x, int y, int z) {
         Block chest = Block.get("minecraft:chest");
-        level.setBlock(x, y, z, chest, true, true);
+        if (chest == null) {
+            throw new IllegalStateException("Block.get(chest) = null");
+        }
+        boolean ok = level.setBlock(x, y, z, chest, true, true);
+        if (!ok) {
+            ok = level.setBlock(x, y, z, chest, true, false);
+        }
+        if (!ok) {
+            throw new IllegalStateException("setBlock вернул false");
+        }
     }
 
     private static BlockEntityChest chestAt(Level level, int x, int y, int z) {
+        try {
+            Block block = level.getBlock(x, y, z);
+            if (block instanceof org.powernukkitx.block.BlockChest chestBlock) {
+                try {
+                    return chestBlock.getOrCreateBlockEntity();
+                } catch (Throwable ignored) {
+                    try {
+                        BlockEntity be = chestBlock.getBlockEntity();
+                        if (be instanceof BlockEntityChest chest) {
+                            return chest;
+                        }
+                    } catch (Throwable ignored2) {
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         try {
             BlockEntity be = level.getBlockEntity(new Vector3(x, y, z));
             if (be instanceof BlockEntityChest chest) {
